@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import * as BufferGeometryUtils from 'three/addons/utils/BufferGeometryUtils.js';
 import { applySnowCoating, applyBoundaryFade, BOUNDARY_UNIFORMS } from './snow.js';
+import { createShoreDistanceTexture, applyOrganicMeadowShader, applySketchWaterShader } from './surface_shaders.js';
 
 let DEM = null;
 let BOUNDS = { minX: -283, maxX: 283, minZ: -233, maxZ: 233 };
@@ -311,7 +312,7 @@ function buildSmoothWaterGeometry(waters, bounds) {
   return merged;
 }
 
-export function buildTiantanTerrainAndWater(scene, gisData) {
+export function buildTiantanTerrainAndWater(scene, gisData, spatialMask = null) {
   initTerrainDem(gisData);
   const group = new THREE.Group();
   group.name = 'TiantanTerrain';
@@ -346,9 +347,12 @@ export function buildTiantanTerrainAndWater(scene, gisData) {
   }
   facetedGeo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
 
-  const terrainMat = applyBoundaryFade(
-    new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.93, flatShading: true })
-  );
+  const shoreDistTex = spatialMask ? createShoreDistanceTexture(spatialMask, bounds) : null;
+  const shoreBoundsVec = new THREE.Vector4(bounds.minX, bounds.maxX - bounds.minX, bounds.minZ, bounds.maxZ - bounds.minZ);
+  const groundUniforms = { uShoreTex: { value: shoreDistTex }, uShoreBounds: { value: shoreBoundsVec }, uNight: { value: 0 } };
+  const rawTerrainMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.94, metalness: 0.0, flatShading: true });
+  applyOrganicMeadowShader(rawTerrainMat, groundUniforms, { baseElev: 0.0, maxElev: 10.0, cacheKey: 'tiantan-organic-meadow-v5' });
+  const terrainMat = applySnowCoating(rawTerrainMat, { pattern: 'pavement', coverage: 0.92, threshold: 0.44 });
   const terrainMesh = new THREE.Mesh(facetedGeo, terrainMat);
   terrainMesh.receiveShadow = true;
   group.add(terrainMesh);
@@ -376,28 +380,24 @@ export function buildTiantanTerrainAndWater(scene, gisData) {
   const waterBankMat = applyBoundaryFade(
     new THREE.MeshStandardMaterial({ color: '#dfd2b0', roughness: 0.92, flatShading: true })
   );
-  const waterMat = new THREE.ShaderMaterial({
-    vertexShader: WATER_VERT,
-    fragmentShader: WATER_FRAG,
-    transparent: true,
-    depthWrite: false,
-    uniforms: {
-      uTime: { value: 0 },
-      uShoreColor: { value: new THREE.Color('#8fe0d8') },
-      uShallowColor: { value: new THREE.Color('#46b3cb') },
-      uDeepColor: { value: new THREE.Color('#2276a6') },
-      uFoamColor: { value: new THREE.Color('#f3fbff') },
-      uDusk: { value: 0 },
-      uWinter: { value: 0 },
-      uMapBounds: BOUNDARY_UNIFORMS.uMapBounds,
-      uEdgeColor: BOUNDARY_UNIFORMS.uEdgeColor,
-      uEdgeFadeWidth: BOUNDARY_UNIFORMS.uEdgeFadeWidth,
-    },
-  });
+  const waterUniforms = {
+    uTime: { value: 0 },
+    uShore: { value: new THREE.Color('#9ec6c9') },
+    uShallow: { value: new THREE.Color('#6fa0b2') },
+    uDeep: { value: new THREE.Color('#507e96') },
+    uFoam: { value: new THREE.Color('#e9f4f7') },
+    uNight: { value: 0 },
+    uShoreTex: { value: shoreDistTex },
+    uShoreBounds: { value: shoreBoundsVec },
+  };
+  const rawWaterMat = new THREE.MeshStandardMaterial({ color: '#5c8ca3', roughness: 0.44, metalness: 0.02, flatShading: false });
+  if (shoreDistTex) applySketchWaterShader(rawWaterMat, waterUniforms, { cacheKey: 'tiantan-sketch-water-v5' });
+  const waterMat = applyBoundaryFade(rawWaterMat);
   if ((gisData.waters || []).length > 0) {
     const bankMesh = new THREE.Mesh(buildFlatMergedPolygons(gisData.waters, 0.04, 2, bounds), waterBankMat);
     bankMesh.receiveShadow = true;
     const waterMesh = new THREE.Mesh(buildSmoothWaterGeometry(gisData.waters, bounds), waterMat);
+    waterMesh.receiveShadow = true;
     waterMesh.renderOrder = 2;
     group.add(bankMesh, waterMesh);
   }
@@ -429,13 +429,13 @@ export function buildTiantanTerrainAndWater(scene, gisData) {
       waterBankMat.color.copy(state.bankSand).lerp(new THREE.Color('#545e6e'), night * 0.68).lerp(state.snowTint, winter * 0.65);
     },
     updateWater(elapsed, state) {
-      waterMat.uniforms.uTime.value = elapsed;
-      waterMat.uniforms.uShoreColor.value.copy(state.waterShore);
-      waterMat.uniforms.uShallowColor.value.copy(state.waterShallow);
-      waterMat.uniforms.uDeepColor.value.copy(state.waterDeep);
-      waterMat.uniforms.uFoamColor.value.copy(state.waterFoam);
-      waterMat.uniforms.uDusk.value = state.nightFactor;
-      waterMat.uniforms.uWinter.value = state.weights[3];
+      waterUniforms.uTime.value = elapsed * 1.5;
+      waterUniforms.uShore.value.copy(state.waterShore);
+      waterUniforms.uShallow.value.copy(state.waterShallow);
+      waterUniforms.uDeep.value.copy(state.waterDeep);
+      waterUniforms.uFoam.value.copy(state.waterFoam);
+      waterUniforms.uNight.value = state.nightFactor;
+      groundUniforms.uNight.value = state.nightFactor;
     },
   };
 }

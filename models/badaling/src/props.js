@@ -1,5 +1,11 @@
 import * as THREE from 'three';
 import { getGroundHeight } from './terrain.js';
+import {
+  createSilkyPikachuMascot,
+  createSilkyUsagiMascot,
+  animateSilkyPikachuMascot,
+  createRandomMascotFleet,
+} from './mascot.js';
 import { applyBoundaryFade } from './snow.js';
 
 function mulberry32(seed) {
@@ -383,11 +389,11 @@ export function buildPropsAndGreatWallWalker(scene, gisData, spatialMask, heroWa
   if (spills.length > 0) group.add(spillInst);
 
   // =========================================================================
-  // 2. HERO 10,800-STRAND RED FURRY PLUSHIE HIKING RIGHT ON THE GREAT WALL!
+  // 2. RANDOM-ROAMING GREAT WALL HERO PIKACHU + 5 RAMPART USAGI + 7 VALLEY USAGI!
   // =========================================================================
+  const wallRand = mulberry32(20260809);
   const furTimeUniform = { value: 0 };
-  const walker = createDenseFurryRedPlushie(furTimeUniform);
-  group.add(walker.root);
+  const walkPhaseUniform = { value: 0 };
 
   let walkPts = heroWalkPoints && heroWalkPoints.length >= 4 ? heroWalkPoints : [
     new THREE.Vector3(-40, getGroundHeight(-40, 0) + 1.8, 0),
@@ -395,55 +401,74 @@ export function buildPropsAndGreatWallWalker(scene, gisData, spatialMask, heroWa
     new THREE.Vector3(40, getGroundHeight(40, -15) + 1.8, -15),
     new THREE.Vector3(80, getGroundHeight(80, -30) + 1.8, -30),
   ];
-  // Build smooth open CatmullRom path right atop the real Great Wall rampart deck (ping-pong uphill & downhill!)
   const walkCurve = new THREE.CatmullRomCurve3(walkPts, false, 'centripetal', 0.35);
   const curveLen = Math.max(20, walkCurve.getLength());
-  let walkT = 0.35;
-  let walkDir = 1;
-  const walkerPos = walkCurve.getPointAt(walkT);
-  const walkerNext = new THREE.Vector3();
 
-  // 3. Cute Colorful Mini-Furball Hikers Also Climbing the Great Wall!
-  const hikerColors = ['#ffd15c', '#58c9b9', '#b197fc', '#5bb8f5', '#ff9854', '#ff7486'];
-  const miniCoreGeo = new THREE.SphereGeometry(0.32, 12, 10);
-  const miniSpikeGeo = new THREE.ConeGeometry(0.055, 0.16, 4);
-  miniSpikeGeo.translate(0, 0.06, 0);
-  const miniEyeMat = new THREE.MeshStandardMaterial({ color: '#1b1416', roughness: 0.15 });
-  const miniEyeGeo = new THREE.SphereGeometry(0.052, 8, 8);
-  const upV = new THREE.Vector3(0, 1, 0), tmpD = new THREE.Vector3(), qTmp = new THREE.Quaternion();
-  const hikers = [];
-
-  for (let i = 0; i < 6; i++) {
-    const g = new THREE.Group();
-    const vMat = new THREE.MeshStandardMaterial({ color: hikerColors[i], roughness: 0.92 });
-    const ball = new THREE.Mesh(miniCoreGeo, vMat);
-    ball.position.y = 0.38;
-    ball.castShadow = true;
-    g.add(ball);
-    const miniFur = new THREE.InstancedMesh(miniSpikeGeo, vMat, 140);
-    const ga = Math.PI * (3 - Math.sqrt(5));
-    for (let k = 0; k < 140; k++) {
-      const yN = 1 - ((k + 0.5) / 140) * 2;
-      const rR = Math.sqrt(Math.max(0, 1 - yN * yN));
-      const nx = Math.cos(ga * k) * rR, nz = Math.sin(ga * k) * rR;
-      tmpD.set(nx, yN, nz).normalize();
-      qTmp.setFromUnitVectors(upV, tmpD);
-      dummy.position.set(nx * 0.29, 0.38 + yN * 0.29, nz * 0.29);
-      dummy.quaternion.copy(qTmp);
-      dummy.scale.setScalar(0.9);
-      dummy.updateMatrix();
-      miniFur.setMatrixAt(k, dummy.matrix);
+  const pickWallTarget = (curT) => {
+    for (let k = 0; k < 12; k++) {
+      const t = 0.03 + wallRand() * 0.94;
+      if (Math.abs(t - curT) > 0.18) return t;
     }
-    miniFur.instanceMatrix.needsUpdate = true;
-    g.add(miniFur);
-    const eL = new THREE.Mesh(miniEyeGeo, miniEyeMat); eL.position.set(-0.11, 0.42, 0.3);
-    const eR = new THREE.Mesh(miniEyeGeo, miniEyeMat); eR.position.set(0.11, 0.42, 0.3);
-    g.add(eL, eR);
-    g.scale.setScalar(1.35);
-    group.add(g);
-    hikers.push({ mesh: g, t: 0.1 + i * 0.14, dir: i % 2 === 0 ? 1 : -1, speed: (3.2 + (i % 3) * 0.7) / curveLen, phase: i * 1.7 });
+    return curT > 0.5 ? 0.06 : 0.94;
+  };
+
+  // Hero Golden Pikachu + 5 Cream-White Usagi Bunnies exploring the ENTIRE Great Wall rampart randomly!
+  const wallWalkers = [];
+  const heroRig = createSilkyPikachuMascot(furTimeUniform, walkPhaseUniform, { scale: 2.6, seed: 20260811 });
+  group.add(heroRig.root);
+  const walkerPos = walkCurve.getPointAt(0.35);
+  wallWalkers.push({
+    rig: heroRig,
+    isHero: true,
+    t: 0.35,
+    targetT: pickWallTarget(0.35),
+    speed: 5.6 / curveLen,
+    pauseLeft: 0,
+    phase: 0,
+    yaw: 0,
+    pos: walkerPos,
+  });
+
+  for (let i = 0; i < 5; i++) {
+    const uRig = createSilkyUsagiMascot(furTimeUniform, walkPhaseUniform, {
+      scale: 1.9 + wallRand() * 0.4,
+      seed: 20260820 + i * 29,
+    });
+    group.add(uRig.root);
+    const startT = 0.06 + wallRand() * 0.88;
+    wallWalkers.push({
+      rig: uRig,
+      isHero: false,
+      t: startT,
+      targetT: pickWallTarget(startT),
+      speed: (4.2 + wallRand() * 2.2) / curveLen,
+      pauseLeft: wallRand() < 0.25 ? 0.8 + wallRand() * 1.5 : 0,
+      phase: wallRand() * Math.PI * 2,
+      yaw: 0,
+      pos: walkCurve.getPointAt(startT),
+    });
   }
 
+  // 7 more Cream-White Usagi Bunnies roaming freely across the Badaling valley plazas & roads!
+  const valleyUsagiFleet = createRandomMascotFleet({
+    group,
+    gisData,
+    spatialMask,
+    getGroundHeight,
+    includeHero: false,
+    usagiCount: 7,
+    roamBounds: {
+      minX: bnds.minX + 75,
+      maxX: bnds.maxX - 75,
+      minZ: bnds.minZ + 70,
+      maxZ: bnds.maxZ - 70,
+    },
+    usagiScaleRange: [1.9, 2.35],
+    seed: 20260808,
+    yOffset: 0.14,
+  });
+
+  const tmpNext = new THREE.Vector3();
   scene.add(group);
 
   return {
@@ -460,44 +485,37 @@ export function buildPropsAndGreatWallWalker(scene, gisData, spatialMask, heroWa
       spillMat.opacity = night * 0.62;
       spillInst.visible = night > 0.02;
 
-      // Advance Hero 10,800-strand Red Plushie along the Great Wall rampart deck!
-      const heroSpeed = 4.2 / curveLen;
-      walkT += dt * heroSpeed * walkDir;
-      if (walkT >= 0.96) { walkT = 0.96; walkDir = -1; }
-      if (walkT <= 0.04) { walkT = 0.04; walkDir = 1; }
-
-      walkCurve.getPointAt(walkT, walkerPos);
-      const nextT = THREE.MathUtils.clamp(walkT + 0.008 * walkDir, 0, 1);
-      walkCurve.getPointAt(nextT, walkerNext);
-      walker.root.position.copy(walkerPos);
-      walker.root.rotation.y = Math.atan2(walkerNext.x - walkerPos.x, walkerNext.z - walkerPos.z);
-
-      const hopPhase = elapsed * 7.8;
-      const bounce = Math.abs(Math.sin(hopPhase));
-      walker.bodyRig.position.y = bounce * 0.24;
-      walker.bodyRig.rotation.z = Math.sin(hopPhase) * 0.085;
-      const stretchY = 0.92 + bounce * 0.16;
-      const squashXZ = 1.04 - bounce * 0.07;
-      walker.fluffGroup.scale.set(squashXZ, stretchY, squashXZ);
-      walker.leftFoot.position.z = 0.06 + Math.sin(hopPhase) * 0.2;
-      walker.rightFoot.position.z = 0.06 - Math.sin(hopPhase) * 0.2;
-      walker.leftArm.position.y = -0.06 + Math.sin(hopPhase) * 0.09;
-      walker.rightArm.position.y = -0.06 - Math.sin(hopPhase) * 0.09;
-      walker.scarfTail.rotation.x = -0.22 + Math.sin(elapsed * 9.5) * 0.15;
-      walker.walkerLanternMat.opacity = night * 0.7;
-
-      // Animate mini companion hikers along the Great Wall
-      for (const h of hikers) {
-        h.t += dt * h.speed * h.dir;
-        if (h.t >= 0.95) { h.t = 0.95; h.dir = -1; }
-        if (h.t <= 0.05) { h.t = 0.05; h.dir = 1; }
-        const p = walkCurve.getPointAt(h.t);
-        const pNext = walkCurve.getPointAt(THREE.MathUtils.clamp(h.t + 0.006 * h.dir, 0, 1));
-        h.mesh.position.copy(p);
-        h.mesh.rotation.y = Math.atan2(pNext.x - p.x, pNext.z - p.z);
-        const vb = Math.abs(Math.sin(elapsed * 6.8 + h.phase));
-        h.mesh.position.y += vb * 0.16;
+      // Animate Hero Pikachu + 5 Cream-White Usagi roaming randomly along the Great Wall ramparts!
+      for (const w of wallWalkers) {
+        let moving = true;
+        if (w.pauseLeft > 0) {
+          w.pauseLeft -= dt;
+          moving = false;
+          w.rig.root.rotation.y = w.yaw + Math.sin(elapsed * 1.8 + w.phase) * 0.26;
+        } else {
+          const dir = w.targetT >= w.t ? 1 : -1;
+          w.t += dt * w.speed * dir;
+          if ((dir > 0 && w.t >= w.targetT) || (dir < 0 && w.t <= w.targetT)) {
+            w.t = THREE.MathUtils.clamp(w.targetT, 0.03, 0.97);
+            w.targetT = pickWallTarget(w.t);
+            if (wallRand() < 0.32) w.pauseLeft = 0.7 + wallRand() * 1.8;
+          }
+          walkCurve.getPointAt(THREE.MathUtils.clamp(w.t, 0, 1), w.pos);
+          walkCurve.getPointAt(THREE.MathUtils.clamp(w.t + 0.008 * dir, 0, 1), tmpNext);
+          w.rig.root.position.copy(w.pos);
+          const targetYaw = Math.atan2(tmpNext.x - w.pos.x, tmpNext.z - w.pos.z);
+          let dYaw = targetYaw - w.yaw;
+          while (dYaw > Math.PI) dYaw -= Math.PI * 2;
+          while (dYaw < -Math.PI) dYaw += Math.PI * 2;
+          w.yaw += dYaw * Math.min(1, dt * 6.5);
+          w.rig.root.rotation.y = w.yaw;
+        }
+        const ph = animateSilkyPikachuMascot(w.rig, elapsed, night, w.phase, moving);
+        if (w.isHero) walkPhaseUniform.value = ph;
       }
+
+      // Animate 7 Cream-White Usagi Bunnies free-roaming across the valley below!
+      valleyUsagiFleet.update(dt, elapsed, night);
     },
   };
 }

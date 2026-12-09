@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import * as BufferGeometryUtils from 'three/addons/utils/BufferGeometryUtils.js';
 import { applySnowCoating, applyBoundaryFade } from './snow.js';
+import { createShoreDistanceTexture, applyOrganicMeadowShader, applySketchWaterShader } from './surface_shaders.js';
 
 let activeDEM = null;
 
@@ -239,7 +240,7 @@ export function buildSpatialMask(gisData, clearZones = []) {
   };
 }
 
-export function buildTsinghuaTerrainAndWater(scene, gisData) {
+export function buildTsinghuaTerrainAndWater(scene, gisData, spatialMask = null) {
   setDEMData(gisData.dem);
   const bnds = gisData.meta?.bounds || { minX: -283, maxX: 283, minZ: -233, maxZ: 233 };
   const mapW = bnds.maxX - bnds.minX;
@@ -265,10 +266,12 @@ export function buildTsinghuaTerrainAndWater(scene, gisData) {
   const gColors = new Float32Array(vCount * 3);
   nonIdxGround.setAttribute('color', new THREE.BufferAttribute(gColors, 3));
 
-  const groundMat = applySnowCoating(
-    new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.94, metalness: 0.0, flatShading: true }),
-    { pattern: 'pavement', coverage: 0.92, threshold: 0.44 }
-  );
+  const shoreDistTex = spatialMask ? createShoreDistanceTexture(spatialMask, bnds) : null;
+  const shoreBoundsVec = new THREE.Vector4(bnds.minX, bnds.maxX - bnds.minX, bnds.minZ, bnds.maxZ - bnds.minZ);
+  const groundUniforms = { uShoreTex: { value: shoreDistTex }, uShoreBounds: { value: shoreBoundsVec }, uNight: { value: 0 } };
+  const rawGroundMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.94, metalness: 0.0, flatShading: true });
+  applyOrganicMeadowShader(rawGroundMat, groundUniforms, { baseElev: 0.0, maxElev: 10.0, cacheKey: 'tsinghua-organic-meadow-v5' });
+  const groundMat = applySnowCoating(rawGroundMat, { pattern: 'pavement', coverage: 0.92, threshold: 0.44 });
   const groundMesh = new THREE.Mesh(nonIdxGround, groundMat);
   groundMesh.receiveShadow = true;
   group.add(groundMesh);
@@ -291,46 +294,22 @@ export function buildTsinghuaTerrainAndWater(scene, gisData) {
     const m = new THREE.Mesh(pathGeo, pathMat); m.receiveShadow = true; group.add(m);
   }
 
-  // Smooth Optical Water Shader (水木清华荷塘 / 近春园荷塘月色 / 校河万泉河!)
+  // Unified Misty Low-Saturation Hand-Sketched Water Shader (水木清华荷塘 / 近春园荷塘月色 / 校河万泉河!)
   const waterUniforms = {
     uTime: { value: 0 },
-    uShallow: { value: new THREE.Color('#6dbac4') },
-    uDeep: { value: new THREE.Color('#2c6b86') },
-    uFoam: { value: new THREE.Color('#e8f6f8') },
+    uShore: { value: new THREE.Color('#9ec6c9') },
+    uShallow: { value: new THREE.Color('#6fa0b2') },
+    uDeep: { value: new THREE.Color('#507e96') },
+    uFoam: { value: new THREE.Color('#e9f4f7') },
     uNight: { value: 0 },
+    uShoreTex: { value: shoreDistTex },
+    uShoreBounds: { value: shoreBoundsVec },
   };
   const waterGeo = buildWaterGeometryWithShoreDist(gisData.waters, bnds);
   if (waterGeo) {
-    const waterMat = applyBoundaryFade(
-      new THREE.MeshStandardMaterial({ color: '#4c98ad', roughness: 0.24, metalness: 0.06, flatShading: false })
-    );
-    waterMat.onBeforeCompile = (shader) => {
-      shader.uniforms.uWaterTime = waterUniforms.uTime;
-      shader.uniforms.uShallow = waterUniforms.uShallow;
-      shader.uniforms.uDeep = waterUniforms.uDeep;
-      shader.uniforms.uFoam = waterUniforms.uFoam;
-      shader.uniforms.uWaterNight = waterUniforms.uNight;
-      shader.vertexShader = shader.vertexShader
-        .replace('#include <common>', `#include <common>\nattribute float aShoreDist;\nvarying float vShoreDist;\nvarying vec2 vWaterXZ;`)
-        .replace('#include <begin_vertex>', `#include <begin_vertex>\nvShoreDist = aShoreDist;\nvWaterXZ = position.xz;`);
-      shader.fragmentShader = shader.fragmentShader
-        .replace(
-          '#include <common>',
-          `#include <common>\nuniform float uWaterTime;\nuniform vec3 uShallow;\nuniform vec3 uDeep;\nuniform vec3 uFoam;\nuniform float uWaterNight;\nvarying float vShoreDist;\nvarying vec2 vWaterXZ;`
-        )
-        .replace(
-          '#include <color_fragment>',
-          `#include <color_fragment>
-           float depthT = smoothstep(0.0, 5.5, vShoreDist);
-           vec3 wCol = mix(uShallow, uDeep, depthT);
-           float rip = sin(vWaterXZ.x * 1.1 + uWaterTime * 1.35) * cos(vWaterXZ.y * 0.9 - uWaterTime * 1.05);
-           wCol += vec3(0.032, 0.045, 0.052) * rip * (1.0 - uWaterNight * 0.65);
-           float foam = smoothstep(0.75, 0.0, vShoreDist);
-           wCol = mix(wCol, uFoam, foam * 0.42 * (1.0 - uWaterNight * 0.6));
-           diffuseColor.rgb = wCol;`
-        );
-    };
-    waterMat.customProgramCacheKey = () => 'tsinghua-water-v1';
+    const rawWaterMat = new THREE.MeshStandardMaterial({ color: '#5c8ca3', roughness: 0.44, metalness: 0.02, flatShading: false });
+    if (shoreDistTex) applySketchWaterShader(rawWaterMat, waterUniforms, { cacheKey: 'tsinghua-sketch-water-v5' });
+    const waterMat = applyBoundaryFade(rawWaterMat);
     const wMesh = new THREE.Mesh(waterGeo, waterMat);
     wMesh.receiveShadow = true;
     group.add(wMesh);
@@ -345,6 +324,7 @@ export function buildTsinghuaTerrainAndWater(scene, gisData) {
   function updateSeason(state) {
     roadMat.color.copy(state.roadColor);
     pathMat.color.copy(state.pathColor);
+    waterUniforms.uShore.value.copy(state.waterShore);
     waterUniforms.uShallow.value.copy(state.waterShallow);
     waterUniforms.uDeep.value.copy(state.waterDeep);
     waterUniforms.uFoam.value.copy(state.waterFoam);
@@ -364,8 +344,9 @@ export function buildTsinghuaTerrainAndWater(scene, gisData) {
     group,
     updateSeason,
     updateWater(elapsed, state) {
-      waterUniforms.uTime.value = elapsed;
+      waterUniforms.uTime.value = elapsed * 1.5;
       waterUniforms.uNight.value = state.nightFactor;
+      groundUniforms.uNight.value = state.nightFactor;
     },
   };
 }

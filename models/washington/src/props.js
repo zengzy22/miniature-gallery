@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { getGroundHeight } from './gis_terrain.js';
 import { applySnowCoating, applyBoundaryFade } from './snow.js';
+import { createRandomMascotFleet } from './mascot.js';
 
 function mulberry32(seed) {
   let a = seed >>> 0;
@@ -654,123 +655,30 @@ export function buildPropsAndWalkers(scene, gisData, spatialMask) {
   group.add(benchInst);
 
   // =========================================================================
-  // 3. HERO 1,840-STRAND DENSE FURRY RED PLUSHIE CHARACTER!
+  // 3. WIDE RANDOM-ROAMING MASCOT FLEET (Hero Silky Golden Pikachu + 11 White Usagi Bunnies!)
   // =========================================================================
-  const furTimeUniform = { value: 0 };
-  const walker = createDenseFurryRedPlushie(furTimeUniform);
-  group.add(walker.root);
-
-  const route2D = [
-    [0, 12.8],
-    [8.2, 8.6],
-    [11.3, 0.5],
-    [8.0, -8.2],
-    [0, -11.3],
-    [-8.2, -8.0],
-    [-11.5, 0],
-    [-11.0, 7.4],
-    [-6.5, 11.6],
-  ];
-  const route3D = route2D.map(([x, z]) => new THREE.Vector3(x, getGroundHeight(x, z) + 0.1, z));
-  const walkCurve = new THREE.CatmullRomCurve3(route3D, true, 'centripetal', 0.35);
-
-  let walkProgress = 0.02;
-  const walkerPos = new THREE.Vector3();
-  const walkerNext = new THREE.Vector3();
-
-  // =========================================================================
-  // 4. COLORFUL MINI-FURBALL PARK COMPANIONS
-  // =========================================================================
-  const visitorColors = ['#ff7486', '#ffd15c', '#58c9b9', '#b197fc', '#5bb8f5', '#ff9854'];
-  const visitors = [];
-  const visitorPaths = [
-    [
-      [-92, -6.5],
-      [-188, -6.5],
-      [-188, 9.8],
-      [-92, 9.8],
-    ],
-    [
-      [35, -9.8],
-      [185, -9.8],
-      [185, 6.8],
-      [35, 6.8],
-    ],
-    [
-      [-18, -16],
-      [14, -16],
-      [14, 18],
-      [-18, 18],
-    ],
-  ];
-
-  const miniCoreGeo = new THREE.SphereGeometry(0.32, 12, 10);
-  const miniSpikeGeo = new THREE.ConeGeometry(0.055, 0.16, 4);
-  miniSpikeGeo.translate(0, 0.06, 0);
-  const miniEyeMat = new THREE.MeshStandardMaterial({ color: '#1b1416', roughness: 0.15 });
-  const miniEyeGeo = new THREE.SphereGeometry(0.052, 8, 8);
-  const upV = new THREE.Vector3(0, 1, 0);
-  const tmpD = new THREE.Vector3();
-  const qTmp = new THREE.Quaternion();
-
-  for (let i = 0; i < 6; i++) {
-    const g = new THREE.Group();
-    const vMat = new THREE.MeshStandardMaterial({
-      color: new THREE.Color(visitorColors[i % visitorColors.length]),
-      roughness: 0.92,
-    });
-    const ball = new THREE.Mesh(miniCoreGeo, vMat);
-    ball.position.y = 0.38;
-    ball.castShadow = true;
-    g.add(ball);
-
-    // 140 dense mini-fur tufts per companion!
-    const miniFur = new THREE.InstancedMesh(miniSpikeGeo, vMat, 140);
-    const ga = Math.PI * (3 - Math.sqrt(5));
-    for (let k = 0; k < 140; k++) {
-      const yN = 1 - ((k + 0.5) / 140) * 2;
-      const rR = Math.sqrt(Math.max(0, 1 - yN * yN));
-      const nx = Math.cos(ga * k) * rR;
-      const nz = Math.sin(ga * k) * rR;
-      tmpD.set(nx, yN, nz).normalize();
-      qTmp.setFromUnitVectors(upV, tmpD);
-      dummy.position.set(nx * 0.29, 0.38 + yN * 0.29, nz * 0.29);
-      dummy.quaternion.copy(qTmp);
-      dummy.scale.setScalar(0.9);
-      dummy.updateMatrix();
-      miniFur.setMatrixAt(k, dummy.matrix);
-    }
-    miniFur.instanceMatrix.needsUpdate = true;
-    g.add(miniFur);
-
-    const eL = new THREE.Mesh(miniEyeGeo, miniEyeMat);
-    eL.position.set(-0.11, 0.42, 0.3);
-    const eR = new THREE.Mesh(miniEyeGeo, miniEyeMat);
-    eR.position.set(0.11, 0.42, 0.3);
-    g.add(eL, eR);
-    group.add(g);
-
-    const pts = visitorPaths[i % visitorPaths.length].map(
-      ([x, z]) => new THREE.Vector3(x, getGroundHeight(x, z) + 0.1, z)
-    );
-    visitors.push({
-      mesh: g,
-      curve: new THREE.CatmullRomCurve3(pts, true),
-      t: (i * 0.19) % 1,
-      speed: 0.0045 + (i % 3) * 0.0014,
-      phase: i * 1.7,
-    });
-  }
+  const mascotFleet = createRandomMascotFleet({
+    group,
+    gisData,
+    spatialMask,
+    getGroundHeight,
+    heroStart: [0, 12.8],
+    usagiCount: 11,
+    roamBounds: { minX: -245, maxX: 275, minZ: -170, maxZ: 165 },
+    heroScale: 2.6,
+    usagiScaleRange: [1.85, 2.25],
+    seed: 20260101,
+    yOffset: 0.09,
+  });
 
   scene.add(group);
 
   return {
     group,
     lampCount: totalLamps,
-    walkerPosition: walkerPos,
+    walkerPosition: mascotFleet.walkerPosition,
     update(dt, elapsed, camera, seasonState) {
       const night = seasonState.nightFactor;
-      furTimeUniform.value = elapsed;
 
       // 1. Update 2x denser softer streetlamp bulbs, wider glow pools & building-to-road light spill!
       bulbMat.emissiveIntensity = 0.06 + night * 2.45;
@@ -779,45 +687,8 @@ export function buildPropsAndWalkers(scene, gisData, spatialMask) {
       spillMat.opacity = night * 0.62;
       spillInst.visible = night > 0.02;
 
-      // 2. Animate hero 1,840-strand Red Furry Plushie with joyful elastic hop-waddle!
-      walkProgress = (walkProgress + dt * 0.015) % 1;
-      walkCurve.getPointAt(walkProgress, walkerPos);
-      walkCurve.getPointAt((walkProgress + 0.006) % 1, walkerNext);
-
-      walkerPos.y = getGroundHeight(walkerPos.x, walkerPos.z) + 0.09;
-      walker.root.position.copy(walkerPos);
-
-      const yaw = Math.atan2(walkerNext.x - walkerPos.x, walkerNext.z - walkerPos.z);
-      walker.root.rotation.y = yaw;
-
-      const hopPhase = elapsed * 7.8;
-      const bounce = Math.abs(Math.sin(hopPhase));
-      walker.bodyRig.position.y = bounce * 0.24;
-      walker.bodyRig.rotation.z = Math.sin(hopPhase) * 0.085;
-
-      const stretchY = 0.92 + bounce * 0.16;
-      const squashXZ = 1.04 - bounce * 0.07;
-      walker.fluffGroup.scale.set(squashXZ, stretchY, squashXZ);
-
-      walker.leftFoot.position.z = 0.06 + Math.sin(hopPhase) * 0.2;
-      walker.rightFoot.position.z = 0.06 - Math.sin(hopPhase) * 0.2;
-      walker.leftArm.position.y = -0.06 + Math.sin(hopPhase) * 0.09;
-      walker.rightArm.position.y = -0.06 - Math.sin(hopPhase) * 0.09;
-      walker.scarfTail.rotation.x = -0.22 + Math.sin(elapsed * 9.5) * 0.15;
-      walker.walkerLanternMat.opacity = night * 0.65;
-
-      // 3. Animate secondary colorful mini-furballs
-      for (const v of visitors) {
-        v.t = (v.t + dt * v.speed) % 1;
-        const p = v.curve.getPointAt(v.t);
-        const pNext = v.curve.getPointAt((v.t + 0.005) % 1);
-        p.y = getGroundHeight(p.x, p.z) + 0.09;
-        v.mesh.position.copy(p);
-        v.mesh.rotation.y = Math.atan2(pNext.x - p.x, pNext.z - p.z);
-        const vb = Math.abs(Math.sin(elapsed * 6.8 + v.phase));
-        v.mesh.position.y += vb * 0.15;
-        v.mesh.scale.set(1.03 - vb * 0.05, 0.94 + vb * 0.12, 1.03 - vb * 0.05);
-      }
+      // 2. Animate Hero Golden Pikachu & 11 Cream-White Usagi Bunnies roaming across the National Mall & parks!
+      mascotFleet.update(dt, elapsed, night);
     },
   };
 }

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { getGroundHeight } from './terrain.js';
 import { applySnowCoating, applyBoundaryFade } from './snow.js';
 import { STYLE_CONFIGS } from './seasons.js';
+import { createWindFoliageMat, createContactShadowTexture } from './surface_shaders.js';
 
 function mulberry32(seed) {
   let a = seed >>> 0;
@@ -30,35 +31,6 @@ function createJitteredCanopy(radius, detail, seed, sy = 1.04) {
   return geo;
 }
 
-function createWindFoliageMat(windUniforms) {
-  const mat = applySnowCoating(
-    new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.90, metalness: 0.0, flatShading: true }),
-    { pattern: 'foliage', coverage: 0.85, threshold: 0.28 }
-  );
-  const prevCompile = mat.onBeforeCompile;
-  mat.onBeforeCompile = (shader) => {
-    prevCompile(shader);
-    shader.uniforms.uWindTime = windUniforms.time;
-    shader.uniforms.uWindStrength = windUniforms.strength;
-    shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', `#include <common>\nuniform float uWindTime;\nuniform float uWindStrength;`)
-      .replace(
-        '#include <begin_vertex>',
-        `#include <begin_vertex>
-         vec3 instW = vec3(0.0);
-         #ifdef USE_INSTANCING
-           instW = vec3(instanceMatrix[3][0], instanceMatrix[3][1], instanceMatrix[3][2]);
-         #endif
-         float tipW = smoothstep(-0.7, 0.9, position.y);
-         float sw = sin(uWindTime * 1.65 + instW.x * 0.085 + instW.z * 0.065) * uWindStrength * tipW;
-         transformed.x += sw;
-         transformed.z += sw * 0.58;`
-      );
-  };
-  mat.customProgramCacheKey = () => 'tsinghua-wind-foliage-v1';
-  return mat;
-}
-
 function createSnowflakeTexture() {
   const c = document.createElement('canvas');
   c.width = 64; c.height = 64;
@@ -84,8 +56,8 @@ export function buildVegetation(scene, gisData, spatialMask, anchors) {
   group.name = 'TsinghuaVegetation';
   const bnds = gisData.meta?.bounds || { minX: -283, maxX: 283, minZ: -233, maxZ: 233 };
 
-  const windUniforms = { time: { value: 0 }, strength: { value: 0.055 } };
-  const foliageMat = createWindFoliageMat(windUniforms);
+  const windUniforms = { time: { value: 0 }, strength: { value: 0.24 } };
+  const foliageMat = createWindFoliageMat(windUniforms, applySnowCoating);
   const trunkMat = applyBoundaryFade(
     new THREE.MeshStandardMaterial({ color: '#6b5342', roughness: 0.93, metalness: 0.0, flatShading: true })
   );
@@ -190,12 +162,12 @@ export function buildVegetation(scene, gisData, spatialMask, anchors) {
     });
   }
 
-  // Build 5 InstancedMeshes!
+  // Build chunky faceted crowns + Instanced Ground Contact Shadow AO Discs!
   const dummy = new THREE.Object3D();
-  const streetGeo = new THREE.IcosahedronGeometry(0.71, 0);
+  const streetGeo = new THREE.IcosahedronGeometry(0.78, 0);
   streetGeo.scale(1.0, 1.08, 1.0);
-  const parkGeoA = createJitteredCanopy(0.86, 1, 101, 1.06);
-  const parkGeoB = createJitteredCanopy(0.78, 1, 202, 1.12);
+  const parkGeoA = createJitteredCanopy(0.98, 0, 101, 1.06);
+  const parkGeoB = createJitteredCanopy(0.88, 1, 202, 1.12);
   const trunkGeo = new THREE.CylinderGeometry(0.06, 0.10, 0.85, 5);
   trunkGeo.translate(0, 0.42, 0);
 
@@ -253,7 +225,33 @@ export function buildVegetation(scene, gisData, spatialMask, anchors) {
   parkInstB.instanceMatrix.needsUpdate = true;
   parkTrunkInst.instanceMatrix.needsUpdate = true;
 
-  group.add(streetInst, streetTrunkInst, parkInstA, parkInstB, parkTrunkInst);
+  const aoDiscGeo = new THREE.PlaneGeometry(2.3, 2.3);
+  aoDiscGeo.rotateX(-Math.PI / 2);
+  const aoDiscMat = applyBoundaryFade(
+    new THREE.MeshBasicMaterial({
+      map: createContactShadowTexture(),
+      transparent: true,
+      opacity: 0.68,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
+    })
+  );
+  const aoAll = [...streetTrees, ...parkTrees];
+  const aoDiscInst = new THREE.InstancedMesh(aoDiscGeo, aoDiscMat, Math.max(1, aoAll.length));
+  aoDiscInst.renderOrder = 2;
+  for (let i = 0; i < aoAll.length; i++) {
+    const t = aoAll[i];
+    const r = (t.scale || 1.0) * 1.08;
+    dummy.position.set(t.x, t.y + 0.08, t.z);
+    dummy.rotation.set(0, 0, 0);
+    dummy.scale.set(r, 1, r);
+    dummy.updateMatrix();
+    aoDiscInst.setMatrixAt(i, dummy.matrix);
+  }
+  aoDiscInst.instanceMatrix.needsUpdate = true;
+  group.add(aoDiscInst, streetInst, streetTrunkInst, parkInstA, parkInstB, parkTrunkInst);
 
   // Subtle Floating Summer Lotus Pads & Pink Blossoms on Shuimu & Jinchun Lotus Ponds (荷塘月色!)
   const lotusSpots = [];
@@ -373,6 +371,7 @@ export function buildVegetation(scene, gisData, spatialMask, anchors) {
       lotusPadInst.visible = wSu + wSp > 0.2;
       lotusFlowerInst.visible = wSu > 0.35;
     }
+    aoDiscMat.opacity = Math.max(0.22, 0.68 * (1 - wWi * 0.45) * (1 - state.nightFactor * 0.55));
   }
 
   return {
@@ -381,7 +380,7 @@ export function buildVegetation(scene, gisData, spatialMask, anchors) {
     streetTreeCount: streetTrees.length,
     updateSeason,
     updateParticles(dt, elapsed, winterW, target) {
-      windUniforms.time.value = elapsed;
+      windUniforms.time.value = elapsed * 1.5;
       snowMat.opacity = winterW * 0.78;
       snowPoints.visible = winterW > 0.04;
       if (snowPoints.visible) {

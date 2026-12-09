@@ -13,12 +13,11 @@ import { buildPropsBoatsAndWalker } from './props.js';
 import { buildDriftingClouds } from './clouds.js';
 import { createLandmarkLabels } from './labels.js';
 import { createTiltShiftShader } from './tiltshift.js';
+import { createDioramaSoundscape } from './soundscape.js';
+import { setupMobileUX } from './mobile_ux.js';
 import { createAtmosphereController, STYLE_META, SEASON_META, formatClock } from './seasons.js';
 import { SNOW_UNIFORMS, BOUNDARY_UNIFORMS } from './snow.js';
 
-mountJourney();
-const backLink = document.getElementById('back-to-atlas');
-backLink.addEventListener('click', event => travel(event, backLink.href));
 const container = document.getElementById('canvas-wrap');
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
@@ -95,10 +94,10 @@ const outputPass = new OutputPass();
 const tiltShiftH = new ShaderPass(createTiltShiftShader(false));
 const tiltShiftV = new ShaderPass(createTiltShiftShader(true));
 
-function syncPostResolution() {
+function syncPostResolution(w = window.innerWidth, h = window.innerHeight) {
   const dpr = renderer.getPixelRatio();
-  tiltShiftH.uniforms.uResolution.value.set(window.innerWidth * dpr, window.innerHeight * dpr);
-  tiltShiftV.uniforms.uResolution.value.set(window.innerWidth * dpr, window.innerHeight * dpr);
+  tiltShiftH.uniforms.uResolution.value.set(w * dpr, h * dpr);
+  tiltShiftV.uniforms.uResolution.value.set(w * dpr, h * dpr);
 }
 syncPostResolution();
 
@@ -148,9 +147,11 @@ async function initWorld() {
   camera.updateProjectionMatrix();
   controls.update();
 
+  let mobileUX = null;
   function applyAtmosphereState(state) {
     scene.background.copy(state.skyBg);
     BOUNDARY_UNIFORMS.uEdgeColor.value.copy(state.skyBg);
+    mobileUX?.syncThemeColor(state.skyBg);
 
     sunLight.color.copy(state.sunColor);
     sunLight.intensity = state.sunIntensity;
@@ -204,6 +205,9 @@ async function initWorld() {
   const topOverlayEl = document.getElementById('title-wrap') || document.querySelector('.dock-title');
   const heroTitleEl = document.getElementById('hero-title');
   const btnImmersive = document.getElementById('btn-immersive');
+  const btnSound = document.getElementById('btn-sound');
+  const btnBgm = document.getElementById('btn-bgm');
+  const btnAmbience = document.getElementById('btn-ambience');
   const btnTiltShift = document.getElementById('btn-tiltshift');
   const btnLabels = document.getElementById('btn-labels');
   const btnMenu = document.getElementById('btn-menu');
@@ -212,6 +216,43 @@ async function initWorld() {
   const timeSliderEl = document.getElementById('time-slider');
   const sliderReadoutEl = document.getElementById('slider-time-readout');
   const btnPlayTime = document.getElementById('btn-play-time');
+
+  // Scene-Aware Healing BGM & Environmental Soundscape (auto-unlocks cleanly on first user interaction!)
+  const soundscape = createDioramaSoundscape('westlake');
+  const unlockOnce = () => {
+    soundscape.unlock();
+    window.removeEventListener('pointerdown', unlockOnce);
+    window.removeEventListener('keydown', unlockOnce);
+  };
+  window.addEventListener('pointerdown', unlockOnce, { passive: true });
+  window.addEventListener('keydown', unlockOnce, { passive: true });
+
+  if (btnSound) {
+    btnSound.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const next = !soundscape.enabled;
+      soundscape.setEnabled(next);
+      btnSound.classList.toggle('muted', !next);
+      btnSound.setAttribute('aria-pressed', String(next));
+      btnSound.title = next ? '静音 (M)' : '开启声音 (M)';
+    });
+  }
+  if (btnBgm) {
+    btnBgm.addEventListener('click', () => {
+      soundscape.unlock();
+      const next = !soundscape.bgmEnabled;
+      soundscape.setBgmEnabled(next);
+      btnBgm.classList.toggle('active', next);
+    });
+  }
+  if (btnAmbience) {
+    btnAmbience.addEventListener('click', () => {
+      soundscape.unlock();
+      const next = !soundscape.ambienceEnabled;
+      soundscape.setAmbienceEnabled(next);
+      btnAmbience.classList.toggle('active', next);
+    });
+  }
 
   let showLabels = true, tiltShiftEnabled = true, autoCycleTime = false, immersiveMode = false;
   const setMenuOpen = (open) => { dropdownEl.classList.toggle('open', open); btnMenu.setAttribute('aria-expanded', String(open)); };
@@ -234,19 +275,51 @@ async function initWorld() {
   window.addEventListener('wheel', revealTopTitle, { passive: true });
   revealTopTitle();
 
-  function setImmersiveMode(enabled) {
+  function setImmersiveMode(enabled, syncFullscreen = true) {
     immersiveMode = enabled;
     document.body.classList.toggle('immersive-mode', enabled);
     if (btnImmersive) {
       btnImmersive.setAttribute('aria-pressed', String(enabled));
-      btnImmersive.title = enabled ? '退出沉浸模式 (H / Esc)' : '沉浸模式 (H / Esc)';
+      btnImmersive.title = enabled ? '退出沉浸全屏 (H / Esc)' : '沉浸全屏 (H / Esc)';
     }
-    if (enabled) setMenuOpen(false);
-    else revealTopTitle();
+    if (enabled) {
+      setMenuOpen(false);
+      if (syncFullscreen && mobileUX) mobileUX.enterBrowserFullscreen();
+    } else {
+      revealTopTitle();
+      if (syncFullscreen && mobileUX) mobileUX.exitBrowserFullscreen();
+    }
   }
   if (btnImmersive) {
     btnImmersive.addEventListener('click', (e) => { e.stopPropagation(); setImmersiveMode(!immersiveMode); });
   }
+
+  mobileUX = setupMobileUX({
+    renderer,
+    composer,
+    camera,
+    controls,
+    baseFrustumHalfH: ISO_FRUSTUM_HALF_H,
+    syncPostResolution,
+    getMapBounds: () => mapBounds,
+    onFocusPoint: (pt, nextZoom) => {
+      activeCamMode = 'free';
+      const offset = camera.position.clone().sub(controls.target);
+      camTransition = {
+        startPos: camera.position.clone(),
+        startTarget: controls.target.clone(),
+        startZoom: camera.zoom,
+        endPos: pt.clone().add(offset),
+        endTarget: pt.clone(),
+        endZoom: nextZoom,
+        t: 0,
+      };
+    },
+    onResetOverview: () => setCameraMode('overview'),
+    onToggleImmersive: () => setImmersiveMode(!immersiveMode),
+    onSyncImmersiveState: (enabled) => setImmersiveMode(enabled, false),
+  });
+  mobileUX.syncThemeColor(atmosphere.state.skyBg);
 
   function syncTimeDisplay() {
     const clockStr = formatClock(atmosphere.state.hour);
@@ -315,6 +388,7 @@ async function initWorld() {
     else if (e.key === '4') selectSeason('winter');
     else if (e.key.toLowerCase() === 't') btnTiltShift.click();
     else if (e.key.toLowerCase() === 'l') btnLabels.click();
+    else if (e.key.toLowerCase() === 'm' && btnSound) btnSound.click();
     else if (e.key.toLowerCase() === 'h') setImmersiveMode(!immersiveMode);
     else if (e.key === 'Escape' && immersiveMode) setImmersiveMode(false);
   });
@@ -345,6 +419,7 @@ async function initWorld() {
     vegetation.updateParticles(dt, elapsed, atmosphere.state.weights[3], controls.target);
     props.update(dt, elapsed, atmosphere.state);
     clouds.update(dt, elapsed, atmosphere.state);
+    soundscape.update(elapsed, atmosphere.state);
 
     if (camTransition) {
       camTransition.t = Math.min(1, camTransition.t + dt * 1.5);
@@ -385,7 +460,6 @@ async function initWorld() {
   }
 
   renderer.setAnimationLoop(animate);
-  requestAnimationFrame(() => requestAnimationFrame(revealJourney));
 
   window.__WESTLAKE_DIORAMA__ = {
     selectStyle, selectSeason, setCameraMode, setImmersiveMode,
@@ -393,16 +467,9 @@ async function initWorld() {
   };
 }
 
-initWorld().catch((err) => { console.error('Failed to initialize West Lake scene:', err); revealJourney(); });
+initWorld().catch((err) => console.error('Failed to initialize West Lake scene:', err));
 
-window.addEventListener('resize', () => {
-  const w = window.innerWidth, h = window.innerHeight, aspect = w / h;
-  camera.left = -ISO_FRUSTUM_HALF_H * aspect;
-  camera.right = ISO_FRUSTUM_HALF_H * aspect;
-  camera.top = ISO_FRUSTUM_HALF_H;
-  camera.bottom = -ISO_FRUSTUM_HALF_H;
-  camera.updateProjectionMatrix();
-  renderer.setSize(w, h);
-  composer.setSize(w, h);
-  syncPostResolution();
-});
+mountJourney();
+const atlasLink = document.getElementById('back-to-atlas');
+atlasLink.addEventListener('click', event => travel(event, atlasLink.href));
+requestAnimationFrame(() => requestAnimationFrame(revealJourney));

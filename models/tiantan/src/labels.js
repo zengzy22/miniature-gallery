@@ -1,4 +1,3 @@
-import { trackLabelLayout, labelBox, fitsLabelLayout } from '../../../shared/scene-viewport.js';
 import * as THREE from 'three';
 import { getGroundHeight } from './terrain.js';
 
@@ -55,6 +54,8 @@ export function createLandmarkLabels(containerEl, spatialMask, gisData, anchors)
       ...spec, el,
       anchor: new THREE.Vector3(spec.x, gy + spec.h, spec.z),
       isDarkInk: false,
+      estWidth: spec.name.length * (spec.hero ? 12.5 : 11) + 24,
+      estHeight: spec.hero ? 22 : 19,
     };
   });
 
@@ -95,18 +96,18 @@ export function createLandmarkLabels(containerEl, spatialMask, gisData, anchors)
     return 0.299 * r + 0.587 * g + 0.114 * b;
   }
 
-  const layout = trackLabelLayout(containerEl, items);
   let visible = true;
   return {
     setVisible(v) { visible = v; containerEl.classList.toggle('hidden', !v); },
     update(camera, state) {
       if (!visible) return;
-      const { width: w, height: h } = layout;
+      const w = window.innerWidth, h = window.innerHeight;
       const candidates = [];
       for (const it of items) {
         projVec.copy(it.anchor).project(camera);
         if (projVec.z > 1 || projVec.z < -1) { it.el.style.opacity = '0'; continue; }
         const sx = (projVec.x * 0.5 + 0.5) * w, sy = (-projVec.y * 0.5 + 0.5) * h;
+        if (sx < 54 || sx > w - 54 || sy < 86 || sy > h - 88) { it.el.style.opacity = '0'; continue; }
         const camDist = camera.isOrthographicCamera ? 155 / Math.max(camera.zoom, 0.2) : camera.position.distanceTo(it.anchor);
         if (!it.hero && it.priority < 76 && camDist > 260) { it.el.style.opacity = '0'; continue; }
         candidates.push({ it, sx, sy, ndcX: projVec.x, ndcY: projVec.y, score: it.priority * 10 - camDist * 0.08 });
@@ -115,9 +116,8 @@ export function createLandmarkLabels(containerEl, spatialMask, gisData, anchors)
 
       const placed = [];
       for (const c of candidates) {
-        const box = labelBox(c);
-        if (!fitsLabelLayout(box, layout)) { c.it.el.style.opacity = '0'; continue; }
-        const { x0, x1, y0, y1 } = box;
+        const hw = c.it.estWidth * 0.52 + 8;
+        const x0 = c.sx - hw, x1 = c.sx + hw, y0 = c.sy - c.it.estHeight - 4, y1 = c.sy + 4;
         if (placed.some((b) => x0 < b.x1 && x1 > b.x0 && y0 < b.y1 && y1 > b.y0)) {
           c.it.el.style.opacity = '0';
           continue;

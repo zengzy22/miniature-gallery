@@ -1,0 +1,9 @@
+{
+  "name": "八达岭长城 · 3D 微缩景观",
+  "short_name": "八达岭长城",
+  "start_url": "/",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#c8e4f6",
+  "theme_color": "#c8e4f6"
+}

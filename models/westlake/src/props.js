@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { getGroundHeight, LAKE_WATER_Y } from './terrain.js';
 import { applyBoundaryFade } from './snow.js';
+import { createRandomMascotFleet } from './mascot.js';
 
 function mulberry32(seed) {
   let a = seed >>> 0;
@@ -390,36 +391,35 @@ export function buildPropsBoatsAndWalker(scene, gisData, spatialMask, anchors) {
     boats.push({ mesh, ...orb, ang: orb.phase });
   }
 
-  // 3. HERO SILKY PIKACHU STROLLING ALONG BAI CAUSEWAY (白堤: 断桥残雪 -> 锦带桥 -> 平湖秋月)!
-  const furTimeUniform = { value: 0 };
-  const walkPhaseUniform = { value: 0 };
-  const walker = createSilkyPikachuMascot(furTimeUniform, walkPhaseUniform);
-  group.add(walker.root);
-
+  // 3. WIDE RANDOM-ROAMING MASCOT FLEET (Hero Silky Golden Pikachu + 11 Cream-White Usagi Bunnies!)
   const bStart = anchors.duanqiao;
-  const bEnd = anchors.pinghu;
-  const baiY = Math.max(LAKE_WATER_Y + 0.34, getGroundHeight((bStart.x + bEnd.x) * 0.5, (bStart.z + bEnd.z) * 0.5) + 0.16);
-  const walkCurve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(bStart.x + 12, baiY, bStart.z - 4),
-    new THREE.Vector3(bStart.x, baiY + 0.35, bStart.z),
-    new THREE.Vector3((bStart.x + bEnd.x) * 0.5, baiY + 0.2, (bStart.z + bEnd.z) * 0.5),
-    new THREE.Vector3(bEnd.x, baiY, bEnd.z),
-  ]);
-  let walkT = 0.25, walkDir = 1;
-  const walkerPos = walkCurve.getPointAt(walkT);
-  const walkerNext = new THREE.Vector3();
+  const mascotFleet = createRandomMascotFleet({
+    group,
+    gisData,
+    spatialMask,
+    getGroundHeight: (x, z) => Math.max(LAKE_WATER_Y + 0.34, getGroundHeight(x, z)),
+    heroStart: [bStart.x + 12, bStart.z - 6],
+    usagiCount: 11,
+    roamBounds: {
+      minX: bnds.minX + 85,
+      maxX: bnds.maxX - 85,
+      minZ: bnds.minZ + 75,
+      maxZ: bnds.maxZ - 75,
+    },
+    heroScale: 2.85,
+    usagiScaleRange: [2.05, 2.45],
+    seed: 20260511,
+    yOffset: 0.14,
+  });
 
   scene.add(group);
 
   return {
     group,
     lampCount: lampCoords.length,
-    walkerPosition: walkerPos,
+    walkerPosition: mascotFleet.walkerPosition,
     update(dt, elapsed, state) {
       const night = state.nightFactor;
-      const hopPhase = elapsed * 7.2;
-      furTimeUniform.value = elapsed;
-      walkPhaseUniform.value = hopPhase;
 
       bulbMat.emissiveIntensity = 0.06 + night * 2.45;
       poolMat.opacity = night * 0.72; poolInst.visible = night > 0.02;
@@ -438,27 +438,8 @@ export function buildPropsBoatsAndWalker(scene, gisData, spatialMask, anchors) {
         b.mesh.rotation.z = Math.sin(elapsed * 1.9 + b.phase) * 0.03;
       }
 
-      // Update Bai Causeway Silky Pikachu Mascot!
-      walkT += dt * 0.036 * walkDir;
-      if (walkT >= 0.96) { walkT = 0.96; walkDir = -1; }
-      if (walkT <= 0.04) { walkT = 0.04; walkDir = 1; }
-      walkCurve.getPointAt(walkT, walkerPos);
-      walkCurve.getPointAt(THREE.MathUtils.clamp(walkT + 0.01 * walkDir, 0, 1), walkerNext);
-      walker.root.position.copy(walkerPos);
-      walker.root.rotation.y = Math.atan2(walkerNext.x - walkerPos.x, walkerNext.z - walkerPos.z);
-
-      const bounce = Math.abs(Math.sin(hopPhase));
-      walker.bodyRig.position.y = bounce * 0.22;
-      walker.bodyRig.rotation.z = Math.sin(hopPhase) * 0.075;
-      walker.charGroup.scale.set(1.03 - bounce * 0.055, 0.95 + bounce * 0.11, 1.03 - bounce * 0.055);
-      walker.leftFoot.position.z = 0.08 + Math.sin(hopPhase) * 0.18;
-      walker.rightFoot.position.z = 0.08 - Math.sin(hopPhase) * 0.18;
-      walker.leftArm.position.y = 0.78 + Math.sin(hopPhase) * 0.08;
-      walker.rightArm.position.y = 0.78 - Math.sin(hopPhase) * 0.08;
-      walker.leftEar.rotation.z = 0.56 + bounce * 0.14 + Math.sin(hopPhase * 0.5) * 0.05;
-      walker.rightEar.rotation.z = -0.56 - bounce * 0.14 + Math.sin(hopPhase * 0.5) * 0.05;
-      walker.tailPivot.rotation.y = Math.sin(elapsed * 8.2) * 0.34;
-      walker.walkerLanternMat.opacity = night * 0.7;
+      // Update Hero Golden Pikachu & 11 Cream-White Usagi Bunnies roaming widely around West Lake!
+      mascotFleet.update(dt, elapsed, night);
     },
   };
 }

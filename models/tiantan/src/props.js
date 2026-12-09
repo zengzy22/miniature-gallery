@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { getGroundHeight } from './terrain.js';
 import { applyBoundaryFade } from './snow.js';
+import { createRandomMascotFleet } from './mascot.js';
 
 function mulberry32(seed) {
   let a = seed >>> 0;
@@ -531,104 +532,46 @@ export function buildPropsAndDanbiWalker(scene, gisData, spatialMask, anchors) {
   spillInst.instanceMatrix.needsUpdate = true;
   group.add(spillInst);
 
-  // 2. HERO GOLDEN-YELLOW PIKACHU CHIBI WITH 10,800 SILKY FLOWING FUR LOCKS!
-  const furTimeUniform = { value: 0 };
-  const walkPhaseUniform = { value: 0 };
-  const walker = createSilkyPikachuMascot(furTimeUniform, walkPhaseUniform);
-  group.add(walker.root);
-
+  // 2. WIDE RANDOM-ROAMING MASCOT FLEET (Hero Silky Golden Pikachu + 11 Cream-White Usagi Bunnies!)
   const brMidX = (brAx + brBx) * 0.5, brMidZ = (brAz + brBz) * 0.5;
-  const bridgeY = getGroundHeight(brMidX, brMidZ) + 0.76;
-  const ptOnBridge = (t, sideOff = 0) =>
-    new THREE.Vector3(
-      brAx + brDx * t + brNx * sideOff,
-      bridgeY,
-      brAz + brDz * t + brNz * sideOff
-    );
-  const walkCurve = new THREE.CatmullRomCurve3([
-    ptOnBridge(0.05, 0),
-    ptOnBridge(0.35, 0.4),
-    ptOnBridge(0.65, -0.4),
-    ptOnBridge(0.95, 0),
-  ]);
-  let walkT = 0.22, walkDir = 1;
-  const walkerPos = walkCurve.getPointAt(walkT);
-  const walkerNext = new THREE.Vector3();
-
-  // 3. Cute Smooth Velvety Mini-Bunny Visitors around Qinian Hall (Zero Hedgehog Spikes!)
-  const colors = ['#ffe066', '#ffb5c2', '#a8e6cf', '#c7b8ff', '#ffd399', '#a6d8ff'];
-  const miniBodyGeo = new THREE.SphereGeometry(0.34, 16, 12);
-  const miniEarGeo = new THREE.CapsuleGeometry(0.065, 0.22, 6, 8);
-  const miniEyeMat = new THREE.MeshStandardMaterial({ color: '#1b1416', roughness: 0.18 });
-  const miniCheekMat = new THREE.MeshStandardMaterial({ color: '#f57678', roughness: 0.85 });
-  const miniEyeGeo = new THREE.SphereGeometry(0.048, 8, 8);
-  const miniCheekGeo = new THREE.SphereGeometry(0.058, 8, 6);
-  const visitors = [];
-  for (let i = 0; i < 6; i++) {
-    const g = new THREE.Group();
-    const vMat = new THREE.MeshStandardMaterial({ color: colors[i], roughness: 0.90, metalness: 0.0 });
-    const ball = new THREE.Mesh(miniBodyGeo, vMat);
-    ball.scale.set(1.04, 0.94, 1.0); ball.position.y = 0.34; ball.castShadow = true; g.add(ball);
-    for (const sgn of [-1, 1]) {
-      const ear = new THREE.Mesh(miniEarGeo, vMat);
-      ear.position.set(sgn * 0.14, 0.68, -0.02); ear.rotation.z = -sgn * 0.32; ear.castShadow = true; g.add(ear);
-      const eye = new THREE.Mesh(miniEyeGeo, miniEyeMat);
-      eye.position.set(sgn * 0.11, 0.38, 0.31); g.add(eye);
-      const chk = new THREE.Mesh(miniCheekGeo, miniCheekMat);
-      chk.scale.set(1.1, 0.85, 0.45); chk.position.set(sgn * 0.19, 0.31, 0.28); g.add(chk);
-    }
-    g.scale.setScalar(1.25);
-    group.add(g);
-    visitors.push({ mesh: g, angle: (i / 6) * Math.PI * 2, rad: 9.8 + (i % 2) * 1.4, speed: 0.14 + (i % 3) * 0.04, phase: i * 1.5 });
-  }
+  const getTiantanWalkY = (x, z) => {
+    const onBridge = z >= brAz - 0.8 && z <= brBz + 0.8 && Math.abs(x - bridgeCenterXAt(z)) < 3.4;
+    return getGroundHeight(x, z) + (onBridge ? 0.76 : 0.10);
+  };
+  const mascotFleet = createRandomMascotFleet({
+    group,
+    gisData,
+    spatialMask,
+    getGroundHeight: getTiantanWalkY,
+    heroStart: [brMidX, brMidZ],
+    usagiCount: 11,
+    roamBounds: {
+      minX: bnds.minX + 68,
+      maxX: bnds.maxX - 68,
+      minZ: bnds.minZ + 62,
+      maxZ: bnds.maxZ - 62,
+    },
+    heroScale: 2.5,
+    usagiScaleRange: [1.8, 2.2],
+    seed: 20260718,
+    yOffset: 0.02,
+  });
 
   scene.add(group);
 
   return {
     group,
     lampCount: lampCoords.length,
-    walkerPosition: walkerPos,
+    walkerPosition: mascotFleet.walkerPosition,
     update(dt, elapsed, state) {
       const night = state.nightFactor;
-      const hopPhase = elapsed * 7.2;
-      furTimeUniform.value = elapsed;
-      walkPhaseUniform.value = hopPhase;
 
       bulbMat.emissiveIntensity = 0.06 + night * 2.45;
       poolMat.opacity = night * 0.72; poolInst.visible = night > 0.02;
       spillMat.opacity = night * 0.62; spillInst.visible = night > 0.02;
 
-      walkT += dt * 0.042 * walkDir;
-      if (walkT >= 0.96) { walkT = 0.96; walkDir = -1; }
-      if (walkT <= 0.04) { walkT = 0.04; walkDir = 1; }
-      walkCurve.getPointAt(walkT, walkerPos);
-      walkCurve.getPointAt(THREE.MathUtils.clamp(walkT + 0.01 * walkDir, 0, 1), walkerNext);
-      walker.root.position.copy(walkerPos);
-      walker.root.rotation.y = Math.atan2(walkerNext.x - walkerPos.x, walkerNext.z - walkerPos.z);
-
-      const bounce = Math.abs(Math.sin(hopPhase));
-      walker.bodyRig.position.y = bounce * 0.22;
-      walker.bodyRig.rotation.z = Math.sin(hopPhase) * 0.075;
-      walker.charGroup.scale.set(1.03 - bounce * 0.055, 0.95 + bounce * 0.11, 1.03 - bounce * 0.055);
-      walker.leftFoot.position.z = 0.08 + Math.sin(hopPhase) * 0.18;
-      walker.rightFoot.position.z = 0.08 - Math.sin(hopPhase) * 0.18;
-      walker.leftArm.position.y = 0.78 + Math.sin(hopPhase) * 0.08;
-      walker.rightArm.position.y = 0.78 - Math.sin(hopPhase) * 0.08;
-      // Expressive lively Pikachu ear bounce & lightning tail wag!
-      walker.leftEar.rotation.z = 0.56 + bounce * 0.14 + Math.sin(hopPhase * 0.5) * 0.05;
-      walker.rightEar.rotation.z = -0.56 - bounce * 0.14 + Math.sin(hopPhase * 0.5) * 0.05;
-      walker.tailPivot.rotation.y = Math.sin(elapsed * 8.2) * 0.34;
-      walker.tailPivot.rotation.x = Math.sin(hopPhase) * 0.08;
-      walker.walkerLanternMat.opacity = night * 0.7;
-
-      for (const v of visitors) {
-        v.angle += dt * v.speed;
-        const vx = anchors.qinian.x + Math.cos(v.angle) * v.rad;
-        const vz = anchors.qinian.z + Math.sin(v.angle) * v.rad;
-        const vb = Math.abs(Math.sin(elapsed * 6.5 + v.phase));
-        v.mesh.position.set(vx, getGroundHeight(vx, vz) + 0.12 + vb * 0.16, vz);
-        v.mesh.rotation.y = -v.angle;
-      }
+      // Update Hero Golden Pikachu & 11 Cream-White Usagi Bunnies roaming widely across Temple of Heaven!
+      mascotFleet.update(dt, elapsed, night);
     },
   };
 }

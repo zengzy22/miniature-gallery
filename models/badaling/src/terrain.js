@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import * as BufferGeometryUtils from 'three/addons/utils/BufferGeometryUtils.js';
 import { applySnowCoating, applyBoundaryFade, BOUNDARY_UNIFORMS } from './snow.js';
+import { applyOrganicMeadowShader } from './surface_shaders.js';
 
 let DEM = null;
 let BOUNDS = { minX: -320, maxX: 320, minZ: -250, maxZ: 250 };
@@ -315,15 +316,15 @@ export function buildBadalingTerrain(scene, gisData) {
   }
   facetedGeo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
 
-  const terrainMat = applySnowCoating(
-    new THREE.MeshStandardMaterial({
-      vertexColors: true,
-      roughness: 0.94,
-      metalness: 0.0,
-      flatShading: true,
-    }),
-    { pattern: 'roof', coverage: 0.86, threshold: 0.58 }
-  );
+  const groundUniforms = { uNight: { value: 0 } };
+  const rawTerrainMat = new THREE.MeshStandardMaterial({
+    vertexColors: true,
+    roughness: 0.94,
+    metalness: 0.0,
+    flatShading: true,
+  });
+  applyOrganicMeadowShader(rawTerrainMat, groundUniforms, { baseElev: 0.0, maxElev: 62.0, cacheKey: 'badaling-organic-meadow-v5' });
+  const terrainMat = applySnowCoating(rawTerrainMat, { pattern: 'roof', coverage: 0.86, threshold: 0.58 });
   const terrainMesh = new THREE.Mesh(facetedGeo, terrainMat);
   terrainMesh.receiveShadow = true;
   terrainMesh.castShadow = true; // Mountain ridges cast majestic real shadows across valleys!
@@ -415,6 +416,7 @@ export function buildBadalingTerrain(scene, gisData) {
   return {
     group,
     updateSeason(state) {
+      groundUniforms.uNight.value = state.nightFactor;
       updateTerrainColors(state);
       sidewalkMat.color.copy(state.pathColor);
       const night = state.nightFactor;

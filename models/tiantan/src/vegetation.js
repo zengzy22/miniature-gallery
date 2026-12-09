@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { applySnowCoating, applyBoundaryFade } from './snow.js';
 import { getGroundHeight } from './terrain.js';
+import { createContactShadowTexture } from './surface_shaders.js';
 
 function mulberry32(seed) {
   let a = seed >>> 0;
@@ -114,27 +115,41 @@ for (const sk of Object.keys(PARK_TREE_PALETTES)) {
   }
 }
 
-function injectWindSway(material, timeUniform, strength = 0.16) {
+function injectWindSway(material, timeUniform, strength = 0.24) {
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uWindTime = timeUniform;
     shader.uniforms.uWindStrength = { value: strength };
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', `#include <common>\nuniform float uWindTime;\nuniform float uWindStrength;`)
+      .replace('#include <common>', `#include <common>\nuniform float uWindTime;\nuniform float uWindStrength;\nvarying float vCanopyY;`)
       .replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
+         vCanopyY = position.y;
          vec3 _instPos = vec3(0.0);
          #ifdef USE_INSTANCING
            _instPos = vec3(instanceMatrix[3][0], instanceMatrix[3][1], instanceMatrix[3][2]);
          #endif
-         float _gust = sin(uWindTime * 1.65 + _instPos.x * 0.085 + _instPos.z * 0.065);
-         float _flutter = cos(uWindTime * 3.2 + _instPos.x * 0.24 - _instPos.z * 0.19) * 0.35;
-         float _swayH = smoothstep(-0.7, 0.9, position.y);
-         transformed.x += (_gust + _flutter) * uWindStrength * _swayH;
-         transformed.z += (cos(uWindTime * 1.35 + _instPos.z * 0.09 - _instPos.x * 0.05) + _flutter * 0.6) * uWindStrength * 0.68 * _swayH;`
+         float _gEnv = 0.55 + 0.55 * sin(uWindTime * 0.72 + _instPos.x * 0.022 + _instPos.z * 0.018);
+         float _gust = sin(uWindTime * 1.65 + _instPos.x * 0.07 + _instPos.z * 0.055);
+         float _flutter = cos(uWindTime * 2.85 + _instPos.x * 0.13 - _instPos.z * 0.11) * 0.28;
+         float _swayH = smoothstep(-0.95, 0.85, position.y);
+         float _sw = (_gust + _flutter) * uWindStrength * _gEnv * _swayH;
+         transformed.x += _sw;
+         transformed.z += _sw * 0.62;
+         transformed.y -= abs(_sw) * 0.14;`
+      );
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>\nvarying float vCanopyY;`)
+      .replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+         {
+           float aoT = smoothstep(-1.05, 0.95, vCanopyY);
+           diffuseColor.rgb *= mix(vec3(0.68, 0.79, 0.77), vec3(1.06, 1.04, 0.94), aoT);
+         }`
       );
   };
-  material.customProgramCacheKey = () => `tiantan-wind-${strength}`;
+  material.customProgramCacheKey = () => `tiantan-ao-wind-${strength}`;
   return material;
 }
 
@@ -294,19 +309,19 @@ export function buildVegetation(scene, gisData, spatialMask) {
     injectWindSway(new THREE.MeshStandardMaterial({ color: '#5a4332', roughness: 0.94, flatShading: true }), windTimeUniform, 0.05)
   );
 
-  const canopyGeoA = createFacetedCanopyGeometry(0.88, 1, 101, 0.94);
-  const canopyGeoB = createFacetedCanopyGeometry(0.8, 1, 209, 1.08); // Slightly taller ancient cypress silhouette!
+  const canopyGeoA = createFacetedCanopyGeometry(0.96, 0, 101, 0.96);
+  const canopyGeoB = createFacetedCanopyGeometry(0.88, 1, 209, 1.08);
   const canopyMat = applySnowCoating(
-    injectWindSway(new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.89, flatShading: true }), windTimeUniform, 0.16),
+    injectWindSway(new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.93, flatShading: true }), windTimeUniform, 0.24),
     { pattern: 'foliage', coverage: 0.85, threshold: 0.28 }
   );
 
-  const streetCanopyGeo = new THREE.IcosahedronGeometry(0.71, 0);
+  const streetCanopyGeo = new THREE.IcosahedronGeometry(0.76, 0);
   streetCanopyGeo.scale(1.0, 1.08, 1.0);
   const streetTrunkGeo = new THREE.CylinderGeometry(0.06, 0.095, 0.78, 5);
   streetTrunkGeo.translate(0, 0.39, 0);
   const streetCanopyMat = applySnowCoating(
-    injectWindSway(new THREE.MeshStandardMaterial({ color: '#96d66e', roughness: 0.87, flatShading: true }), windTimeUniform, 0.11),
+    injectWindSway(new THREE.MeshStandardMaterial({ color: '#8ec466', roughness: 0.92, flatShading: true }), windTimeUniform, 0.19),
     { pattern: 'foliage', coverage: 0.82, threshold: 0.32 }
   );
 
@@ -350,7 +365,34 @@ export function buildVegetation(scene, gisData, spatialMask) {
 
   const metaA = setupCanopy(canopyInstA, groupA);
   const metaB = setupCanopy(canopyInstB, groupB);
-  group.add(trunkInst, canopyInstA, canopyInstB);
+
+  const aoDiscGeo = new THREE.PlaneGeometry(2.3, 2.3);
+  aoDiscGeo.rotateX(-Math.PI / 2);
+  const aoDiscMat = applyBoundaryFade(
+    new THREE.MeshBasicMaterial({
+      map: createContactShadowTexture(),
+      transparent: true,
+      opacity: 0.66,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
+    })
+  );
+  const aoAll = [...parkTrees, ...streetTrees];
+  const aoDiscInst = new THREE.InstancedMesh(aoDiscGeo, aoDiscMat, Math.max(1, aoAll.length));
+  aoDiscInst.renderOrder = 2;
+  for (let i = 0; i < aoAll.length; i++) {
+    const t = aoAll[i];
+    const r = (t.scale || 1.0) * 1.08;
+    dummy.position.set(t.x, t.y + 0.08, t.z);
+    dummy.rotation.set(0, 0, 0);
+    dummy.scale.set(r, 1, r);
+    dummy.updateMatrix();
+    aoDiscInst.setMatrixAt(i, dummy.matrix);
+  }
+  aoDiscInst.instanceMatrix.needsUpdate = true;
+  group.add(aoDiscInst, trunkInst, canopyInstA, canopyInstB);
 
   if (streetTrees.length > 0) {
     const stTrunkInst = new THREE.InstancedMesh(streetTrunkGeo, trunkMat, streetTrees.length);
@@ -455,9 +497,10 @@ export function buildVegetation(scene, gisData, spatialMask) {
       petalMat.color.copy(state.particleColor);
       petalMat.opacity = state.particleAlpha;
       trunkMat.color.copy(state.trunkColor).lerp(new THREE.Color('#393c4a'), state.nightFactor * 0.52).lerp(new THREE.Color('#666260'), wWi * 0.35);
+      aoDiscMat.opacity = Math.max(0.22, 0.66 * (1 - wWi * 0.45) * (1 - state.nightFactor * 0.55));
     },
     updateParticles(dt, elapsed, winterWeight = 0, focusCenter = null) {
-      windTimeUniform.value = elapsed;
+      windTimeUniform.value = elapsed * 1.5;
       const activeCount = Math.round(220 + winterWeight * (PARTICLE_COUNT - 220));
       const fallMul = 0.85 + winterWeight * 1.45;
       const sizeMul = 0.9 + winterWeight * 0.65;

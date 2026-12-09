@@ -1,6 +1,4 @@
-import { revealJourney } from '../../../shared/journey.js';
-import { mountSceneUI, bindSceneUI } from '../../../shared/scene-ui.js';
-import { resizeScene } from '../../../shared/scene-viewport.js';
+import { mountJourney, revealJourney, travel } from '../../../shared/journey.js';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
@@ -8,7 +6,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
-import { STYLE_META, createAtmosphereController, formatClock } from './seasons.js';
+import { SEASON_META, STYLE_META, createAtmosphereController, formatClock } from './seasons.js';
 import { SNOW_UNIFORMS, BOUNDARY_UNIFORMS } from './snow.js';
 import { buildGisTerrainAndWater, buildSpatialMask } from './gis_terrain.js';
 import { buildGisBuildings } from './gis_buildings.js';
@@ -18,21 +16,25 @@ import { buildPropsAndWalkers } from './props.js';
 import { buildDriftingClouds } from './clouds.js';
 import { createLandmarkLabels } from './labels.js';
 import { createTiltShiftShader } from './tiltshift.js';
+import { createDioramaSoundscape } from './soundscape.js';
+import { setupMobileUX } from './mobile_ux.js';
 
 // ============================================================================
 // 1. RENDERER, SCENE, TELEPHOTO MINIATURE CAMERA
 // ============================================================================
-const sceneConfig = mountSceneUI();
 const container = document.getElementById('canvas-wrap');
 
 const renderer = new THREE.WebGLRenderer({
   antialias: true,
   powerPreference: 'high-performance',
 });
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.05;
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.toneMapping = THREE.AgXToneMapping;
+renderer.toneMappingExposure = 1.04;
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFShadowMap;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
 container.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
@@ -46,9 +48,10 @@ const ISO_DIST = 920;
 const ISO_POLAR = Math.acos(1 / Math.sqrt(3)); // exact 54.7356° polar = 35.2644° isometric elevation
 const ISO_OFFSET = new THREE.Vector3(1, 1, 1).normalize().multiplyScalar(ISO_DIST);
 
+const aspect0 = window.innerWidth / window.innerHeight;
 const camera = new THREE.OrthographicCamera(
-  -ISO_FRUSTUM_HALF_H,
-  ISO_FRUSTUM_HALF_H,
+  -ISO_FRUSTUM_HALF_H * aspect0,
+  ISO_FRUSTUM_HALF_H * aspect0,
   ISO_FRUSTUM_HALF_H,
   -ISO_FRUSTUM_HALF_H,
   -800,
@@ -103,18 +106,27 @@ scene.add(ambientLight);
 // 3. POST-PROCESSING: SILKY 2-PASS TILT-SHIFT MINIATURE DOF
 // ============================================================================
 const composer = new EffectComposer(renderer);
+composer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+composer.setSize(window.innerWidth, window.innerHeight);
 
 const renderPass = new RenderPass(scene, camera);
 const outputPass = new OutputPass();
 const tiltShiftH = new ShaderPass(createTiltShiftShader(false));
 const tiltShiftV = new ShaderPass(createTiltShiftShader(true));
 
+function syncPostResolution(vw = window.innerWidth, vh = window.innerHeight) {
+  const dpr = renderer.getPixelRatio();
+  const w = vw * dpr;
+  const h = vh * dpr;
+  tiltShiftH.uniforms.uResolution.value.set(w, h);
+  tiltShiftV.uniforms.uResolution.value.set(w, h);
+}
+syncPostResolution();
 
 composer.addPass(renderPass);
 composer.addPass(outputPass);
 composer.addPass(tiltShiftH);
 composer.addPass(tiltShiftV);
-resizeScene(container, camera, renderer, composer, ISO_FRUSTUM_HALF_H, [tiltShiftH, tiltShiftV]);
 
 // ============================================================================
 // 4. ASYNC BOOTSTRAP WITH OFFICIAL 1:1 2023 WASHINGTON D.C. GIS DATA
@@ -129,7 +141,7 @@ async function initWorld() {
   BOUNDARY_UNIFORMS.uMapBounds.value.set(mapBounds.minX, mapBounds.maxX, mapBounds.minZ, mapBounds.maxZ);
 
   const spatialMask = buildSpatialMask(gisData);
-  const terrainWater = buildGisTerrainAndWater(scene, gisData);
+  const terrainWater = buildGisTerrainAndWater(scene, gisData, spatialMask);
   const cityBuildings = buildGisBuildings(scene, gisData, spatialMask);
   const monument = buildHeroMonument(scene);
   const vegetation = buildVegetation(scene, gisData, spatialMask);
@@ -138,9 +150,11 @@ async function initWorld() {
   const landmarkLayerEl = document.getElementById('landmark-layer');
   const landmarkLabels = createLandmarkLabels(landmarkLayerEl, spatialMask, mapBounds);
 
+  let mobileUX = null;
   function applyAtmosphereState(state) {
     scene.background.copy(state.skyBg);
     BOUNDARY_UNIFORMS.uEdgeColor.value.copy(state.skyBg);
+    mobileUX?.syncThemeColor(state.skyBg);
 
     sunLight.color.copy(state.sunColor);
     sunLight.intensity = state.sunIntensity;
@@ -194,7 +208,7 @@ async function initWorld() {
   function setCameraMode(mode, instant = false) {
     activeCamMode = mode;
     document.querySelectorAll('[data-cam]').forEach((btn) => {
-      btn.setAttribute('aria-pressed', String(btn.dataset.cam === mode));
+      btn.classList.toggle('active', btn.dataset.cam === mode);
     });
 
     if (mode === 'walker') {
@@ -247,12 +261,271 @@ async function initWorld() {
   });
 
   // ==========================================================================
-  const ui = bindSceneUI(sceneConfig, {
-    atmosphere, styleMeta: STYLE_META, formatClock, setCameraMode, applyAtmosphereState,
-    landmarkLabels, tiltPasses: [tiltShiftH, tiltShiftV],
-  });
-  const { selectStyle, selectSeason, syncTimeDisplay } = ui;
+  // UI BINDINGS (Minimal exposed Seasons + Time Slider; Dropdown for secondary options)
+  // ==========================================================================
+  const topOverlayEl = document.getElementById('title-wrap') || document.querySelector('.dock-title');
+  const heroTitleEl = document.getElementById('hero-title');
+  const btnImmersive = document.getElementById('btn-immersive');
+  const btnSound = document.getElementById('btn-sound');
+  const btnBgm = document.getElementById('btn-bgm');
+  const btnAmbience = document.getElementById('btn-ambience');
+  const btnTiltShift = document.getElementById('btn-tiltshift');
+  const btnLabels = document.getElementById('btn-labels');
+  const btnMenu = document.getElementById('btn-menu');
+  const dropdownEl = document.getElementById('settings-dropdown');
+  const menuRootEl = document.getElementById('menu-root');
 
+  const timeSliderEl = document.getElementById('time-slider');
+  const sliderReadoutEl = document.getElementById('slider-time-readout');
+  const btnPlayTime = document.getElementById('btn-play-time');
+
+  const soundscape = createDioramaSoundscape('dc');
+  const unlockOnce = () => {
+    soundscape.unlock();
+    window.removeEventListener('pointerdown', unlockOnce);
+    window.removeEventListener('keydown', unlockOnce);
+  };
+  window.addEventListener('pointerdown', unlockOnce, { passive: true });
+  window.addEventListener('keydown', unlockOnce, { passive: true });
+
+  if (btnSound) {
+    btnSound.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const next = !soundscape.enabled;
+      soundscape.setEnabled(next);
+      btnSound.classList.toggle('muted', !next);
+      btnSound.setAttribute('aria-pressed', String(next));
+      btnSound.title = next ? '静音 (M)' : '开启声音 (M)';
+    });
+  }
+  if (btnBgm) {
+    btnBgm.addEventListener('click', () => {
+      soundscape.unlock();
+      const next = !soundscape.bgmEnabled;
+      soundscape.setBgmEnabled(next);
+      btnBgm.classList.toggle('active', next);
+    });
+  }
+  if (btnAmbience) {
+    btnAmbience.addEventListener('click', () => {
+      soundscape.unlock();
+      const next = !soundscape.ambienceEnabled;
+      soundscape.setAmbienceEnabled(next);
+      btnAmbience.classList.toggle('active', next);
+    });
+  }
+
+  let showLabels = true;
+  let tiltShiftEnabled = true;
+  let autoCycleTime = false;
+  let immersiveMode = false;
+
+  let titleIdleTimer = null;
+  function revealTopTitle() {
+    if (!topOverlayEl) return;
+    if (!immersiveMode) topOverlayEl.classList.remove('idle-hidden');
+    if (titleIdleTimer) clearTimeout(titleIdleTimer);
+    titleIdleTimer = setTimeout(() => { if (topOverlayEl) topOverlayEl.classList.add('idle-hidden'); }, 3000);
+  }
+  let lastMovePing = 0;
+  window.addEventListener('pointermove', () => {
+    const now = performance.now();
+    if (now - lastMovePing > 120) { lastMovePing = now; revealTopTitle(); }
+  }, { passive: true });
+  window.addEventListener('pointerdown', revealTopTitle, { passive: true });
+  window.addEventListener('wheel', revealTopTitle, { passive: true });
+  revealTopTitle();
+
+  function setImmersiveMode(enabled, syncFullscreen = true) {
+    immersiveMode = enabled;
+    document.body.classList.toggle('immersive-mode', enabled);
+    if (btnImmersive) {
+      btnImmersive.setAttribute('aria-pressed', String(enabled));
+      btnImmersive.title = enabled ? '退出沉浸全屏 (H / Esc)' : '沉浸全屏 (H / Esc)';
+    }
+    if (enabled) {
+      setMenuOpen(false);
+      if (syncFullscreen && mobileUX) mobileUX.enterBrowserFullscreen();
+    } else {
+      revealTopTitle();
+      if (syncFullscreen && mobileUX) mobileUX.exitBrowserFullscreen();
+    }
+  }
+  if (btnImmersive) {
+    btnImmersive.addEventListener('click', (e) => { e.stopPropagation(); setImmersiveMode(!immersiveMode); });
+  }
+
+  mobileUX = setupMobileUX({
+    renderer,
+    composer,
+    camera,
+    controls,
+    baseFrustumHalfH: ISO_FRUSTUM_HALF_H,
+    syncPostResolution,
+    getMapBounds: () => mapBounds,
+    onFocusPoint: (pt, nextZoom) => {
+      activeCamMode = 'free';
+      const offset = camera.position.clone().sub(controls.target);
+      camTransition = {
+        startPos: camera.position.clone(),
+        startTarget: controls.target.clone(),
+        startZoom: camera.zoom,
+        endPos: pt.clone().add(offset),
+        endTarget: pt.clone(),
+        endZoom: nextZoom,
+        t: 0,
+      };
+    },
+    onResetOverview: () => setCameraMode('overview'),
+    onToggleImmersive: () => setImmersiveMode(!immersiveMode),
+    onSyncImmersiveState: (enabled) => setImmersiveMode(enabled, false),
+  });
+  mobileUX.syncThemeColor(atmosphere.state.skyBg);
+
+  function setMenuOpen(open) {
+    dropdownEl.classList.toggle('open', open);
+    btnMenu.setAttribute('aria-expanded', String(open));
+  }
+
+  btnMenu.addEventListener('click', (e) => {
+    e.stopPropagation();
+    setMenuOpen(!dropdownEl.classList.contains('open'));
+  });
+
+  document.addEventListener('click', (e) => {
+    if (!menuRootEl.contains(e.target)) setMenuOpen(false);
+  });
+
+  function syncTimeDisplay() {
+    const clockStr = formatClock(atmosphere.state.hour);
+    sliderReadoutEl.textContent = clockStr;
+    if (document.activeElement !== timeSliderEl) {
+      timeSliderEl.value = atmosphere.state.hour.toFixed(2);
+    }
+    document.body.classList.toggle('theme-dusk', atmosphere.state.isDarkUI);
+    document.body.classList.toggle('theme-winter', atmosphere.activeSeason === 'winter' && !atmosphere.state.isDarkUI);
+
+    // Highlight nearest quick time chip inside dropdown
+    const h = atmosphere.state.hour;
+    document.querySelectorAll('.time-chip').forEach((chip) => {
+      const ch = parseFloat(chip.dataset.hour);
+      const active =
+        (ch === 7.0 && h >= 5.2 && h < 9.5) ||
+        (ch === 10.0 && h >= 9.5 && h < 16.5) ||
+        (ch === 18.1 && h >= 16.5 && h < 19.6) ||
+        (ch === 21.5 && (h >= 19.6 || h < 5.2));
+      chip.classList.toggle('active', active);
+    });
+  }
+
+  function updateStyleUI(styleKey) {
+    const meta = STYLE_META[styleKey];
+    if (!meta) return;
+    heroTitleEl.textContent = meta.enTitle;
+    for (const k of Object.keys(STYLE_META)) {
+      document.body.classList.toggle(STYLE_META[k].bodyClass, k === styleKey);
+    }
+    document.querySelectorAll('[data-style]').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.style === styleKey);
+    });
+  }
+
+  function updateSeasonUI(seasonKey) {
+    if (!SEASON_META[seasonKey]) return;
+    document.querySelectorAll('[data-season]').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.season === seasonKey);
+    });
+    syncTimeDisplay();
+  }
+
+  function selectStyle(key) {
+    if (atmosphere.setStyle(key)) updateStyleUI(key);
+  }
+
+  function selectSeason(key) {
+    if (atmosphere.setSeason(key)) updateSeasonUI(key);
+  }
+
+  function setTimeHour(h, instant = false) {
+    atmosphere.setHour(h, instant);
+    syncTimeDisplay();
+  }
+
+  document.querySelectorAll('[data-style]').forEach((btn) => {
+    btn.addEventListener('click', () => selectStyle(btn.dataset.style));
+  });
+  document.querySelectorAll('[data-season]').forEach((btn) => {
+    btn.addEventListener('click', () => selectSeason(btn.dataset.season));
+  });
+  document.querySelectorAll('[data-cam]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      setCameraMode(btn.dataset.cam);
+      setMenuOpen(false);
+    });
+  });
+
+  // 24-hour time slider & quick time-of-day chips
+  timeSliderEl.addEventListener('input', () => {
+    autoCycleTime = false;
+    btnPlayTime.classList.remove('playing');
+    btnPlayTime.textContent = '▶';
+    setTimeHour(parseFloat(timeSliderEl.value), true);
+    applyAtmosphereState(atmosphere.state);
+  });
+
+  document.querySelectorAll('.time-chip').forEach((chip) => {
+    chip.addEventListener('click', () => {
+      autoCycleTime = false;
+      btnPlayTime.classList.remove('playing');
+      btnPlayTime.textContent = '▶';
+      setTimeHour(parseFloat(chip.dataset.hour), false);
+    });
+  });
+
+  btnPlayTime.addEventListener('click', () => {
+    autoCycleTime = !autoCycleTime;
+    btnPlayTime.classList.toggle('playing', autoCycleTime);
+    btnPlayTime.textContent = autoCycleTime ? '⏸' : '▶';
+  });
+
+  btnTiltShift.addEventListener('click', () => {
+    tiltShiftEnabled = !tiltShiftEnabled;
+    btnTiltShift.classList.toggle('active', tiltShiftEnabled);
+    tiltShiftH.uniforms.uEnabled.value = tiltShiftEnabled ? 1.0 : 0.0;
+    tiltShiftV.uniforms.uEnabled.value = tiltShiftEnabled ? 1.0 : 0.0;
+  });
+
+  btnLabels.addEventListener('click', () => {
+    showLabels = !showLabels;
+    btnLabels.classList.toggle('active', showLabels);
+    landmarkLabels.setVisible(showLabels);
+  });
+
+  window.addEventListener('keydown', (e) => {
+    if (e.key === '1') selectSeason('spring');
+    else if (e.key === '2') selectSeason('summer');
+    else if (e.key === '3') selectSeason('autumn');
+    else if (e.key === '4') selectSeason('winter');
+    else if (e.key.toLowerCase() === 'a') selectStyle('pastel');
+    else if (e.key.toLowerCase() === 'b') selectStyle('maquette');
+    else if (e.key.toLowerCase() === 'c') selectStyle('painterly');
+    else if (e.key.toLowerCase() === 'd') selectStyle('postcard');
+    else if (e.key.toLowerCase() === 't') btnTiltShift.click();
+    else if (e.key.toLowerCase() === 'l') btnLabels.click();
+    else if (e.key.toLowerCase() === 'm' && btnSound) btnSound.click();
+    else if (e.key.toLowerCase() === 'h') setImmersiveMode(!immersiveMode);
+    else if (e.key === 'Escape' && immersiveMode) setImmersiveMode(false);
+  });
+
+  updateStyleUI('painterly');
+  updateSeasonUI('spring');
+
+  // 3D -> 2D All Famous Landmarks Labels Tracking (pure icon + text, view-adaptive contrast)
+  function updateLandmarkTag() {
+    landmarkLabels.update(camera, atmosphere.state);
+  }
+
+  // Animation Loop (Three.js r186 Timer)
   const timer = new THREE.Timer();
   timer.connect(document);
   const walkerDelta = new THREE.Vector3();
@@ -262,7 +535,7 @@ async function initWorld() {
     const dt = Math.min(timer.getDelta(), 0.05);
     const elapsed = timer.getElapsed();
 
-    if (ui.autoCycleTime) {
+    if (autoCycleTime) {
       atmosphere.setHour(atmosphere.hour + dt * 1.1, true);
       applyAtmosphereState(atmosphere.state);
       syncTimeDisplay();
@@ -277,6 +550,7 @@ async function initWorld() {
     vegetation.updateParticles(dt, elapsed, atmosphere.state.weights[3], controls.target);
     props.update(dt, elapsed, camera, atmosphere.state);
     clouds.update(dt, elapsed, atmosphere.state);
+    soundscape.update(elapsed, atmosphere.state);
 
     if (camTransition) {
       camTransition.t = Math.min(1, camTransition.t + dt * 1.5);
@@ -317,12 +591,11 @@ async function initWorld() {
     }
 
     controls.update();
-    landmarkLabels.update(camera, atmosphere.state);
+    updateLandmarkTag();
     composer.render();
   }
 
   renderer.setAnimationLoop(animate);
-  requestAnimationFrame(() => requestAnimationFrame(revealJourney));
 
   window.__WASHINGTON_DIORAMA__ = {
     selectStyle,
@@ -341,3 +614,8 @@ async function initWorld() {
 }
 
 initWorld().catch((err) => console.error('Failed to initialize 1:1 Washington D.C. scene:', err));
+
+mountJourney();
+const atlasLink = document.getElementById('back-to-atlas');
+atlasLink.addEventListener('click', event => travel(event, atlasLink.href));
+requestAnimationFrame(() => requestAnimationFrame(revealJourney));

@@ -90,22 +90,22 @@ export function createChineseMattePalette(applySnowCoatingFn = null) {
   };
 
   return {
-    marble: wrap('#f3efe6', { roughness: 0.90, threshold: 0.44 }),       // 汉白玉 (Matte Hanbaiyu)
-    bluestone: wrap('#7f8a94', { roughness: 0.92, threshold: 0.40 }),    // 艾叶青石 / 青砖
-    cityBrick: wrap('#6e747c', { roughness: 0.93, threshold: 0.42 }),    // 古城墙青灰砖
-    plasterWhite: wrap('#f3efe8', { roughness: 0.93, threshold: 0.48 }), // 江南粉墙白
-    crimson: wrap('#b83c34', { roughness: 0.91, threshold: 0.50 }),      // 宫廷朱红
-    deepRed: wrap('#8e2d27', { roughness: 0.93, threshold: 0.52 }),      // 暗朱红柱廊
-    woodChestnut: wrap('#5c3c2e', { roughness: 0.91, threshold: 0.50 }), // 江南栗壳木柱/梁枋
-    cobaltTile: wrap('#245391', { roughness: 0.88, threshold: 0.24 }),   // 宝蓝哑光琉璃瓦 (天坛)
-    cobaltRidge: wrap('#3165a8', { roughness: 0.86, threshold: 0.32 }),  // 宝蓝哑光脊饰
-    imperialYellow: wrap('#d4a238', { roughness: 0.86, threshold: 0.26 }), // 明黄哑光琉璃瓦 (故宫/颐和园)
-    jadeTile: wrap('#2c705b', { roughness: 0.88, threshold: 0.24 }),     // 翡翠绿哑光琉璃瓦 (斋宫/王府)
-    greyTile: wrap('#5c6570', { roughness: 0.91, threshold: 0.26 }),     // 京味哑光灰筒瓦
-    inkTile: wrap('#414953', { roughness: 0.92, threshold: 0.26 }),      // 江南哑光黛瓦
-    teal: wrap('#266f70', { roughness: 0.90, threshold: 0.48 }),         // 青绿哑光和玺彩画斗拱
-    gold: wrap('#e5ba52', { roughness: 0.82, metalness: 0.04, threshold: 0.56 }),   // 柔哑矿物鎏金
-    bronze: wrap('#5c4f3d', { roughness: 0.86, metalness: 0.05, threshold: 0.50 }), // 哑光青铜
+    marble: wrap('#eae4d7', { roughness: 0.92, threshold: 0.44 }),       // 汉白玉 (Soft Matte Stone)
+    bluestone: wrap('#828b93', { roughness: 0.93, threshold: 0.40 }),    // 艾叶青石 / 青砖
+    cityBrick: wrap('#757b82', { roughness: 0.94, threshold: 0.42 }),    // 古城墙青灰砖
+    plasterWhite: wrap('#e4ded1', { roughness: 0.94, threshold: 0.48 }), // 温润江南粉墙白 (杜绝刺眼塑料纯白!)
+    crimson: wrap('#b04c42', { roughness: 0.92, threshold: 0.50 }),      // 宫廷哑光朱红
+    deepRed: wrap('#8c3b34', { roughness: 0.94, threshold: 0.52 }),      // 暗朱红柱廊
+    woodChestnut: wrap('#634739', { roughness: 0.92, threshold: 0.50 }), // 江南栗壳木柱/梁枋
+    cobaltTile: wrap('#345e8f', { roughness: 0.90, threshold: 0.24 }),   // 宝蓝哑光琉璃瓦
+    cobaltRidge: wrap('#416d9e', { roughness: 0.88, threshold: 0.32 }),  // 宝蓝哑光脊饰
+    imperialYellow: wrap('#cfa34c', { roughness: 0.89, threshold: 0.26 }), // 明黄哑光琉璃瓦
+    jadeTile: wrap('#3b7360', { roughness: 0.90, threshold: 0.24 }),     // 翡翠绿哑光琉璃瓦
+    greyTile: wrap('#68707a', { roughness: 0.92, threshold: 0.26 }),     // 温润哑光灰筒瓦
+    inkTile: wrap('#565e68', { roughness: 0.93, threshold: 0.26 }),      // 江南风化黛瓦 (柔和瓦灰，杜绝死黑!)
+    teal: wrap('#387272', { roughness: 0.91, threshold: 0.48 }),         // 青绿哑光和玺彩画斗拱
+    gold: wrap('#dbb560', { roughness: 0.85, metalness: 0.03, threshold: 0.56 }),   // 柔哑矿物鎏金
+    bronze: wrap('#665947', { roughness: 0.88, metalness: 0.04, threshold: 0.50 }), // 哑光青铜
     glow: new THREE.MeshStandardMaterial({
       color: '#73533b',
       emissive: '#ffbc54',
@@ -1138,22 +1138,24 @@ export function buildChineseArchBridge({
   const stoneB = [], marbleB = [], colB = [], roofB = [], ridgeB = [];
 
   const deckY = (u) => {
-    // Graceful humpback curve (u in [-1, 1]): highest at center u=0
-    return Math.max(0.25, archHeight * (1 - u * u * 0.72) + 0.25);
+    // Graceful humpback curve (u in [-1, 1]): smoothly lands flush at causeway level (0.14) at both ends!
+    return 0.14 + archHeight * (1 - u * u);
   };
 
-  // Build bridge body from sliced arched segments so true arch voids shine through!
+  // Build bridge body from sliced arched segments with deep grounded abutments/piers (-1.5u below water!)
   const spanLen = length / arches;
-  const subPerArch = 8;
+  const subPerArch = 10;
   for (let a = 0; a < arches; a++) {
     const xStart = -length * 0.5 + a * spanLen;
     const xCenter = xStart + spanLen * 0.5;
     const uMid = xCenter / (length * 0.5);
-    const localMaxH = deckY(uMid) - 0.38;
+    const localMaxH = Math.max(0.45, deckY(uMid) - 0.34);
 
-    // Stone pier at start of arch
-    const pier = new THREE.BoxGeometry(Math.min(0.55, spanLen * 0.22), deckY(xStart / (length * 0.5)) + 0.6, width * 1.06);
-    pier.translate(xStart, (deckY(xStart / (length * 0.5)) - 0.6) * 0.5, 0);
+    // Deeply grounded stone pier extending firmly into lakebed (-1.5u)
+    const pTop = deckY(xStart / (length * 0.5));
+    const pierH = pTop + 1.5;
+    const pier = new THREE.BoxGeometry(Math.min(0.85, spanLen * 0.24), pierH, width * 1.10);
+    pier.translate(xStart, pTop - pierH * 0.5, 0);
     stoneB.push(pier);
 
     for (let s = 0; s < subPerArch; s++) {
@@ -1163,19 +1165,26 @@ export function buildChineseArchBridge({
       const sx = xStart + fm * spanLen;
       const u = sx / (length * 0.5);
       const topY = deckY(u);
-      // Semicircular arch soffit curve
+      // Graceful arch soffit dipping into water at pier footings (never floating!)
       const archSin = Math.sin(fm * Math.PI);
-      const botY = Math.max(-0.4, archSin * localMaxH * 0.82 - 0.05);
-      const thick = Math.max(0.28, topY - botY);
-      const seg = new THREE.BoxGeometry(spanLen / subPerArch + 0.05, thick, width);
+      const botY = archSin * localMaxH * 0.78 - 0.32;
+      const thick = Math.max(0.32, topY - botY);
+      const seg = new THREE.BoxGeometry(spanLen / subPerArch + 0.08, thick, width);
       seg.translate(sx, botY + thick * 0.5, 0);
       stoneB.push(seg);
     }
   }
-  // End pier
-  const endPier = new THREE.BoxGeometry(Math.min(0.55, spanLen * 0.22), deckY(1) + 0.6, width * 1.06);
-  endPier.translate(length * 0.5, (deckY(1) - 0.6) * 0.5, 0);
+  // End grounded abutment pier + gentle flared stone ramp approaches at both ends
+  const endTop = deckY(1);
+  const endPierH = endTop + 1.5;
+  const endPier = new THREE.BoxGeometry(Math.min(0.85, spanLen * 0.24), endPierH, width * 1.10);
+  endPier.translate(length * 0.5, endTop - endPierH * 0.5, 0);
   stoneB.push(endPier);
+  for (const sgn of [-1, 1]) {
+    const ramp = new THREE.BoxGeometry(1.4, 1.55, width * 1.14);
+    ramp.translate(sgn * (length * 0.5 + 0.65), endTop - 0.78, 0);
+    stoneB.push(ramp);
+  }
 
   // Carved marble parapets & repeating 望柱 posts along both sides!
   const postCnt = Math.max(6, Math.round(length / 1.35));

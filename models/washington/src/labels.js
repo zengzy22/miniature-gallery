@@ -1,4 +1,3 @@
-import { trackLabelLayout, labelBox, fitsLabelLayout } from '../../../shared/scene-viewport.js';
 import * as THREE from 'three';
 import { getGroundHeight } from './gis_terrain.js';
 
@@ -82,6 +81,8 @@ export function createLandmarkLabels(containerEl, spatialMask, bounds = null) {
       el,
       anchor: new THREE.Vector3(spec.x, gy + spec.h, spec.z),
       isDarkInk: false,
+      estWidth: spec.name.length * (spec.hero ? 12.5 : 11) + 24,
+      estHeight: spec.hero ? 22 : 19,
     };
   });
 
@@ -153,7 +154,6 @@ export function createLandmarkLabels(containerEl, spatialMask, bounds = null) {
     return 0.299 * r + 0.587 * g + 0.114 * b;
   }
 
-  const layout = trackLabelLayout(containerEl, items);
   let visible = true;
 
   return {
@@ -164,7 +164,8 @@ export function createLandmarkLabels(containerEl, spatialMask, bounds = null) {
     update(camera, state) {
       if (!visible) return;
 
-      const { width: w, height: h } = layout;
+      const w = window.innerWidth;
+      const h = window.innerHeight;
       const candidates = [];
 
       for (let i = 0; i < items.length; i++) {
@@ -177,6 +178,11 @@ export function createLandmarkLabels(containerEl, spatialMask, bounds = null) {
         const sx = (projVec.x * 0.5 + 0.5) * w;
         const sy = (-projVec.y * 0.5 + 0.5) * h;
 
+        // Keep clear of top header (y < 96) and bottom dock (y > h - 106) and edges
+        if (sx < 54 || sx > w - 54 || sy < 94 || sy > h - 108) {
+          it.el.style.opacity = '0';
+          continue;
+        }
 
         const camDist = camera.isOrthographicCamera
           ? 155 / Math.max(camera.zoom, 0.2)
@@ -203,9 +209,12 @@ export function createLandmarkLabels(containerEl, spatialMask, bounds = null) {
       const placedBoxes = [];
       for (let i = 0; i < candidates.length; i++) {
         const c = candidates[i];
-        const box = labelBox(c);
-        if (!fitsLabelLayout(box, layout)) { c.it.el.style.opacity = '0'; continue; }
-        const { x0, x1, y0, y1 } = box;
+        const hw = c.it.estWidth * 0.52 + 8;
+        const hh = c.it.estHeight * 0.55 + 5;
+        const x0 = c.sx - hw;
+        const x1 = c.sx + hw;
+        const y0 = c.sy - c.it.estHeight - 4;
+        const y1 = c.sy + 4;
 
         let overlaps = false;
         for (let j = 0; j < placedBoxes.length; j++) {
