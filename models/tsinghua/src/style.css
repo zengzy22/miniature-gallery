@@ -1,0 +1,822 @@
+/* ============================================================================
+ * APPLE LIQUID GLASS + iOS CONTINUOUS-CURVATURE SQUIRCLE UI + CLASSICAL SONGTI
+ * ============================================================================ */
+
+:root {
+  /* Liquid Glass Optical Tokens (Daylight) */
+  --lg-surface: linear-gradient(
+    152deg,
+    rgba(255, 255, 255, 0.42) 0%,
+    rgba(255, 255, 255, 0.16) 48%,
+    rgba(255, 255, 255, 0.28) 100%
+  );
+  --lg-surface-panel: linear-gradient(
+    158deg,
+    rgba(255, 255, 255, 0.50) 0%,
+    rgba(255, 255, 255, 0.22) 52%,
+    rgba(255, 255, 255, 0.34) 100%
+  );
+  --lg-border: rgba(255, 255, 255, 0.56);
+  --lg-text: #1c2420;
+  --lg-text-soft: rgba(28, 36, 32, 0.68);
+  --lg-shadow:
+    0 10px 32px rgba(14, 24, 18, 0.14),
+    0 2px 6px rgba(14, 24, 18, 0.08),
+    inset 0 1.25px 0 rgba(255, 255, 255, 0.84),
+    inset 0 -1px 1px rgba(255, 255, 255, 0.28),
+    inset 1px 0 0 rgba(255, 255, 255, 0.42),
+    inset -1px 0 0 rgba(255, 255, 255, 0.26);
+  --lg-active-bg: linear-gradient(
+    160deg,
+    rgba(255, 255, 255, 0.78) 0%,
+    rgba(255, 255, 255, 0.48) 100%
+  );
+  --lg-active-text: #151e19;
+  --lg-active-shadow:
+    0 3px 12px rgba(16, 26, 20, 0.12),
+    inset 0 1.2px 0 rgba(255, 255, 255, 0.96),
+    inset 0 -0.8px 0 rgba(18, 28, 22, 0.08);
+  --lg-hover-bg: rgba(255, 255, 255, 0.28);
+  --lg-divider: rgba(255, 255, 255, 0.42);
+  --lg-backdrop: blur(22px) saturate(195%) brightness(1.06);
+  --accent-ring: rgba(34, 62, 46, 0.45);
+}
+
+body.style-pastel {
+  --lg-text: #2c2738;
+  --lg-active-text: #231e30;
+}
+
+body.style-maquette {
+  --lg-text: #2f2a22;
+  --lg-active-text: #241f18;
+}
+
+body.style-postcard {
+  --lg-text: #35271d;
+  --lg-active-text: #291c13;
+}
+
+body.theme-dusk {
+  /* Liquid Glass Optical Tokens (Dusk / Night Obsidian Crystal) */
+  --lg-surface: linear-gradient(
+    152deg,
+    rgba(255, 255, 255, 0.17) 0%,
+    rgba(18, 26, 44, 0.34) 50%,
+    rgba(255, 255, 255, 0.10) 100%
+  );
+  --lg-surface-panel: linear-gradient(
+    158deg,
+    rgba(255, 255, 255, 0.20) 0%,
+    rgba(16, 23, 38, 0.44) 52%,
+    rgba(255, 255, 255, 0.12) 100%
+  );
+  --lg-border: rgba(255, 240, 214, 0.26);
+  --lg-text: rgba(248, 244, 236, 0.95);
+  --lg-text-soft: rgba(248, 244, 236, 0.64);
+  --lg-shadow:
+    0 14px 38px rgba(4, 8, 18, 0.46),
+    0 2px 8px rgba(4, 8, 18, 0.28),
+    inset 0 1.25px 0 rgba(255, 246, 230, 0.42),
+    inset 0 -1px 1px rgba(255, 230, 190, 0.12),
+    inset 1px 0 0 rgba(255, 246, 230, 0.20),
+    inset -1px 0 0 rgba(255, 246, 230, 0.12);
+  --lg-active-bg: linear-gradient(
+    160deg,
+    rgba(255, 224, 174, 0.34) 0%,
+    rgba(255, 198, 128, 0.18) 100%
+  );
+  --lg-active-text: #fff7e8;
+  --lg-active-shadow:
+    0 3px 14px rgba(0, 0, 0, 0.26),
+    inset 0 1.2px 0 rgba(255, 244, 220, 0.56),
+    inset 0 -0.8px 0 rgba(255, 200, 130, 0.16);
+  --lg-hover-bg: rgba(255, 255, 255, 0.14);
+  --lg-divider: rgba(255, 235, 200, 0.18);
+  --lg-backdrop: blur(24px) saturate(185%) brightness(1.04);
+  --accent-ring: rgba(255, 216, 156, 0.65);
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #8cc45e;
+  font-family:
+    "Noto Serif SC",
+    "Songti SC",
+    "STSong",
+    "Source Han Serif SC",
+    "Cormorant Garamond",
+    "Baskerville",
+    "Georgia",
+    serif;
+  font-weight: 300;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+}
+
+button,
+input {
+  font-family: inherit;
+}
+
+#canvas-wrap {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+}
+
+#canvas-wrap:active {
+  cursor: grabbing;
+}
+
+#canvas-wrap canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* ============================================================================
+ * TOP HEADER — Refined Classical Thin Serif + 3s Idle Auto-Hide
+ * ============================================================================ */
+.top-overlay {
+  position: fixed;
+  top: 22px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  pointer-events: none;
+  z-index: 20;
+  opacity: 1;
+  transition:
+    opacity 0.85s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.85s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.top-overlay.idle-hidden {
+  opacity: 0;
+  transform: translate(-50%, -8px);
+}
+
+.hero-title {
+  font-family:
+    "Cormorant Garamond",
+    "Noto Serif SC",
+    "Songti SC",
+    "STSong",
+    "Baskerville",
+    "Georgia",
+    serif;
+  font-size: clamp(23px, 3.2vw, 36px);
+  font-weight: 300;
+  letter-spacing: 0.28em;
+  line-height: 1.08;
+  white-space: nowrap;
+  color: rgba(255, 255, 255, 0.96);
+  text-shadow: 0 3px 18px rgba(20, 30, 22, 0.28);
+  transition: color 0.4s ease, letter-spacing 0.3s ease;
+}
+
+body.theme-winter:not(.theme-dusk) .hero-title {
+  color: #2f3d52;
+  text-shadow: 0 2px 14px rgba(255, 255, 255, 0.85);
+}
+
+body.style-maquette:not(.theme-dusk) .hero-title {
+  color: #3d362c;
+  text-shadow: 0 2px 12px rgba(255, 255, 255, 0.65);
+}
+
+/* ============================================================================
+ * 3D PROJECTED PURE ICON + CLASSICAL SONGTI LANDMARK LABELS
+ * ============================================================================ */
+.landmark-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 15;
+  overflow: hidden;
+  transition: opacity 0.35s ease;
+}
+
+.landmark-layer.hidden {
+  opacity: 0 !important;
+}
+
+.map-label {
+  position: fixed;
+  top: 0;
+  left: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  pointer-events: none;
+  white-space: nowrap;
+  font-family: "Noto Serif SC", "Songti SC", "STSong", "Source Han Serif SC", serif;
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: 0.1em;
+  line-height: 1;
+  background: none;
+  border: none;
+  padding: 0;
+  box-shadow: none;
+  transform: translate(-50%, -100%);
+  will-change: transform, opacity;
+  transition:
+    opacity 0.24s ease,
+    color 0.28s ease,
+    text-shadow 0.28s ease,
+    filter 0.28s ease;
+}
+
+.map-label-hero {
+  font-size: 13.5px;
+  font-weight: 500;
+  letter-spacing: 0.13em;
+}
+
+.map-label .lbl-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.map-label.ink-light {
+  color: rgba(255, 255, 255, 0.97);
+  text-shadow:
+    0 1px 3px rgba(10, 16, 22, 0.9),
+    0 0 9px rgba(10, 16, 22, 0.55);
+}
+
+.map-label.ink-light .lbl-icon {
+  color: #ffe29e;
+  filter: drop-shadow(0 1px 2.5px rgba(10, 16, 22, 0.88));
+}
+
+.map-label.ink-dark {
+  color: #162230;
+  text-shadow:
+    0 1px 2.5px rgba(255, 255, 255, 0.96),
+    0 0 8px rgba(255, 255, 255, 0.82);
+}
+
+.map-label.ink-dark .lbl-icon {
+  color: #b45338;
+  filter: drop-shadow(0 1px 2px rgba(255, 255, 255, 0.95));
+}
+
+/* ============================================================================
+ * TOP-RIGHT LIQUID GLASS SQUIRCLE CONTROLS (Options + Immersive Far Right)
+ * ============================================================================ */
+.corner-controls {
+  position: fixed;
+  top: 18px;
+  right: 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+  z-index: 30;
+}
+
+.corner-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Liquid Glass Big-Arc Superellipse Capsule Pill */
+.icon-btn {
+  position: relative;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 15px;
+  border-radius: 999px;
+  corner-shape: superellipse(1.35);
+  border: 0.75px solid var(--lg-border);
+  background: var(--lg-surface);
+  color: var(--lg-text);
+  box-shadow: var(--lg-shadow);
+  backdrop-filter: var(--lg-backdrop);
+  -webkit-backdrop-filter: var(--lg-backdrop);
+  font-size: 12.5px;
+  font-weight: 400;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+  transition:
+    transform 0.28s cubic-bezier(0.22, 1.18, 0.36, 1),
+    box-shadow 0.28s ease,
+    background 0.35s ease,
+    opacity 0.35s ease,
+    padding 0.28s ease;
+}
+
+/* Refractive top meniscus sheen */
+.icon-btn::before,
+.dropdown-panel::before,
+.bottom-dock::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  corner-shape: inherit;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.36) 0%,
+    rgba(255, 255, 255, 0.04) 42%,
+    rgba(255, 255, 255, 0.0) 100%
+  );
+  pointer-events: none;
+}
+
+body.theme-dusk .icon-btn::before,
+body.theme-dusk .dropdown-panel::before,
+body.theme-dusk .bottom-dock::before {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 245, 228, 0.16) 0%,
+    rgba(255, 245, 228, 0.02) 44%,
+    rgba(255, 245, 228, 0.0) 100%
+  );
+}
+
+.icon-btn:hover {
+  transform: translateY(-1px) scale(1.015);
+}
+
+.icon-btn:active {
+  transform: scale(0.975);
+}
+
+.icon-btn .chevron {
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+  opacity: 0.72;
+}
+
+.icon-btn[aria-expanded="true"] .chevron {
+  transform: rotate(180deg);
+}
+
+.immersive-btn .ico-exit {
+  display: none;
+}
+
+body.immersive-mode .immersive-btn .ico-enter,
+body.immersive-mode .immersive-btn .imm-label {
+  display: none;
+}
+
+body.immersive-mode .immersive-btn .ico-exit {
+  display: block;
+}
+
+body.immersive-mode .immersive-btn {
+  padding: 8px;
+  border-radius: 999px;
+  corner-shape: superellipse(1.35);
+  opacity: 0.14;
+  box-shadow: none;
+}
+
+body.immersive-mode .immersive-btn:hover {
+  opacity: 0.92;
+  box-shadow: var(--lg-shadow);
+}
+
+/* Immersive Mode: hide ALL text, labels, title, bottom dock & dropdown! */
+body.immersive-mode .top-overlay,
+body.immersive-mode .landmark-layer,
+body.immersive-mode .bottom-controls,
+body.immersive-mode .hint-toast,
+body.immersive-mode #btn-menu,
+body.immersive-mode #settings-dropdown {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+/* ============================================================================
+ * LIQUID GLASS SQUIRCLE DROPDOWN PANEL
+ * ============================================================================ */
+.dropdown-panel {
+  position: relative;
+  overflow: hidden;
+  width: 234px;
+  padding: 14px;
+  border-radius: 28px;
+  corner-shape: superellipse(1.45);
+  background: var(--lg-surface-panel);
+  border: 0.75px solid var(--lg-border);
+  color: var(--lg-text);
+  box-shadow: var(--lg-shadow);
+  backdrop-filter: var(--lg-backdrop);
+  -webkit-backdrop-filter: var(--lg-backdrop);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  opacity: 0;
+  transform: translateY(-8px) scale(0.96);
+  pointer-events: none;
+  transition:
+    opacity 0.26s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.28s cubic-bezier(0.22, 1.12, 0.36, 1),
+    background 0.35s ease;
+}
+
+.dropdown-panel.open {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  pointer-events: auto;
+}
+
+.dd-section {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.dd-label {
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: 0.15em;
+  color: var(--lg-text-soft);
+  padding-left: 3px;
+}
+
+.dd-divider {
+  position: relative;
+  z-index: 1;
+  height: 0.75px;
+  background: var(--lg-divider);
+}
+
+.dd-grid-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+}
+
+.dd-grid-4 {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+}
+
+.dd-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.dd-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border: 0.5px solid transparent;
+  border-radius: 999px;
+  corner-shape: superellipse(1.35);
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--lg-text);
+  font-size: 12.5px;
+  font-weight: 400;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    background 0.2s ease,
+    color 0.2s ease,
+    box-shadow 0.22s ease,
+    transform 0.2s cubic-bezier(0.22, 1.18, 0.36, 1);
+}
+
+.dd-list .dd-btn {
+  justify-content: flex-start;
+  padding: 7px 12px;
+}
+
+.dd-btn:hover {
+  background: var(--lg-hover-bg);
+}
+
+.dd-btn:active {
+  transform: scale(0.97);
+}
+
+body.theme-dusk .dd-btn {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+body.theme-dusk .dd-btn:hover {
+  background: var(--lg-hover-bg);
+}
+
+.dd-btn.active {
+  background: var(--lg-active-bg);
+  color: var(--lg-active-text);
+  border-color: var(--lg-border);
+  box-shadow: var(--lg-active-shadow);
+  font-weight: 500;
+}
+
+/* ============================================================================
+ * BOTTOM LIQUID GLASS SQUIRCLE DOCK (ONLY Seasons + 24h Time Slider!)
+ * ============================================================================ */
+.bottom-controls {
+  position: fixed;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 25;
+  display: flex;
+  align-items: center;
+  max-width: calc(100vw - 24px);
+  transition: opacity 0.4s ease;
+}
+
+.bottom-dock {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  corner-shape: superellipse(1.35);
+  background: var(--lg-surface);
+  border: 0.75px solid var(--lg-border);
+  box-shadow: var(--lg-shadow);
+  backdrop-filter: var(--lg-backdrop);
+  -webkit-backdrop-filter: var(--lg-backdrop);
+  transition: background 0.4s ease, border-color 0.4s ease, box-shadow 0.4s ease;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.dock-group {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.dock-divider {
+  position: relative;
+  z-index: 1;
+  width: 0.75px;
+  height: 20px;
+  background: var(--lg-divider);
+  margin: 0 4px;
+}
+
+.dock-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  border: 0.5px solid transparent;
+  border-radius: 999px;
+  corner-shape: superellipse(1.35);
+  background: transparent;
+  color: var(--lg-text);
+  font-size: 12.5px;
+  font-weight: 400;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    background 0.22s ease,
+    color 0.22s ease,
+    box-shadow 0.24s ease,
+    transform 0.22s cubic-bezier(0.22, 1.18, 0.36, 1);
+}
+
+.dock-btn:hover {
+  background: var(--lg-hover-bg);
+}
+
+.dock-btn:active {
+  transform: scale(0.965);
+}
+
+.dock-btn.active {
+  background: var(--lg-active-bg);
+  color: var(--lg-active-text);
+  border-color: var(--lg-border);
+  box-shadow: var(--lg-active-shadow);
+  font-weight: 500;
+}
+
+.swatch {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  display: inline-block;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.12), 0 0 5px rgba(255, 255, 255, 0.45);
+}
+
+.swatch-spring {
+  background: #f095b1;
+}
+
+.swatch-summer {
+  background: #5bc24d;
+}
+
+.swatch-autumn {
+  background: #f09a43;
+}
+
+.swatch-winter {
+  background: #9ad0f5;
+}
+
+/* 24-Hour Liquid Glass Time Slider */
+.time-control {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 5px;
+}
+
+.mini-play-btn {
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  corner-shape: superellipse(1.35);
+  border: 0.5px solid var(--lg-border);
+  background: rgba(255, 255, 255, 0.22);
+  color: var(--lg-text);
+  font-size: 10px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.65);
+  transition: background 0.2s ease, transform 0.2s cubic-bezier(0.22, 1.18, 0.36, 1), box-shadow 0.2s ease;
+}
+
+body.theme-dusk .mini-play-btn {
+  background: rgba(255, 255, 255, 0.1);
+  box-shadow: inset 0 1px 0 rgba(255, 244, 224, 0.35);
+}
+
+.mini-play-btn:hover,
+.mini-play-btn.playing {
+  background: var(--lg-active-bg);
+  color: var(--lg-active-text);
+  box-shadow: var(--lg-active-shadow);
+}
+
+.time-readout {
+  font-variant-numeric: tabular-nums;
+  font-size: 12.5px;
+  font-weight: 400;
+  letter-spacing: 0.06em;
+  color: var(--lg-text);
+  min-width: 40px;
+  text-align: center;
+}
+
+.time-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 148px;
+  height: 6px;
+  border-radius: 999px;
+  background: linear-gradient(
+    90deg,
+    rgba(37, 52, 89, 0.85) 0%,
+    rgba(233, 168, 136, 0.88) 26%,
+    rgba(139, 205, 245, 0.88) 46%,
+    rgba(255, 227, 158, 0.9) 64%,
+    rgba(232, 139, 91, 0.88) 76%,
+    rgba(33, 45, 77, 0.88) 90%,
+    rgba(27, 37, 64, 0.88) 100%
+  );
+  box-shadow:
+    inset 0 1px 2px rgba(0, 0, 0, 0.2),
+    0 1px 0 rgba(255, 255, 255, 0.45);
+  outline: none;
+  cursor: pointer;
+}
+
+/* Liquid Glass Droplet Slider Thumb */
+.time-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  corner-shape: superellipse(1.35);
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.96) 0%, rgba(255, 255, 255, 0.72) 100%);
+  border: 0.75px solid var(--accent-ring);
+  box-shadow:
+    0 2px 8px rgba(16, 24, 20, 0.25),
+    inset 0 1px 0 rgba(255, 255, 255, 1);
+  backdrop-filter: blur(6px);
+  cursor: pointer;
+  transition: transform 0.18s cubic-bezier(0.22, 1.2, 0.36, 1);
+}
+
+.time-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.14);
+}
+
+.time-chip {
+  padding: 5px 8px;
+  border: 0.5px solid transparent;
+  border-radius: 999px;
+  corner-shape: superellipse(1.35);
+  background: rgba(255, 255, 255, 0.10);
+  color: var(--lg-text);
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  transition: background 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.time-chip:hover {
+  background: var(--lg-hover-bg);
+}
+
+.time-chip.active {
+  background: var(--lg-active-bg);
+  color: var(--lg-active-text);
+  border-color: var(--lg-border);
+  box-shadow: var(--lg-active-shadow);
+  font-weight: 500;
+}
+
+/* Liquid Glass Hint Toast */
+.hint-toast {
+  position: fixed;
+  bottom: 76px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 5px 15px;
+  border-radius: 999px;
+  corner-shape: superellipse(1.35);
+  background: var(--lg-surface);
+  border: 0.75px solid var(--lg-border);
+  box-shadow: var(--lg-shadow);
+  backdrop-filter: var(--lg-backdrop);
+  -webkit-backdrop-filter: var(--lg-backdrop);
+  color: var(--lg-text);
+  font-size: 11.5px;
+  font-weight: 400;
+  letter-spacing: 0.08em;
+  pointer-events: none;
+  opacity: 0.9;
+  transition: opacity 0.8s ease;
+  z-index: 20;
+}
+
+.hint-toast.fade-out {
+  opacity: 0;
+}
+
+@media (max-width: 720px) {
+  .corner-controls {
+    top: 12px;
+    right: 12px;
+  }
+  .icon-btn span {
+    display: none;
+  }
+  .bottom-dock {
+    border-radius: 26px;
+    corner-shape: superellipse(1.4);
+    padding: 5px;
+  }
+  .dock-divider {
+    display: none;
+  }
+  .dock-btn {
+    padding: 5px 9px;
+    font-size: 11.5px;
+  }
+}

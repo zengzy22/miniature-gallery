@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Badaling Great Wall · 八达岭长城 3D 微缩景观</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body class="style-painterly">
+    <div id="canvas-wrap"></div>
+
+    <!-- Pure typography + icon 3D-tracked famous Great Wall landmark labels (no container boxes!) -->
+    <div id="landmark-layer" class="landmark-layer" aria-hidden="true"></div>
+
+    <!-- Minimal Top Header (English architectural title only, no Chinese subtitle) -->
+    <header class="top-overlay">
+      <h1 class="hero-title" id="hero-title">BADALING GREAT WALL</h1>
+    </header>
+
+    <!-- Top-Right Collapsible Dropdown Menu -->
+    <div class="corner-controls" id="menu-root">
+      <button id="btn-menu" class="icon-btn" type="button" aria-expanded="false" aria-controls="settings-dropdown" title="展开更多选项">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <line x1="4" y1="7" x2="20" y2="7" />
+          <line x1="4" y1="12" x2="20" y2="12" />
+          <line x1="4" y1="17" x2="20" y2="17" />
+        </svg>
+        <span>选项</span>
+        <svg class="chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="6 9 12 15 18 9" />
+        </svg>
+      </button>
+
+      <div id="settings-dropdown" class="dropdown-panel" role="menu" aria-label="视图与风格选项">
+        <div class="dd-section">
+          <div class="dd-label">艺术风格</div>
+          <div class="dd-grid-2">
+            <button class="dd-btn" data-style="pastel" type="button">
+              <span class="swatch" style="background: #e8a8bc"></span>柔彩
+            </button>
+            <button class="dd-btn" data-style="maquette" type="button">
+              <span class="swatch" style="background: #d8c8ae"></span>白模
+            </button>
+            <button class="dd-btn active" data-style="painterly" type="button">
+              <span class="swatch" style="background: #67c253"></span>手绘
+            </button>
+            <button class="dd-btn" data-style="postcard" type="button">
+              <span class="swatch" style="background: #e39660"></span>明信片
+            </button>
+          </div>
+        </div>
+
+        <div class="dd-divider"></div>
+
+        <div class="dd-section">
+          <div class="dd-label">快捷视角</div>
+          <div class="dd-list">
+            <button class="dd-btn active" data-cam="overview" type="button">关城全景</button>
+            <button class="dd-btn" data-cam="panorama" type="button">1:1 群山全景</button>
+            <button class="dd-btn" data-cam="north8" type="button">北八楼·好汉坡</button>
+            <button class="dd-btn" data-cam="walker" type="button">跟随长城小红毛球</button>
+            <button class="dd-btn" data-cam="south" type="button">南线奇峰</button>
+          </div>
+        </div>
+
+        <div class="dd-divider"></div>
+
+        <div class="dd-section">
+          <div class="dd-label">快捷时段</div>
+          <div class="dd-grid-4">
+            <button class="time-chip" data-hour="6.8" type="button">晨</button>
+            <button class="time-chip active" data-hour="10.0" type="button">午</button>
+            <button class="time-chip" data-hour="18.0" type="button">暮</button>
+            <button class="time-chip" data-hour="21.2" type="button">夜</button>
+          </div>
+        </div>
+
+        <div class="dd-divider"></div>
+
+        <div class="dd-section">
+          <div class="dd-label">画面效果</div>
+          <div class="dd-grid-2">
+            <button id="btn-tiltshift" class="dd-btn active" type="button" title="移轴景深开关 (T)">移轴景深</button>
+            <button id="btn-labels" class="dd-btn active" type="button" title="地标标签开关 (L)">地标标签</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bottom Minimal Exposed Control Bar: ONLY Four Seasons + 24-Hour Time Slider -->
+    <div class="bottom-controls">
+      <nav class="bottom-dock" aria-label="四季与24小时时间控制">
+        <div class="dock-group" role="group" aria-label="四季">
+          <button class="dock-btn active" data-season="spring" type="button">
+            <span class="swatch swatch-spring"></span>春
+          </button>
+          <button class="dock-btn" data-season="summer" type="button">
+            <span class="swatch swatch-summer"></span>夏
+          </button>
+          <button class="dock-btn" data-season="autumn" type="button">
+            <span class="swatch swatch-autumn"></span>秋·红叶
+          </button>
+          <button class="dock-btn" data-season="winter" type="button">
+            <span class="swatch swatch-winter"></span>冬·雪
+          </button>
+        </div>
+
+        <div class="dock-divider" aria-hidden="true"></div>
+
+        <div class="time-control" role="group" aria-label="24小时时间滑块">
+          <button id="btn-play-time" class="mini-play-btn" type="button" title="自动流逝 24 小时">▶</button>
+          <span class="time-readout" id="slider-time-readout">10:00</span>
+          <input
+            id="time-slider"
+            class="time-slider"
+            type="range"
+            min="0"
+            max="23.95"
+            step="0.05"
+            value="10"
+            aria-label="一天24小时时间"
+          />
+        </div>
+      </nav>
+    </div>
+
+    <div class="hint-toast" id="hint-toast">左键自由旋转与俯仰 · 滚轮缩放 · 右键平移 · 1-4 切四季</div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

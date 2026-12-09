@@ -1,0 +1,518 @@
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+import { SEASON_META, STYLE_META, createAtmosphereController, formatClock } from './seasons.js';
+import { SNOW_UNIFORMS, BOUNDARY_UNIFORMS } from './snow.js';
+import { buildGisTerrainAndWater, buildSpatialMask } from './gis_terrain.js';
+import { buildGisBuildings } from './gis_buildings.js';
+import { buildHeroMonument } from './monument.js';
+import { buildVegetation } from './vegetation.js';
+import { buildPropsAndWalkers } from './props.js';
+import { buildDriftingClouds } from './clouds.js';
+import { createLandmarkLabels } from './labels.js';
+import { createTiltShiftShader } from './tiltshift.js';
+
+// ============================================================================
+// 1. RENDERER, SCENE, TELEPHOTO MINIATURE CAMERA
+// ============================================================================
+const container = document.getElementById('canvas-wrap');
+
+const renderer = new THREE.WebGLRenderer({
+  antialias: true,
+  powerPreference: 'high-performance',
+});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFShadowMap;
+container.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#99d684');
+// No scene.fog — keep distant miniature architecture crisp and rely on true optical tilt-shift bokeh!
+scene.fog = null;
+
+// True Isometric Orthographic Camera (exact 35.264° elevation, parallel architectural projection!)
+const ISO_FRUSTUM_HALF_H = 54;
+const ISO_DIST = 920;
+const ISO_POLAR = Math.acos(1 / Math.sqrt(3)); // exact 54.7356° polar = 35.2644° isometric elevation
+const ISO_OFFSET = new THREE.Vector3(1, 1, 1).normalize().multiplyScalar(ISO_DIST);
+
+const aspect0 = window.innerWidth / window.innerHeight;
+const camera = new THREE.OrthographicCamera(
+  -ISO_FRUSTUM_HALF_H * aspect0,
+  ISO_FRUSTUM_HALF_H * aspect0,
+  ISO_FRUSTUM_HALF_H,
+  -ISO_FRUSTUM_HALF_H,
+  -800,
+  3000
+);
+const defaultTarget = new THREE.Vector3(10, 6.0, -8);
+camera.position.copy(defaultTarget).add(ISO_OFFSET);
+camera.zoom = 1.05;
+camera.updateProjectionMatrix();
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.copy(defaultTarget);
+controls.enableDamping = true;
+controls.dampingFactor = 0.065;
+controls.minZoom = 0.22;
+controls.maxZoom = 4.6;
+// Default starts at true isometric 35.264° pitch, while allowing full user control of tilt & 360° orbit!
+controls.minPolarAngle = 0.14;
+controls.maxPolarAngle = Math.PI * 0.46;
+controls.screenSpacePanning = false;
+controls.update();
+
+// ============================================================================
+// 2. CRISP MINIATURE LIGHTING RIG (4096px Deep Architectural Shadows!)
+// ============================================================================
+const sunLight = new THREE.DirectionalLight('#fff5e0', 3.05);
+sunLight.position.set(110, 145, 78);
+sunLight.target.position.set(55, 0, -15);
+sunLight.castShadow = true;
+sunLight.shadow.mapSize.set(4096, 4096);
+sunLight.shadow.camera.near = 20;
+sunLight.shadow.camera.far = 680;
+const shadowBound = 320;
+sunLight.shadow.camera.left = -shadowBound;
+sunLight.shadow.camera.right = shadowBound;
+sunLight.shadow.camera.top = shadowBound;
+sunLight.shadow.camera.bottom = -shadowBound;
+sunLight.shadow.camera.far = 920;
+sunLight.shadow.bias = -0.00045;
+sunLight.shadow.normalBias = 0.06;
+sunLight.shadow.radius = 1.65;
+scene.add(sunLight);
+scene.add(sunLight.target);
+
+const hemiLight = new THREE.HemisphereLight('#b6d6f5', '#4f6642', 0.74);
+scene.add(hemiLight);
+
+const ambientLight = new THREE.AmbientLight('#b8d2ec', 0.19);
+scene.add(ambientLight);
+
+// ============================================================================
+// 3. POST-PROCESSING: SILKY 2-PASS TILT-SHIFT MINIATURE DOF
+// ============================================================================
+const composer = new EffectComposer(renderer);
+composer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+composer.setSize(window.innerWidth, window.innerHeight);
+
+const renderPass = new RenderPass(scene, camera);
+const outputPass = new OutputPass();
+const tiltShiftH = new ShaderPass(createTiltShiftShader(false));
+const tiltShiftV = new ShaderPass(createTiltShiftShader(true));
+
+function syncPostResolution() {
+  const dpr = renderer.getPixelRatio();
+  const w = window.innerWidth * dpr;
+  const h = window.innerHeight * dpr;
+  tiltShiftH.uniforms.uResolution.value.set(w, h);
+  tiltShiftV.uniforms.uResolution.value.set(w, h);
+}
+syncPostResolution();
+
+composer.addPass(renderPass);
+composer.addPass(outputPass);
+composer.addPass(tiltShiftH);
+composer.addPass(tiltShiftV);
+
+// ============================================================================
+// 4. ASYNC BOOTSTRAP WITH OFFICIAL 1:1 2023 WASHINGTON D.C. GIS DATA
+// ============================================================================
+const atmosphere = createAtmosphereController('painterly', 'spring', 10.0);
+
+async function initWorld() {
+  const res = await fetch(`${import.meta.env.BASE_URL}dc_gis.json`);
+  const gisData = await res.json();
+
+  const mapBounds = gisData.meta?.bounds || { minX: -590, maxX: 750, minZ: -400, maxZ: 380 };
+  BOUNDARY_UNIFORMS.uMapBounds.value.set(mapBounds.minX, mapBounds.maxX, mapBounds.minZ, mapBounds.maxZ);
+
+  const spatialMask = buildSpatialMask(gisData);
+  const terrainWater = buildGisTerrainAndWater(scene, gisData);
+  const cityBuildings = buildGisBuildings(scene, gisData, spatialMask);
+  const monument = buildHeroMonument(scene);
+  const vegetation = buildVegetation(scene, gisData, spatialMask);
+  const props = buildPropsAndWalkers(scene, gisData, spatialMask);
+  const clouds = buildDriftingClouds(scene, mapBounds);
+  const landmarkLayerEl = document.getElementById('landmark-layer');
+  const landmarkLabels = createLandmarkLabels(landmarkLayerEl, spatialMask, mapBounds);
+
+  function applyAtmosphereState(state) {
+    scene.background.copy(state.skyBg);
+    BOUNDARY_UNIFORMS.uEdgeColor.value.copy(state.skyBg);
+
+    sunLight.color.copy(state.sunColor);
+    sunLight.intensity = state.sunIntensity;
+    sunLight.position.copy(state.sunPos).multiplyScalar(1.35).add(sunLight.target.position);
+
+    hemiLight.color.copy(state.hemiSky);
+    hemiLight.groundColor.copy(state.hemiGround);
+    hemiLight.intensity = state.hemiIntensity;
+
+    ambientLight.color.copy(state.ambientColor);
+    ambientLight.intensity = state.ambientIntensity;
+
+    renderer.toneMappingExposure = state.exposure;
+
+    SNOW_UNIFORMS.uSnowAmount.value = state.weights[3];
+    SNOW_UNIFORMS.uSnowColor.value.copy(state.snowTint);
+
+    terrainWater.updateSeason(state);
+    vegetation.updateSeason(state);
+  }
+
+  applyAtmosphereState(atmosphere.state);
+
+  // ==========================================================================
+  // CAMERA PRESETS (All strictly consistent True Isometric Orthographic views!)
+  // ==========================================================================
+  const makeIsoPreset = (tx, ty, tz, zoom) => {
+    const target = new THREE.Vector3(tx, ty, tz);
+    return {
+      target,
+      pos: target.clone().add(ISO_OFFSET),
+      zoom,
+    };
+  };
+
+  const CAMERA_PRESETS = {
+    overview: makeIsoPreset(10, 6.0, -8, 1.05),
+    // Sweeping 1:1 isometric Washington D.C. urban grid framed softly inside the atmospheric edge dissolve!
+    city: makeIsoPreset(80, 2.0, -10, 0.28),
+    // Crisp isometric close-up of Federal Triangle, Old Post Office Tower & Natural History Dome!
+    federal: makeIsoPreset(96, 4.0, -64, 1.85),
+    // Scenic isometric view across Lincoln Memorial, Reflecting Pool & WWII Memorial!
+    pool: makeIsoPreset(-126, 3.0, 2, 1.25),
+  };
+
+  let activeCamMode = 'overview';
+  let camTransition = null;
+  const prevWalkerPos = new THREE.Vector3();
+  let hasPrevWalker = false;
+
+  function setCameraMode(mode, instant = false) {
+    activeCamMode = mode;
+    document.querySelectorAll('[data-cam]').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.cam === mode);
+    });
+
+    if (mode === 'walker') {
+      hasPrevWalker = false;
+      const wp = props.walkerPosition.clone();
+      const endTarget = wp.clone().add(new THREE.Vector3(0, 2.6, 0));
+      const endPos = endTarget.clone().add(ISO_OFFSET);
+      const endZoom = 2.25;
+      if (instant) {
+        camera.position.copy(endPos);
+        controls.target.copy(endTarget);
+        camera.zoom = endZoom;
+        camera.updateProjectionMatrix();
+        camTransition = null;
+        return;
+      }
+      camTransition = {
+        startPos: camera.position.clone(),
+        startTarget: controls.target.clone(),
+        startZoom: camera.zoom,
+        endPos,
+        endTarget,
+        endZoom,
+        t: 0,
+      };
+    } else if (CAMERA_PRESETS[mode]) {
+      const preset = CAMERA_PRESETS[mode];
+      if (instant) {
+        camera.position.copy(preset.pos);
+        controls.target.copy(preset.target);
+        camera.zoom = preset.zoom;
+        camera.updateProjectionMatrix();
+        camTransition = null;
+        return;
+      }
+      camTransition = {
+        startPos: camera.position.clone(),
+        startTarget: controls.target.clone(),
+        startZoom: camera.zoom,
+        endPos: preset.pos.clone(),
+        endTarget: preset.target.clone(),
+        endZoom: preset.zoom,
+        t: 0,
+      };
+    }
+  }
+
+  controls.addEventListener('start', () => {
+    camTransition = null;
+  });
+
+  // ==========================================================================
+  // UI BINDINGS (Minimal exposed Seasons + Time Slider; Dropdown for secondary options)
+  // ==========================================================================
+  const heroTitleEl = document.getElementById('hero-title');
+  const btnTiltShift = document.getElementById('btn-tiltshift');
+  const btnLabels = document.getElementById('btn-labels');
+  const btnMenu = document.getElementById('btn-menu');
+  const dropdownEl = document.getElementById('settings-dropdown');
+  const menuRootEl = document.getElementById('menu-root');
+  const hintToast = document.getElementById('hint-toast');
+
+  const timeSliderEl = document.getElementById('time-slider');
+  const sliderReadoutEl = document.getElementById('slider-time-readout');
+  const btnPlayTime = document.getElementById('btn-play-time');
+
+  let showLabels = true;
+  let tiltShiftEnabled = true;
+  let autoCycleTime = false;
+
+  function setMenuOpen(open) {
+    dropdownEl.classList.toggle('open', open);
+    btnMenu.setAttribute('aria-expanded', String(open));
+  }
+
+  btnMenu.addEventListener('click', (e) => {
+    e.stopPropagation();
+    setMenuOpen(!dropdownEl.classList.contains('open'));
+  });
+
+  document.addEventListener('click', (e) => {
+    if (!menuRootEl.contains(e.target)) setMenuOpen(false);
+  });
+
+  function syncTimeDisplay() {
+    const clockStr = formatClock(atmosphere.state.hour);
+    sliderReadoutEl.textContent = clockStr;
+    if (document.activeElement !== timeSliderEl) {
+      timeSliderEl.value = atmosphere.state.hour.toFixed(2);
+    }
+    document.body.classList.toggle('theme-dusk', atmosphere.state.isDarkUI);
+    document.body.classList.toggle('theme-winter', atmosphere.activeSeason === 'winter' && !atmosphere.state.isDarkUI);
+
+    // Highlight nearest quick time chip inside dropdown
+    const h = atmosphere.state.hour;
+    document.querySelectorAll('.time-chip').forEach((chip) => {
+      const ch = parseFloat(chip.dataset.hour);
+      const active =
+        (ch === 7.0 && h >= 5.2 && h < 9.5) ||
+        (ch === 10.0 && h >= 9.5 && h < 16.5) ||
+        (ch === 18.1 && h >= 16.5 && h < 19.6) ||
+        (ch === 21.5 && (h >= 19.6 || h < 5.2));
+      chip.classList.toggle('active', active);
+    });
+  }
+
+  function updateStyleUI(styleKey) {
+    const meta = STYLE_META[styleKey];
+    if (!meta) return;
+    heroTitleEl.textContent = meta.enTitle;
+    for (const k of Object.keys(STYLE_META)) {
+      document.body.classList.toggle(STYLE_META[k].bodyClass, k === styleKey);
+    }
+    document.querySelectorAll('[data-style]').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.style === styleKey);
+    });
+  }
+
+  function updateSeasonUI(seasonKey) {
+    if (!SEASON_META[seasonKey]) return;
+    document.querySelectorAll('[data-season]').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.season === seasonKey);
+    });
+    syncTimeDisplay();
+  }
+
+  function selectStyle(key) {
+    if (atmosphere.setStyle(key)) updateStyleUI(key);
+  }
+
+  function selectSeason(key) {
+    if (atmosphere.setSeason(key)) updateSeasonUI(key);
+  }
+
+  function setTimeHour(h, instant = false) {
+    atmosphere.setHour(h, instant);
+    syncTimeDisplay();
+  }
+
+  document.querySelectorAll('[data-style]').forEach((btn) => {
+    btn.addEventListener('click', () => selectStyle(btn.dataset.style));
+  });
+  document.querySelectorAll('[data-season]').forEach((btn) => {
+    btn.addEventListener('click', () => selectSeason(btn.dataset.season));
+  });
+  document.querySelectorAll('[data-cam]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      setCameraMode(btn.dataset.cam);
+      setMenuOpen(false);
+    });
+  });
+
+  // 24-hour time slider & quick time-of-day chips
+  timeSliderEl.addEventListener('input', () => {
+    autoCycleTime = false;
+    btnPlayTime.classList.remove('playing');
+    btnPlayTime.textContent = '▶';
+    setTimeHour(parseFloat(timeSliderEl.value), true);
+    applyAtmosphereState(atmosphere.state);
+  });
+
+  document.querySelectorAll('.time-chip').forEach((chip) => {
+    chip.addEventListener('click', () => {
+      autoCycleTime = false;
+      btnPlayTime.classList.remove('playing');
+      btnPlayTime.textContent = '▶';
+      setTimeHour(parseFloat(chip.dataset.hour), false);
+    });
+  });
+
+  btnPlayTime.addEventListener('click', () => {
+    autoCycleTime = !autoCycleTime;
+    btnPlayTime.classList.toggle('playing', autoCycleTime);
+    btnPlayTime.textContent = autoCycleTime ? '⏸' : '▶';
+  });
+
+  btnTiltShift.addEventListener('click', () => {
+    tiltShiftEnabled = !tiltShiftEnabled;
+    btnTiltShift.classList.toggle('active', tiltShiftEnabled);
+    tiltShiftH.uniforms.uEnabled.value = tiltShiftEnabled ? 1.0 : 0.0;
+    tiltShiftV.uniforms.uEnabled.value = tiltShiftEnabled ? 1.0 : 0.0;
+  });
+
+  btnLabels.addEventListener('click', () => {
+    showLabels = !showLabels;
+    btnLabels.classList.toggle('active', showLabels);
+    landmarkLabels.setVisible(showLabels);
+  });
+
+  window.addEventListener('keydown', (e) => {
+    if (e.key === '1') selectSeason('spring');
+    else if (e.key === '2') selectSeason('summer');
+    else if (e.key === '3') selectSeason('autumn');
+    else if (e.key === '4') selectSeason('winter');
+    else if (e.key.toLowerCase() === 'a') selectStyle('pastel');
+    else if (e.key.toLowerCase() === 'b') selectStyle('maquette');
+    else if (e.key.toLowerCase() === 'c') selectStyle('painterly');
+    else if (e.key.toLowerCase() === 'd') selectStyle('postcard');
+    else if (e.key.toLowerCase() === 't') btnTiltShift.click();
+    else if (e.key.toLowerCase() === 'l') btnLabels.click();
+  });
+
+  setTimeout(() => hintToast.classList.add('fade-out'), 6000);
+  updateStyleUI('painterly');
+  updateSeasonUI('spring');
+
+  // 3D -> 2D All Famous Landmarks Labels Tracking (pure icon + text, view-adaptive contrast)
+  function updateLandmarkTag() {
+    landmarkLabels.update(camera, atmosphere.state);
+  }
+
+  // Animation Loop (Three.js r186 Timer)
+  const timer = new THREE.Timer();
+  timer.connect(document);
+  const walkerDelta = new THREE.Vector3();
+
+  function animate() {
+    timer.update();
+    const dt = Math.min(timer.getDelta(), 0.05);
+    const elapsed = timer.getElapsed();
+
+    if (autoCycleTime) {
+      atmosphere.setHour(atmosphere.hour + dt * 1.1, true);
+      applyAtmosphereState(atmosphere.state);
+      syncTimeDisplay();
+    } else if (atmosphere.update(dt)) {
+      applyAtmosphereState(atmosphere.state);
+      syncTimeDisplay();
+    }
+
+    monument.update(elapsed, atmosphere.state);
+    cityBuildings.update(dt, atmosphere.state);
+    terrainWater.updateWater(elapsed, atmosphere.state);
+    vegetation.updateParticles(dt, elapsed, atmosphere.state.weights[3], controls.target);
+    props.update(dt, elapsed, camera, atmosphere.state);
+    clouds.update(dt, elapsed, atmosphere.state);
+
+    if (camTransition) {
+      camTransition.t = Math.min(1, camTransition.t + dt * 1.5);
+      const ease = 1 - Math.pow(1 - camTransition.t, 3);
+      if (activeCamMode === 'walker') {
+        camTransition.endTarget.copy(props.walkerPosition).add(new THREE.Vector3(0, 2.6, 0));
+        camTransition.endPos.copy(camTransition.endTarget).add(ISO_OFFSET);
+      }
+      camera.position.lerpVectors(camTransition.startPos, camTransition.endPos, ease);
+      controls.target.lerpVectors(camTransition.startTarget, camTransition.endTarget, ease);
+      camera.zoom = THREE.MathUtils.lerp(camTransition.startZoom, camTransition.endZoom, ease);
+      camera.updateProjectionMatrix();
+      if (camTransition.t >= 1) {
+        camTransition = null;
+        prevWalkerPos.copy(props.walkerPosition);
+        hasPrevWalker = true;
+      }
+    } else if (activeCamMode === 'walker') {
+      if (hasPrevWalker) {
+        walkerDelta.subVectors(props.walkerPosition, prevWalkerPos);
+        camera.position.add(walkerDelta);
+        controls.target.add(walkerDelta);
+      }
+      prevWalkerPos.copy(props.walkerPosition);
+      hasPrevWalker = true;
+    }
+
+    controls.target.x = THREE.MathUtils.clamp(controls.target.x, mapBounds.minX + 125, mapBounds.maxX - 125);
+    controls.target.z = THREE.MathUtils.clamp(controls.target.z, mapBounds.minZ + 115, mapBounds.maxZ - 115);
+    controls.target.y = THREE.MathUtils.clamp(controls.target.y, 0.5, 22);
+
+    // Dynamically follow camera focus with texel-snapped shadow frustum so shadows stay crisp across all 8km x 4.7km!
+    const snapX = Math.round(controls.target.x / 6) * 6;
+    const snapZ = Math.round(controls.target.z / 6) * 6;
+    if (sunLight.target.position.x !== snapX || sunLight.target.position.z !== snapZ) {
+      sunLight.target.position.set(snapX, 0, snapZ);
+      sunLight.position.copy(atmosphere.state.sunPos).multiplyScalar(1.35).add(sunLight.target.position);
+    }
+
+    controls.update();
+    updateLandmarkTag();
+    composer.render();
+  }
+
+  renderer.setAnimationLoop(animate);
+
+  window.__WASHINGTON_DIORAMA__ = {
+    selectStyle,
+    selectSeason,
+    setCameraMode,
+    stats: {
+      ...cityBuildings.stats,
+      trees: vegetation.treeCount,
+      streetTrees: vegetation.streetTreeCount,
+      lamps: props.lampCount,
+      roads: gisData.roads.length,
+      sidewalks: gisData.sidewalks.length,
+      waters: gisData.waters.length,
+    },
+  };
+}
+
+initWorld().catch((err) => console.error('Failed to initialize 1:1 Washington D.C. scene:', err));
+
+window.addEventListener('resize', () => {
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  const aspect = w / h;
+  camera.left = -ISO_FRUSTUM_HALF_H * aspect;
+  camera.right = ISO_FRUSTUM_HALF_H * aspect;
+  camera.top = ISO_FRUSTUM_HALF_H;
+  camera.bottom = -ISO_FRUSTUM_HALF_H;
+  camera.updateProjectionMatrix();
+  renderer.setSize(w, h);
+  composer.setSize(w, h);
+  syncPostResolution();
+});
