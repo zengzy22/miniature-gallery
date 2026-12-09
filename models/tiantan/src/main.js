@@ -1,3 +1,4 @@
+import { revealJourney } from '../../../shared/journey.js';
 import { mountSceneUI, bindSceneUI } from '../../../shared/scene-ui.js';
 import { resizeScene } from '../../../shared/scene-viewport.js';
 import * as THREE from 'three';
@@ -251,6 +252,7 @@ async function initWorld() {
   }
 
   renderer.setAnimationLoop(animate);
+  requestAnimationFrame(() => requestAnimationFrame(revealJourney));
 
   window.__TIANTAN_DIORAMA__ = {
     selectStyle, selectSeason, setCameraMode,

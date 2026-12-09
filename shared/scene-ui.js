@@ -1,3 +1,4 @@
+import { mountJourney, travel } from './journey.js';
 import { scenes } from './scenes.js';
 import './scene-ui.css';
 
@@ -74,7 +75,9 @@ function shapeGlass(root) {
 }
 
 export function mountSceneUI() {
-  const scene = scenes[document.body.dataset.scene];
+  const slug = document.body.dataset.scene;
+  const scene = scenes[slug];
+  mountJourney();
   const root = document.createElement('main');
   root.className = 'scene-ui';
   root.innerHTML = `
@@ -82,7 +85,7 @@ export function mountSceneUI() {
     <div id="landmark-layer" class="landmark-layer" aria-hidden="true"></div>
     <div class="scene-layout">
       <header class="scene-header">
-        <a href="/" class="glass circle gallery-link" aria-label="返回微缩景观主页" title="返回主页">${icon('back')}</a>
+        <a href="/?scene=${slug}" class="glass circle gallery-link" aria-label="返回微缩景观主页" title="返回主页">${icon('back')}</a>
         <div class="scene-heading">
           <h1>${scene.name}</h1>
           <p id="hero-title">${scene.title}</p>
@@ -128,6 +131,8 @@ export function mountSceneUI() {
     </div>`;
   document.body.append(root);
   shapeGlass(root);
+  const backLink = root.querySelector('.gallery-link');
+  backLink.addEventListener('click', (event) => travel(event, backLink.href));
   return scene;
 }
 

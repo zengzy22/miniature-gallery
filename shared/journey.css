@@ -1,0 +1,19 @@
+.journey-veil {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  pointer-events: none;
+  visibility: hidden;
+  background: radial-gradient(circle at 50% 48%, #f4faed, #dcefe4 55%, #c5e3dc);
+}
+.journey-veil[data-phase] { visibility: visible; pointer-events: auto; }
+.journey-veil[data-phase="depart"] { animation: journey-close .33s cubic-bezier(.34, 0, .21, 1) both; }
+.journey-veil[data-phase="reveal"] { animation: journey-reveal .53s cubic-bezier(.32, 0, .24, 1) both; pointer-events: none; }
+@keyframes journey-close {
+  from { clip-path: circle(0 at var(--journey-x) var(--journey-y)); }
+  to { clip-path: circle(150vmax at var(--journey-x) var(--journey-y)); }
+}
+@keyframes journey-reveal {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}

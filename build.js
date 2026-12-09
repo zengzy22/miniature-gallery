@@ -1,8 +1,19 @@
 import { execFileSync } from 'node:child_process';
-import { cpSync, mkdirSync, rmSync } from 'node:fs';
+import { rmSync } from 'node:fs';
 import { resolve } from 'node:path';
-rmSync('dist', {recursive:true, force:true}); mkdirSync('dist');
-cpSync('gallery.html','dist/index.html');
-for (const name of ['washington','badaling','tiantan','tsinghua','westlake']) {
-  execFileSync(process.execPath, [resolve('node_modules/vite/bin/vite.js'), 'build', resolve('models',name), '--base', `/${name}/`, '--outDir', resolve('dist',name)], {stdio:'inherit'});
+
+const vite = resolve('node_modules/vite/bin/vite.js');
+const output = resolve('dist');
+const models = ['washington', 'badaling', 'tiantan', 'tsinghua', 'westlake'];
+
+function build(root, base, outDir) {
+  execFileSync(process.execPath, [vite, 'build', resolve(root), '--base', base, '--outDir', outDir], {
+    stdio: 'inherit',
+  });
+}
+
+rmSync(output, { recursive: true, force: true });
+build('home', '/', output);
+for (const model of models) {
+  build(`models/${model}`, `/${model}/`, resolve(output, model));
 }
