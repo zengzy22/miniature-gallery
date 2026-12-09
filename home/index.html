@@ -2,48 +2,136 @@
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <meta name="theme-color" content="#eaf1e6" />
-  <title>微观游记 · 世界景观地图</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#dce9f0" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <title>微观游记 · The Miniature Atlas</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@300;400;500&family=Playfair+Display:wght@400;500&display=swap"
+    rel="stylesheet"
+  />
 </head>
 <body>
-  <main class="atlas">
-    <header class="intro">
-      <p class="intro-kicker" lang="en">The Miniature Atlas</p>
-      <h1>微观游记</h1>
-      <p class="intro-copy">转动地球，走进一处风景。</p>
+  <main class="atlas-stage" id="atlas-stage">
+    <!-- Full-Bleed 3D Sculpted Miniature Globe Canvas -->
+    <section class="world-stage" id="world-view" aria-label="三维微缩世界地球">
+      <div class="studio-bloom" aria-hidden="true"></div>
+      <div id="globe-canvas"></div>
+      <div id="world-markers" class="world-markers"></div>
+    </section>
+
+    <!-- Minimal Containerless Top-Left Museum Masthead -->
+    <header class="masthead">
+      <p class="masthead-en" lang="en">THE MINIATURE ATLAS</p>
+      <h1 class="masthead-zh">微观游记</h1>
     </header>
 
-    <section class="world" aria-label="三维世界地图">
-      <div class="world-grid" aria-hidden="true"></div>
-      <div class="world-view" id="world-view">
-        <div class="world-halo" aria-hidden="true"></div>
-        <div id="globe-canvas"></div>
-        <div id="world-markers"></div>
-      </div>
-      <div class="world-tools">
-        <p id="world-hint">
-          <span class="mouse-hint">拖动旋转 · 滚轮缩放</span>
-          <span class="touch-hint">单指旋转 · 双指缩放</span>
-        </p>
-        <a id="enter-scene" class="enter-scene" hidden></a>
-        <button type="button" id="reset-globe" aria-label="重置地球视角" title="重置视角">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11a8 8 0 1 1 3 7M4 5v6h6"/></svg>
-        </button>
-      </div>
+    <!-- Top-Right Borderless Liquid Glass Control Orbs -->
+    <div class="corner-orbs" role="toolbar" aria-label="地球视图控制">
+      <button type="button" id="toggle-mood" class="glass-orb" aria-pressed="false" title="切换日光 / 星夜展厅" aria-label="切换日光或星夜展厅">
+        <svg class="ico-moon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+        </svg>
+        <svg class="ico-sun" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="4.5" />
+          <line x1="12" y1="2.5" x2="12" y2="5" />
+          <line x1="12" y1="19" x2="12" y2="21.5" />
+          <line x1="4.22" y1="4.22" x2="6" y2="6" />
+          <line x1="18" y1="18" x2="19.78" y2="19.78" />
+          <line x1="2.5" y1="12" x2="5" y2="12" />
+          <line x1="19" y1="12" x2="21.5" y2="12" />
+          <line x1="4.22" y1="19.78" x2="6" y2="18" />
+          <line x1="18" y1="6" x2="19.78" y2="4.22" />
+        </svg>
+      </button>
+
+      <button type="button" id="reset-globe" class="glass-orb" title="重置地球视角" aria-label="重置地球视角">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+          <path d="M3 3v5h5" />
+        </svg>
+      </button>
+
+      <button type="button" id="toggle-fullscreen" class="glass-orb" aria-pressed="false" title="全屏浏览" aria-label="全屏浏览">
+        <svg class="ico-fs-enter" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polyline points="15 3 21 3 21 9" />
+          <polyline points="9 21 3 21 3 15" />
+          <line x1="21" y1="3" x2="14" y2="10" />
+          <line x1="3" y1="21" x2="10" y2="14" />
+        </svg>
+        <svg class="ico-fs-exit" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polyline points="4 14 10 14 10 20" />
+          <polyline points="20 10 14 10 14 4" />
+          <line x1="14" y1="10" x2="21" y2="3" />
+          <line x1="3" y1="21" x2="10" y2="14" />
+        </svg>
+      </button>
+    </div>
+
+    <!-- Bottom Borderless Liquid Glass Spatial Dock -->
+    <section class="atlas-bottom" id="atlas-bottom" aria-label="景观导览与地点目录">
+      <!-- Active Destination Spotlight Card (Title Left + CTA Top-Right, Intro + Coords Below) -->
+      <article class="spotlight-card" id="spotlight-card" aria-live="polite">
+        <div class="spotlight-head">
+          <div class="spotlight-title-group">
+            <h2 class="spotlight-name" id="spot-name">杭州西湖</h2>
+            <span class="spotlight-region" id="spot-region">中国 · 浙江 · 杭州</span>
+          </div>
+          <a id="enter-scene" class="enter-cta" href="/westlake/">
+            <span>进入漫游</span>
+            <svg width="13.5" height="13.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M5 12h14" />
+              <path d="m13 6 6 6-6 6" />
+            </svg>
+          </a>
+        </div>
+
+        <div class="spotlight-body">
+          <p class="spotlight-desc" id="spot-desc">
+            三面云山一面城，苏堤白堤分波而过，断桥、三潭印月与雷峰塔静立江南烟水之中。
+          </p>
+          <span class="spotlight-coords" id="spot-coords">30.25° N · 120.14° E</span>
+        </div>
+      </article>
+
+      <!-- Scalable Hierarchical Country / Province-City Atlas Directory (Collapsible & Scrollable) -->
+      <nav class="atlas-directory" id="atlas-directory" aria-label="微缩景观国家与省市目录" data-expanded="false">
+        <div class="dir-bar" id="dir-bar">
+          <div class="dir-countries" id="country-tabs" role="tablist" aria-label="按国家筛选"></div>
+          <button
+            type="button"
+            class="dir-expand-btn"
+            id="dir-expand-btn"
+            aria-expanded="false"
+            aria-controls="dir-drawer"
+          >
+            <span class="dir-expand-label">展开目录</span>
+            <svg class="dir-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="18 15 12 9 6 15" />
+            </svg>
+          </button>
+        </div>
+
+        <!-- Compact Quick Strip (visible when collapsed) -->
+        <ul id="location-list" class="quick-strip" aria-label="快捷切换地点"></ul>
+
+        <!-- Scrollable Country -> Province/City Grouped Drawer (visible when expanded) -->
+        <div class="dir-drawer" id="dir-drawer" aria-hidden="true">
+          <div class="dir-groups" id="dir-groups"></div>
+        </div>
+      </nav>
     </section>
 
-    <section class="locations" aria-labelledby="locations-title">
-      <h2 id="locations-title">景观地点 <span id="location-count"></span></h2>
-      <ul id="location-list"></ul>
-      <noscript>开启 JavaScript 后即可探索地球。<a href="/westlake/">也可以直接打开西湖。</a></noscript>
-    </section>
-
-    <footer class="atlas-footer">
-      <span>地形为艺术化呈现</span>
-      <a href="https://www.naturalearthdata.com/" rel="noopener noreferrer">陆地轮廓 · Natural Earth</a>
-    </footer>
+    <noscript>
+      <p class="noscript-note">开启 JavaScript 即可旋转微缩地球，或直接访问 <a href="/westlake/">杭州西湖</a>。</p>
+    </noscript>
   </main>
+
   <script type="module" src="/src/main.js"></script>
 </body>
 </html>

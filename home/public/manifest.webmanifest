@@ -1,0 +1,9 @@
+{
+  "name": "微观游记 · The Miniature Atlas",
+  "short_name": "微观游记",
+  "start_url": "/",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#dce9f0",
+  "theme_color": "#dce9f0"
+}

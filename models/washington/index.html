@@ -18,7 +18,11 @@
     <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body class="style-painterly">
-    <a id="back-to-atlas" href="/?scene=washington" aria-label="返回地球主页" title="返回地球主页" style="position:fixed;top:20px;left:20px;z-index:1000;padding:10px 16px;border-radius:999px;background:rgba(255,255,255,.8);color:#263746;text-decoration:none;font:14px sans-serif;">← 地球主页</a>
+    <a id="back-to-atlas" class="icon-btn circle-btn back-atlas-btn" href="/?scene=washington" aria-label="返回地球主页" title="返回地球主页">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <polyline points="15 18 9 12 15 6" />
+      </svg>
+    </a>
     <div id="canvas-wrap"></div>
     <div id="landmark-layer" class="landmark-layer" aria-hidden="true"></div>
 

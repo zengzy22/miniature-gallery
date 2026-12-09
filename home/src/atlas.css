@@ -1,313 +1,1132 @@
+/* ============================================================================
+ * THE MINIATURE ATLAS · BORDERLESS LIQUID GLASS SPATIAL GALLERY
+ * - Pure Coordinate Pins + Expandable Multi-Site Cluster (ZERO leader lines!)
+ * - Spotlight Card: Horizontal Name & Coords (no dot!) + Curated Intro + CTA
+ * - Scalable Country / Province-City Grouped Directory (Expandable & Scrollable)
+ * - Zero hard borders (`border: none`) on Desktop & Mobile Portrait (100dvh)
+ * ============================================================================ */
+
 :root {
-  color-scheme: light;
-  font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
-  --paper: #eaf1e6;
-  --ink: #193c36;
-  --subtle: #506b60;
-  --line: rgb(31 79 68 / 16%);
-  --mint: #f3faf1;
+  --bg-top: #eaf2f6;
+  --bg-mid: #ddebf2;
+  --bg-bot: #cedfe9;
+  --bloom-color: rgba(255, 255, 255, 0.72);
+
+  --ink-strong: #152221;
+  --ink-soft: rgba(21, 34, 33, 0.76);
+  --ink-muted: rgba(21, 34, 33, 0.54);
+
+  --lg-surface: linear-gradient(
+    158deg,
+    rgba(255, 255, 255, 0.44) 0%,
+    rgba(255, 255, 255, 0.22) 52%,
+    rgba(255, 255, 255, 0.32) 100%
+  );
+  --lg-surface-strong: linear-gradient(
+    160deg,
+    rgba(255, 255, 255, 0.58) 0%,
+    rgba(255, 255, 255, 0.32) 54%,
+    rgba(255, 255, 255, 0.42) 100%
+  );
+  --lg-shadow:
+    0 12px 34px rgba(18, 34, 42, 0.10),
+    0 2px 8px rgba(18, 34, 42, 0.05),
+    inset 0 1px 4px rgba(255, 255, 255, 0.54);
+  --lg-active-bg: rgba(255, 255, 255, 0.72);
+  --lg-active-shadow:
+    0 4px 14px rgba(18, 34, 42, 0.10),
+    inset 0 1px 3px rgba(255, 255, 255, 0.78);
+  --lg-hover-bg: rgba(255, 255, 255, 0.36);
+  --lg-subcard-bg: rgba(255, 255, 255, 0.28);
+  --lg-divider: rgba(21, 34, 33, 0.08);
+  --lg-backdrop: blur(26px) saturate(185%) brightness(1.03);
+
+  --cta-bg: linear-gradient(145deg, #213634 0%, #162625 100%);
+  --cta-text: #f9fbfa;
+  --cta-shadow:
+    0 8px 22px rgba(18, 34, 32, 0.24),
+    inset 0 1px 2px rgba(255, 255, 255, 0.20);
+
+  --pin-bg: rgba(255, 255, 255, 0.66);
+  --pin-text: #182524;
+  --pin-shadow: 0 4px 14px rgba(16, 30, 36, 0.14), inset 0 1px 3px rgba(255, 255, 255, 0.68);
 }
 
-* { box-sizing: border-box; }
-html, body { min-height: 100%; margin: 0; }
+body.mood-night {
+  --bg-top: #102334;
+  --bg-mid: #0a1724;
+  --bg-bot: #050c14;
+  --bloom-color: rgba(54, 134, 178, 0.18);
+
+  --ink-strong: rgba(246, 249, 252, 0.96);
+  --ink-soft: rgba(220, 234, 244, 0.74);
+  --ink-muted: rgba(204, 224, 238, 0.50);
+
+  --lg-surface: linear-gradient(
+    158deg,
+    rgba(255, 255, 255, 0.13) 0%,
+    rgba(16, 30, 46, 0.34) 54%,
+    rgba(255, 255, 255, 0.08) 100%
+  );
+  --lg-surface-strong: linear-gradient(
+    160deg,
+    rgba(255, 255, 255, 0.17) 0%,
+    rgba(14, 26, 42, 0.48) 54%,
+    rgba(255, 255, 255, 0.10) 100%
+  );
+  --lg-shadow:
+    0 14px 36px rgba(2, 6, 14, 0.46),
+    0 2px 10px rgba(2, 6, 14, 0.26),
+    inset 0 1px 4px rgba(224, 242, 255, 0.18);
+  --lg-active-bg: rgba(154, 218, 242, 0.22);
+  --lg-active-shadow:
+    0 4px 16px rgba(0, 0, 0, 0.28),
+    inset 0 1px 3px rgba(224, 244, 255, 0.24);
+  --lg-hover-bg: rgba(255, 255, 255, 0.12);
+  --lg-subcard-bg: rgba(255, 255, 255, 0.07);
+  --lg-divider: rgba(220, 240, 255, 0.10);
+  --lg-backdrop: blur(28px) saturate(180%) brightness(1.04);
+
+  --cta-bg: linear-gradient(145deg, rgba(248, 244, 234, 0.94) 0%, rgba(228, 238, 244, 0.90) 100%);
+  --cta-text: #10202b;
+  --cta-shadow:
+    0 8px 24px rgba(0, 0, 0, 0.36),
+    inset 0 1px 2px rgba(255, 255, 255, 0.80);
+
+  --pin-bg: rgba(14, 28, 44, 0.58);
+  --pin-text: rgba(245, 250, 255, 0.95);
+  --pin-shadow: 0 6px 18px rgba(2, 6, 14, 0.42), inset 0 1px 3px rgba(210, 238, 255, 0.16);
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
 body {
-  background: radial-gradient(ellipse at 72% 38%, #f5f9e9 0%, var(--paper) 51%, #ddeae0 100%);
-  color: var(--ink);
-}
-button, a { -webkit-tap-highlight-color: transparent; }
-button { font: inherit; color: inherit; }
-button:focus-visible, a:focus-visible {
-  outline: 2px solid #176658;
-  outline-offset: 3px;
-}
-[hidden] { display: none !important; }
-
-.atlas {
-  display: grid;
-  grid-template-columns: minmax(260px, 340px) minmax(0, 1fr);
-  grid-template-rows: auto 1fr auto;
-  grid-template-areas:
-    "intro world"
-    "locations world"
-    "footer footer";
-  column-gap: clamp(20px, 5vw, 90px);
-  width: min(100%, 1480px);
-  min-height: 100svh;
-  margin-inline: auto;
-  padding: clamp(22px, 5vw, 74px) clamp(20px, 5vw, 78px) 18px;
-}
-
-.intro { grid-area: intro; align-self: end; }
-.intro-kicker {
-  font-size: clamp(10px, 1vw, 13px);
-  font-weight: 650;
-  letter-spacing: .21em;
-  text-transform: uppercase;
-  color: #4e7367;
-  margin: 0 0 15px;
-}
-.intro h1 {
-  font-family: "Songti SC", "Noto Serif CJK SC", "Noto Serif SC", Georgia, serif;
-  font-size: clamp(40px, 5.2vw, 77px);
-  font-weight: 650;
-  letter-spacing: .055em;
-  margin: 0;
-  line-height: 1.06;
-}
-.intro-copy {
-  color: var(--subtle);
-  font-size: clamp(13px, 1.35vw, 17px);
-  line-height: 1.6;
-  margin: 17px 0 30px;
-}
-.locations { grid-area: locations; align-self: start; min-width: 0; }
-.locations h2 {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin: 0;
-  padding-block: 0 11px;
-  border-bottom: 1px solid var(--line);
-  font-size: 13px;
-  font-weight: 650;
-  letter-spacing: .07em;
-}
-.locations h2 span { color: var(--subtle); font-size: 11px; font-variant-numeric: tabular-nums; }
-#location-list {
-  display: grid;
-  gap: 3px;
-  padding: 7px 0;
-  margin: 0;
-  list-style: none;
-}
-.location-option {
+  position: fixed;
+  inset: 0;
   width: 100%;
-  display: grid;
-  grid-template-columns: 64px minmax(0, 1fr) 20px;
-  align-items: center;
-  gap: 13px;
-  padding: 5px 13px 5px 5px;
-  background: transparent;
-  border: 1px solid transparent;
-  border-radius: 999px;
-  text-align: left;
-  cursor: pointer;
-  transition: background .2s, border-color .2s;
-}
-.location-option:hover { background: rgb(251 255 250 / 70%); }
-.location-option[aria-pressed="true"] {
-  background: rgb(249 255 249 / 85%);
-  border-color: rgb(81 142 125 / 24%);
-}
-.location-option img {
-  display: block;
-  width: 64px;
-  height: 44px;
-  object-fit: cover;
-  border-radius: 999px;
-  background-color: #afcdbc;
-}
-.location-info { display: grid; gap: 2px; min-width: 0; }
-.location-info strong { font-size: 14px; font-weight: 650; line-height: 1.25; }
-.location-info span { color: var(--subtle); font-size: 11px; line-height: 1.35; }
-.option-arrow { opacity: .58; }
-svg { display: block; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-
-.world {
-  grid-area: world;
-  position: relative;
-  display: grid;
-  min-width: 0;
-  grid-template-rows: minmax(0, 1fr) auto;
-  min-height: 440px;
-  max-height: min(77vw, 820px);
-  align-self: stretch;
-}
-.world-grid {
-  position: absolute;
-  inset: 0 0 24px;
-  background-image:
-    linear-gradient(to bottom, rgb(46 113 97 / 8%) 1px, transparent 1px),
-    linear-gradient(to right, rgb(46 113 97 / 8%) 1px, transparent 1px);
-  background-size: 42px 42px;
-  background-position: center center;
-  mask-image: radial-gradient(ellipse, #000 26%, transparent 75%);
-  pointer-events: none;
-}
-.world-view {
-  position: relative;
-  isolation: isolate;
-  min-height: 0;
+  height: 100%;
+  height: 100dvh;
   overflow: hidden;
-  transform-origin: 50% 50%;
-  transition: transform .57s cubic-bezier(.22, .65, .2, 1), filter .57s ease;
+  overscroll-behavior: none;
+  background: radial-gradient(circle at 50% 44%, var(--bg-top) 0%, var(--bg-mid) 56%, var(--bg-bot) 100%);
+  color: var(--ink-strong);
+  font-family:
+    "Noto Serif SC",
+    "Songti SC",
+    "STSong",
+    "Playfair Display",
+    "Georgia",
+    serif;
+  font-weight: 300;
+  -webkit-font-smoothing: antialiased;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  user-select: none;
+  transition: background 0.6s ease, color 0.45s ease;
 }
-.world-view.world-departing { transform: scale(1.13); filter: saturate(1.12); }
 
-.world-halo {
+button,
+a {
+  font-family: inherit;
+  color: inherit;
+}
+
+.atlas-stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+/* Smooth outward dissolve of UI chrome when launching the cloud-dive shuttle */
+body.shuttle-departing .masthead,
+body.shuttle-departing .corner-orbs,
+body.shuttle-departing .atlas-bottom,
+body.shuttle-departing .world-markers {
+  opacity: 0 !important;
+  transform: scale(1.04);
+  pointer-events: none !important;
+  transition: opacity 0.34s ease, transform 0.42s cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+
+body.shuttle-departing .atlas-bottom {
+  transform: translateX(-50%) translateY(18px) scale(0.96);
+}
+
+/* ============================================================================
+ * FULL-BLEED 3D GLOBE STAGE
+ * ============================================================================ */
+.world-stage {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  touch-action: none;
+  cursor: grab;
+  transition: transform 0.62s cubic-bezier(0.32, 0, 0.18, 1), filter 0.56s ease;
+}
+
+.world-stage:active {
+  cursor: grabbing;
+}
+
+.world-stage.world-departing {
+  transform: scale(1.12);
+  filter: blur(2.5px) brightness(1.08);
+}
+
+.studio-bloom {
+  position: absolute;
+  left: 50%;
+  top: 44%;
+  width: min(82vmin, 680px);
+  height: min(82vmin, 680px);
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--bloom-color) 0%, rgba(255, 255, 255, 0) 68%);
+  pointer-events: none;
+  transition: background 0.6s ease;
+}
+
+#globe-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+#globe-canvas canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+
+/* ============================================================================
+ * PURE COORDINATE PINS & EXPANDABLE MULTI-SITE CLUSTER (ZERO LEADER LINES!)
+ * ============================================================================ */
+.world-markers {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: radial-gradient(ellipse, rgb(114 186 160 / 33%) 10%, rgb(115 182 163 / 13%) 49%, transparent 70%);
+  overflow: hidden;
+  z-index: 8;
 }
-#globe-canvas, #world-markers { position: absolute; inset: 0; }
-#globe-canvas { display: grid; place-items: center; }
-#globe-canvas canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
-#globe-canvas canvas:active { cursor: grabbing; }
-#globe-canvas .globe-fallback {
-  width: 80%; max-width: 560px; height: auto; aspect-ratio: 1;
-  filter: drop-shadow(0 10px 24px rgb(24 77 66 / 21%));
-  cursor: auto;
-}
-#world-markers { pointer-events: none; }
+
 .world-marker {
   position: absolute;
-  inset: 0 auto auto 0;
+  top: 0;
+  left: 0;
+  opacity: 0;
   visibility: hidden;
-  width: 0;
-  height: 0;
-  color: #193b34;
-}
-.world-marker.visible { visibility: visible; }
-.world-marker.selected { z-index: 2; }
-.marker-label {
-  pointer-events: auto;
-  position: absolute;
-  top: var(--dy);
-  left: var(--dx);
-  transform: translate(-50%, -50%);
-  width: max-content;
-  min-height: 34px;
-  border: 1px solid rgb(255 255 255 / 72%);
-  border-radius: 999px;
-  background: rgb(246 253 244 / 85%);
-  box-shadow: 0 3px 12px rgb(14 56 53 / 21%);
-  padding: 4px 12px;
-  font-size: 12px;
-  font-weight: 650;
-  line-height: 1.3;
-  cursor: pointer;
-}
-.marker-label:hover { background: #fff; }
-.world-marker.selected .marker-label { color: #fff; background: #19594e; }
-.marker-line {
-  position: absolute;
-  left: 0;
-  top: 0;
-  width: var(--line-length);
-  height: 1px;
-  background: rgb(250 255 243 / 77%);
-  transform: rotate(var(--line-rotation));
-  transform-origin: left;
-}
-.marker-dot {
-  position: absolute;
-  left: 0;
-  top: 0;
-  width: 10px;
-  height: 10px;
-  background: var(--pin);
-  border: 2px solid #f8fff1;
-  border-radius: 50%;
-  transform: translate(-50%, -50%);
-  box-shadow: 0 0 0 4px rgb(254 255 246 / 24%);
-}
-.world-marker.selected .marker-dot {
-  width: 12px;
-  height: 12px;
-  box-shadow: 0 0 0 6px rgb(254 255 246 / 32%);
+  pointer-events: none;
+  transition: opacity 0.22s ease;
+  will-change: transform;
 }
 
-.world-tools {
+.world-marker.visible {
+  opacity: 1;
+  visibility: visible;
+}
+
+.coord-pin {
   position: relative;
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
-  grid-template-areas: "hint entry reset";
+  transform: translate(-50%, -50%);
+  pointer-events: auto;
+  width: 30px;
+  height: 30px;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform 0.26s cubic-bezier(0.22, 1.24, 0.36, 1);
+}
+
+.coord-pin::before {
+  content: "";
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--pin-bg);
+  box-shadow: var(--pin-shadow);
+  backdrop-filter: blur(12px) saturate(180%);
+  -webkit-backdrop-filter: blur(12px) saturate(180%);
+  transition: transform 0.26s cubic-bezier(0.22, 1.24, 0.36, 1), background 0.24s ease;
+}
+
+.coord-pin::after {
+  content: "";
+  position: relative;
+  z-index: 1;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--pin, #2e9e84);
+  box-shadow: 0 0 8px var(--pin, #2e9e84);
+  transition: transform 0.26s cubic-bezier(0.22, 1.24, 0.36, 1);
+}
+
+.coord-pin:hover::before {
+  transform: scale(1.22);
+}
+
+.coord-pin:hover::after {
+  transform: scale(1.15);
+}
+
+.world-marker.selected .coord-pin::before {
+  transform: scale(1.36);
+  background: rgba(255, 255, 255, 0.88);
+  box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.28), 0 4px 16px rgba(12, 24, 30, 0.22);
+}
+
+body.mood-night .world-marker.selected .coord-pin::before {
+  background: rgba(248, 252, 255, 0.92);
+  box-shadow: 0 0 0 4px rgba(140, 215, 245, 0.26), 0 4px 18px rgba(0, 0, 0, 0.42);
+}
+
+.world-marker.selected .coord-pin::after {
+  transform: scale(1.18);
+}
+
+.cluster-orb {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform: translate(-50%, -50%);
+  pointer-events: auto;
+  width: 30px;
+  height: 30px;
+  border: none;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--pin-bg);
+  color: var(--pin-text);
+  box-shadow: var(--pin-shadow);
+  backdrop-filter: blur(18px) saturate(185%);
+  -webkit-backdrop-filter: blur(18px) saturate(185%);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1;
+  font-variant-numeric: lining-nums tabular-nums;
+  cursor: pointer;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 0.22s ease,
+    background 0.24s ease,
+    color 0.24s ease,
+    box-shadow 0.24s ease;
+  will-change: transform;
+}
+
+.cluster-orb.visible {
+  opacity: 1;
+  visibility: visible;
+}
+
+.cluster-orb.has-selected,
+.cluster-orb[aria-expanded="true"] {
+  background: var(--cta-bg);
+  color: var(--cta-text);
+  box-shadow: var(--cta-shadow);
+}
+
+.cluster-orb::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.16);
+  pointer-events: none;
+  z-index: -1;
+}
+
+.cluster-popover {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 16;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  min-width: 150px;
+  padding: 6px;
+  border: none;
+  border-radius: 20px;
+  background: var(--lg-surface-strong);
+  box-shadow: var(--lg-shadow);
+  backdrop-filter: var(--lg-backdrop);
+  -webkit-backdrop-filter: var(--lg-backdrop);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  transform: translate3d(0, 4px, 0) scale(0.95);
+  transition:
+    opacity 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.26s cubic-bezier(0.22, 1.18, 0.36, 1),
+    visibility 0.22s ease;
+}
+
+.cluster-popover.open {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: translate3d(0, 0, 0) scale(1);
+}
+
+.cluster-popover::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0) 48%);
+  pointer-events: none;
+}
+
+body.mood-night .cluster-popover::before {
+  background: linear-gradient(180deg, rgba(220, 240, 255, 0.11) 0%, rgba(220, 240, 255, 0) 48%);
+}
+
+.cluster-item {
+  position: relative;
+  z-index: 1;
+  display: flex;
   align-items: center;
   gap: 8px;
-  min-height: 62px;
-}
-#world-hint { grid-area: hint; margin: 0; font-size: 11px; color: var(--subtle); }
-.touch-hint { display: none; }
-#reset-globe {
-  grid-area: reset;
-  justify-self: end;
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  background: rgb(255 255 255 / 43%);
-  border: 1px solid rgb(255 255 255 / 82%);
-  border-radius: 50%;
-  box-shadow: 0 4px 18px rgb(31 79 68 / 10%);
+  width: 100%;
+  padding: 7px 12px;
+  border: none;
+  border-radius: 9999px;
+  background: transparent;
+  color: var(--ink-strong);
+  font-size: 12.5px;
+  font-weight: 400;
+  letter-spacing: 0.02em;
+  text-align: left;
+  white-space: nowrap;
   cursor: pointer;
+  transition: background 0.2s ease, transform 0.2s ease;
 }
-#reset-globe:hover { background: #fafff9; }
-.enter-scene {
-  grid-area: entry;
+
+.cluster-item:hover {
+  background: var(--lg-hover-bg);
+}
+
+.cluster-item:active {
+  transform: scale(0.97);
+}
+
+.cluster-item[aria-pressed="true"] {
+  background: var(--lg-active-bg);
+  box-shadow: var(--lg-active-shadow);
+  font-weight: 500;
+}
+
+.cluster-item-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+/* ============================================================================
+ * MINIMAL CONTAINERLESS MUSEUM MASTHEAD (TOP-LEFT)
+ * ============================================================================ */
+.masthead {
+  position: fixed;
+  top: max(22px, env(safe-area-inset-top));
+  left: max(24px, env(safe-area-inset-left));
+  z-index: 20;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.masthead-en {
+  font-family: "Playfair Display", "Didot", "Georgia", serif;
+  font-size: 10.5px;
+  font-weight: 400;
+  letter-spacing: 0.24em;
+  color: var(--ink-muted);
+}
+
+.masthead-zh {
+  font-size: clamp(20px, 2.2vw, 26px);
+  font-weight: 300;
+  letter-spacing: 0.06em;
+  line-height: 1.15;
+  color: var(--ink-strong);
+}
+
+/* ============================================================================
+ * TOP-RIGHT BORDERLESS LIQUID GLASS ORBS
+ * ============================================================================ */
+.corner-orbs {
+  position: fixed;
+  top: max(18px, env(safe-area-inset-top));
+  right: max(18px, env(safe-area-inset-right));
+  z-index: 25;
   display: flex;
   align-items: center;
-  gap: clamp(12px, 3vw, 30px);
-  border-radius: 999px;
-  background: #215c50;
-  color: #fff;
-  box-shadow: 0 5px 15px rgb(22 79 64 / 17%);
-  padding: 10px 18px;
-  text-decoration: none;
+  gap: 8px;
+}
+
+.glass-orb {
+  position: relative;
+  overflow: hidden;
+  width: 36px;
+  height: 36px;
+  border: none;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--lg-surface);
+  color: var(--ink-strong);
+  box-shadow: var(--lg-shadow);
+  backdrop-filter: var(--lg-backdrop);
+  -webkit-backdrop-filter: var(--lg-backdrop);
+  cursor: pointer;
+  transition:
+    transform 0.26s cubic-bezier(0.22, 1.18, 0.36, 1),
+    background 0.26s ease,
+    box-shadow 0.26s ease;
+}
+
+.glass-orb::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0) 48%);
+  pointer-events: none;
+}
+
+body.mood-night .glass-orb::before {
+  background: linear-gradient(180deg, rgba(220, 240, 255, 0.12) 0%, rgba(220, 240, 255, 0) 48%);
+}
+
+.glass-orb:hover {
+  transform: translateY(-1px) scale(1.04);
+  background: var(--lg-hover-bg);
+}
+
+.glass-orb:active {
+  transform: scale(0.95);
+}
+
+.glass-orb .ico-sun,
+.glass-orb .ico-fs-exit {
+  display: none;
+}
+
+body.mood-night .glass-orb .ico-moon {
+  display: none;
+}
+
+body.mood-night .glass-orb .ico-sun {
+  display: block;
+}
+
+body.browser-fullscreen .glass-orb .ico-fs-enter {
+  display: none;
+}
+
+body.browser-fullscreen .glass-orb .ico-fs-exit {
+  display: block;
+}
+
+/* ============================================================================
+ * BOTTOM BORDERLESS LIQUID GLASS DOCK: SPOTLIGHT CARD + GROUPED DIRECTORY
+ * ============================================================================ */
+.atlas-bottom {
+  position: fixed;
+  bottom: max(18px, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 25;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 11px;
+  width: min(560px, calc(100vw - 28px));
+  pointer-events: none;
+}
+
+/* 1. Active Destination Spotlight Card (Title Left + CTA Top-Right, Intro & Coords Below) */
+.spotlight-card {
+  position: relative;
+  overflow: hidden;
+  pointer-events: auto;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px 18px 16px 20px;
+  border: none;
+  border-radius: 26px;
+  background: var(--lg-surface-strong);
+  box-shadow: var(--lg-shadow);
+  backdrop-filter: var(--lg-backdrop);
+  -webkit-backdrop-filter: var(--lg-backdrop);
+  transition: background 0.4s ease, box-shadow 0.4s ease;
+}
+
+.spotlight-card::before,
+.atlas-directory::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0) 44%);
+  pointer-events: none;
+}
+
+body.mood-night .spotlight-card::before,
+body.mood-night .atlas-directory::before {
+  background: linear-gradient(180deg, rgba(220, 240, 255, 0.11) 0%, rgba(220, 240, 255, 0) 44%);
+}
+
+/* Top Row: Destination Title (Left) + Enter CTA Pill (Top-Right) */
+.spotlight-head {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.spotlight-title-group {
+  display: flex;
+  align-items: baseline;
+  gap: 9px;
+  min-width: 0;
+}
+
+.spotlight-name {
+  font-size: 18px;
+  font-weight: 500;
+  letter-spacing: 0.03em;
+  line-height: 1.2;
+  color: var(--ink-strong);
   white-space: nowrap;
 }
-.enter-scene:hover { background: #154c42; }
-.enter-details { display: grid; gap: 2px; }
-.enter-details strong { font-size: 14px; letter-spacing: .025em; }
-.enter-details span { font-size: 10px; letter-spacing: .075em; color: #c9e6db; font-variant-numeric: tabular-nums; }
-.no-webgl #world-hint, .no-webgl #reset-globe { visibility: hidden; }
 
-.atlas-footer {
-  grid-area: footer;
+.spotlight-region {
+  font-size: 11.5px;
+  font-weight: 300;
+  letter-spacing: 0.02em;
+  color: var(--ink-muted);
+  white-space: nowrap;
+}
+
+/* Body: Full-Width Place Introduction + Subtle Coordinate Footnote */
+.spotlight-body {
+  position: relative;
+  z-index: 1;
   display: flex;
-  gap: 12px;
-  justify-content: space-between;
-  align-items: center;
-  border-top: 1px solid var(--line);
-  padding-top: 13px;
-  margin-top: clamp(14px, 3vw, 34px);
-  font-size: 10px;
-  letter-spacing: .025em;
-  color: var(--subtle);
+  flex-direction: column;
+  gap: 7px;
 }
-.atlas-footer a { color: inherit; text-underline-offset: 3px; }
 
-@media (hover: none), (pointer: coarse) {
-  .mouse-hint { display: none; }
-  .touch-hint { display: inline; }
-  .marker-label { min-height: 38px; }
+.spotlight-desc {
+  font-size: 12.6px;
+  font-weight: 300;
+  line-height: 1.62;
+  letter-spacing: 0.015em;
+  color: var(--ink-soft);
 }
-@media (max-width: 900px) {
-  .atlas { column-gap: 16px; }
-  #world-hint { font-size: 10px; }
+
+.spotlight-coords {
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
+  font-size: 11px;
+  font-weight: 400;
+  font-variant-numeric: lining-nums tabular-nums;
+  letter-spacing: 0.06em;
+  line-height: 1;
+  color: var(--ink-muted);
+  white-space: nowrap;
 }
-@media (max-width: 700px) {
-  .atlas {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto auto auto auto;
-    grid-template-areas: "intro" "world" "locations" "footer";
-    padding: max(20px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
-      max(15px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+
+.enter-cta {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 34px;
+  padding: 0 15px;
+  border: none;
+  border-radius: 9999px;
+  text-decoration: none;
+  background: var(--cta-bg);
+  color: var(--cta-text);
+  box-shadow: var(--cta-shadow);
+  font-size: 12.5px;
+  font-weight: 400;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+  transition:
+    transform 0.24s cubic-bezier(0.22, 1.18, 0.36, 1),
+    filter 0.24s ease;
+}
+
+.enter-cta:hover {
+  transform: translateY(-1px) scale(1.03);
+  filter: brightness(1.06);
+}
+
+.enter-cta:active {
+  transform: scale(0.96);
+}
+
+.enter-cta svg {
+  transition: transform 0.24s cubic-bezier(0.22, 1.18, 0.36, 1);
+}
+
+.enter-cta:hover svg {
+  transform: translateX(2.5px);
+}
+
+/* 2. Scalable Country / Province-City Grouped Directory (Generous Airy Spacing!) */
+.atlas-directory {
+  position: relative;
+  overflow: hidden;
+  pointer-events: auto;
+  width: 100%;
+  padding: 13px 15px 14px;
+  border: none;
+  border-radius: 26px;
+  background: var(--lg-surface);
+  box-shadow: var(--lg-shadow);
+  backdrop-filter: var(--lg-backdrop);
+  -webkit-backdrop-filter: var(--lg-backdrop);
+  transition: border-radius 0.3s ease, background 0.4s ease;
+}
+
+.dir-bar {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 0 0 11px;
+}
+
+.dir-countries {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  min-width: 0;
+}
+
+.dir-countries::-webkit-scrollbar {
+  display: none;
+}
+
+.country-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 29px;
+  padding: 0 12px;
+  border: none;
+  border-radius: 9999px;
+  background: transparent;
+  color: var(--ink-muted);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.country-tab:hover {
+  background: var(--lg-hover-bg);
+  color: var(--ink-strong);
+}
+
+.country-tab[aria-selected="true"] {
+  background: var(--lg-active-bg);
+  color: var(--ink-strong);
+  box-shadow: var(--lg-active-shadow);
+  font-weight: 500;
+}
+
+.country-count {
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
+  font-size: 11px;
+  font-weight: 500;
+  font-variant-numeric: lining-nums tabular-nums;
+  line-height: 1;
+  opacity: 0.68;
+  display: inline-flex;
+  align-items: center;
+}
+
+.dir-expand-btn {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 29px;
+  padding: 0 12px;
+  border: none;
+  border-radius: 9999px;
+  background: var(--lg-subcard-bg);
+  color: var(--ink-soft);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.2s ease, color 0.2s ease;
+}
+
+.dir-expand-btn:hover {
+  background: var(--lg-hover-bg);
+  color: var(--ink-strong);
+}
+
+.dir-chevron {
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.atlas-directory[data-expanded="true"] .dir-chevron {
+  transform: rotate(180deg);
+}
+
+/* Compact Quick Horizontal Strip (when collapsed) */
+.quick-strip {
+  position: relative;
+  z-index: 1;
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  padding: 1px 0;
+}
+
+.quick-strip::-webkit-scrollbar {
+  display: none;
+}
+
+.atlas-directory[data-expanded="true"] .quick-strip {
+  display: none;
+}
+
+.quick-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 36px;
+  padding: 3px 11px 3px 4px;
+  border: none;
+  border-radius: 9999px;
+  background: transparent;
+  color: var(--ink-soft);
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: background 0.22s ease, color 0.22s ease, box-shadow 0.22s ease, transform 0.2s ease;
+}
+
+.quick-btn:hover {
+  background: var(--lg-hover-bg);
+  color: var(--ink-strong);
+}
+
+.quick-btn:active {
+  transform: scale(0.96);
+}
+
+.quick-btn[aria-pressed="true"] {
+  background: var(--lg-active-bg);
+  color: var(--ink-strong);
+  box-shadow: var(--lg-active-shadow);
+  font-weight: 500;
+}
+
+.quick-thumb {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex-shrink: 0;
+  box-shadow: 0 2px 6px rgba(14, 24, 30, 0.14);
+}
+
+/* Scrollable Hierarchical Country -> Province/City Grouped Drawer */
+.dir-drawer {
+  position: relative;
+  z-index: 1;
+  display: none;
+  max-height: min(44dvh, 340px);
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  padding: 6px 4px 2px 0;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(120, 140, 145, 0.24) transparent;
+}
+
+.atlas-directory[data-expanded="true"] .dir-drawer {
+  display: block;
+}
+
+.dir-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.region-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.region-group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 6px;
+}
+
+.region-group-title {
+  font-size: 11.5px;
+  font-weight: 400;
+  letter-spacing: 0.05em;
+  line-height: 1;
+  color: var(--ink-muted);
+}
+
+.region-group-count {
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
+  font-size: 11px;
+  font-weight: 500;
+  font-variant-numeric: lining-nums tabular-nums;
+  line-height: 1;
+  color: var(--ink-muted);
+}
+
+.region-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.dir-card {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  padding: 9px 12px 9px 9px;
+  border: none;
+  border-radius: 17px;
+  background: var(--lg-subcard-bg);
+  color: var(--ink-strong);
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.22s ease, box-shadow 0.22s ease, transform 0.2s ease;
+}
+
+.dir-card:hover {
+  background: var(--lg-hover-bg);
+}
+
+.dir-card:active {
+  transform: scale(0.98);
+}
+
+.dir-card[aria-pressed="true"] {
+  background: var(--lg-active-bg);
+  box-shadow: var(--lg-active-shadow);
+}
+
+.dir-card-thumb {
+  width: 44px;
+  height: 36px;
+  border-radius: 11px;
+  object-fit: cover;
+  flex-shrink: 0;
+  box-shadow: 0 2px 8px rgba(12, 22, 28, 0.14);
+}
+
+.dir-card-copy {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.dir-card-name {
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  color: var(--ink-strong);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dir-card-tag {
+  font-size: 11px;
+  font-weight: 300;
+  color: var(--ink-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.noscript-note {
+  position: fixed;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 40;
+  padding: 10px 16px;
+  border-radius: 9999px;
+  background: var(--lg-surface-strong);
+  font-size: 13px;
+}
+
+/* ============================================================================
+ * MOBILE & PORTRAIT RESPONSIVE ADAPTATION (<=768px)
+ * ============================================================================ */
+@media (max-width: 768px) {
+  .masthead {
+    top: max(15px, env(safe-area-inset-top));
+    left: max(16px, env(safe-area-inset-left));
   }
-  .intro { text-align: center; }
-  .intro-kicker { margin-bottom: 8px; }
-  .intro h1 { font-size: clamp(33px, 8.5vw, 51px); }
-  .intro-copy { margin: 8px 0 0; }
-  .world { min-height: 0; max-height: none; }
-  .world-view { height: clamp(255px, 90vw, 510px); }
-  .world-tools { min-height: 52px; grid-template-columns: minmax(0, 1fr) auto 44px; }
-  .world-tools:has(.enter-scene:not([hidden])) #world-hint { visibility: hidden; }
-  .world-tools:has(.enter-scene:not([hidden])) { grid-template-columns: 44px minmax(0, 1fr) 44px; }
-  .enter-scene { justify-self: center; padding: 8px 14px; gap: 10px; }
-  .marker-label { font-size: 11px; padding-inline: 9px; }
-  .locations { margin-top: 20px; }
-  .location-option { grid-template-columns: 62px minmax(0, 1fr) 20px; }
+
+  .masthead-en {
+    font-size: 9px;
+    letter-spacing: 0.20em;
+  }
+
+  .masthead-zh {
+    font-size: 19px;
+  }
+
+  .corner-orbs {
+    top: max(14px, env(safe-area-inset-top));
+    right: max(14px, env(safe-area-inset-right));
+    gap: 6px;
+  }
+
+  .atlas-bottom {
+    bottom: max(14px, env(safe-area-inset-bottom));
+    width: min(370px, calc(100vw - 24px));
+    gap: 10px;
+  }
+
+  .spotlight-card {
+    padding: 15px 16px 15px 17px;
+    border-radius: 24px;
+    gap: 9px;
+  }
+
+  .spotlight-name {
+    font-size: 16.5px;
+  }
+
+  .spotlight-region {
+    display: none;
+  }
+
+  .spotlight-body {
+    gap: 7px;
+  }
+
+  .spotlight-desc {
+    font-size: 12px;
+    line-height: 1.56;
+  }
+
+  .spotlight-coords {
+    font-size: 10.5px;
+  }
+
+  .enter-cta {
+    height: 32px;
+    padding: 0 13px;
+    font-size: 12px;
+  }
+
+  .atlas-directory {
+    padding: 12px 13px 13px;
+    border-radius: 24px;
+  }
+
+  .dir-bar {
+    padding: 0 0 10px;
+  }
+
+  .quick-btn {
+    height: 34px;
+    padding: 3px 9px 3px 3px;
+    gap: 5px;
+    font-size: 11.5px;
+  }
+
+  .quick-thumb {
+    width: 24px;
+    height: 24px;
+  }
+
+  .region-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .dir-drawer {
+    max-height: min(42dvh, 300px);
+  }
+
+  .coord-pin {
+    width: 34px;
+    height: 34px;
+  }
+
+  .cluster-orb {
+    width: 32px;
+    height: 32px;
+    font-size: 12px;
+  }
 }
+
 @media (prefers-reduced-motion: reduce) {
-  * { transition-duration: 0s !important; }
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
 }
