@@ -1,0 +1,952 @@
+/* ============================================================================
+ * UNIFIED HIGH-TRANSPARENCY APPLE iOS LIQUID GLASS UI (IDENTICAL ACROSS ALL SCENES!)
+ * - True Circles (50%) + Full Semicircle Capsules (9999px) — ZERO boxy superellipse!
+ * - Classical Thin Songti Title centered DIRECTLY ABOVE the narrower bottom dock (3s idle auto-hide)
+ * - ZERO startup hint toast bar
+ * - Full Desktop & Portrait Mobile (<=768px) Responsive Layout
+ * ============================================================================ */
+
+:root {
+  --lg-surface: linear-gradient(
+    155deg,
+    rgba(255, 255, 255, 0.24) 0%,
+    rgba(255, 255, 255, 0.09) 50%,
+    rgba(255, 255, 255, 0.17) 100%
+  );
+  --lg-surface-panel: linear-gradient(
+    158deg,
+    rgba(255, 255, 255, 0.34) 0%,
+    rgba(255, 255, 255, 0.16) 52%,
+    rgba(255, 255, 255, 0.26) 100%
+  );
+  --lg-border: rgba(255, 255, 255, 0.50);
+  --lg-text: #1b2420;
+  --lg-text-soft: rgba(27, 36, 32, 0.70);
+  --lg-shadow:
+    0 10px 28px rgba(14, 24, 20, 0.12),
+    0 2px 6px rgba(14, 24, 20, 0.06),
+    inset 0 1px 0 rgba(255, 255, 255, 0.78),
+    inset 0 -0.75px 0 rgba(255, 255, 255, 0.22),
+    inset 0.75px 0 0 rgba(255, 255, 255, 0.34),
+    inset -0.75px 0 0 rgba(255, 255, 255, 0.20);
+  --lg-active-bg: linear-gradient(
+    160deg,
+    rgba(255, 255, 255, 0.60) 0%,
+    rgba(255, 255, 255, 0.32) 100%
+  );
+  --lg-active-text: #141d19;
+  --lg-active-shadow:
+    0 2px 10px rgba(16, 26, 20, 0.10),
+    inset 0 1px 0 rgba(255, 255, 255, 0.90),
+    inset 0 -0.75px 0 rgba(18, 28, 22, 0.06);
+  --lg-hover-bg: rgba(255, 255, 255, 0.20);
+  --lg-divider: rgba(255, 255, 255, 0.36);
+  --lg-backdrop: blur(20px) saturate(185%) brightness(1.04);
+  --accent-ring: rgba(34, 62, 46, 0.38);
+}
+
+body.style-pastel {
+  --lg-text: #2c2738;
+  --lg-active-text: #231e30;
+}
+
+body.style-maquette {
+  --lg-text: #2f2a22;
+  --lg-active-text: #241f18;
+}
+
+body.style-postcard {
+  --lg-text: #35271d;
+  --lg-active-text: #291c13;
+}
+
+body.theme-dusk {
+  --lg-surface: linear-gradient(
+    155deg,
+    rgba(255, 255, 255, 0.12) 0%,
+    rgba(16, 24, 38, 0.24) 50%,
+    rgba(255, 255, 255, 0.08) 100%
+  );
+  --lg-surface-panel: linear-gradient(
+    158deg,
+    rgba(255, 255, 255, 0.15) 0%,
+    rgba(14, 20, 34, 0.36) 52%,
+    rgba(255, 255, 255, 0.10) 100%
+  );
+  --lg-border: rgba(255, 244, 226, 0.26);
+  --lg-text: rgba(250, 247, 240, 0.96);
+  --lg-text-soft: rgba(250, 247, 240, 0.66);
+  --lg-shadow:
+    0 12px 34px rgba(4, 8, 18, 0.38),
+    0 2px 8px rgba(4, 8, 18, 0.22),
+    inset 0 1px 0 rgba(255, 248, 234, 0.38),
+    inset 0 -0.75px 0 rgba(255, 232, 198, 0.12),
+    inset 0.75px 0 0 rgba(255, 248, 234, 0.18),
+    inset -0.75px 0 0 rgba(255, 248, 234, 0.10);
+  --lg-active-bg: linear-gradient(
+    160deg,
+    rgba(255, 230, 188, 0.28) 0%,
+    rgba(255, 204, 140, 0.14) 100%
+  );
+  --lg-active-text: #fff8eb;
+  --lg-active-shadow:
+    0 2px 12px rgba(0, 0, 0, 0.22),
+    inset 0 1px 0 rgba(255, 246, 226, 0.50),
+    inset 0 -0.75px 0 rgba(255, 204, 140, 0.14);
+  --lg-hover-bg: rgba(255, 255, 255, 0.11);
+  --lg-divider: rgba(255, 240, 212, 0.18);
+  --lg-backdrop: blur(22px) saturate(180%) brightness(1.03);
+  --accent-ring: rgba(255, 222, 168, 0.58);
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  height: 100dvh;
+  overflow: hidden;
+  background: #b8d6b2;
+  font-family:
+    "Noto Serif SC",
+    "Songti SC",
+    "STSong",
+    "Source Han Serif SC",
+    "Cormorant Garamond",
+    "Baskerville",
+    "Georgia",
+    serif;
+  font-weight: 300;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+}
+
+button,
+input {
+  font-family: inherit;
+}
+
+#canvas-wrap {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: grab;
+}
+
+#canvas-wrap:active {
+  cursor: grabbing;
+}
+
+#canvas-wrap canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* ============================================================================
+ * 3D PROJECTED PURE ICON + CLASSICAL SONGTI LANDMARK LABELS
+ * ============================================================================ */
+.landmark-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 15;
+  overflow: hidden;
+  transition: opacity 0.35s ease;
+}
+
+.landmark-layer.hidden {
+  opacity: 0 !important;
+}
+
+.map-label {
+  position: fixed;
+  top: 0;
+  left: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  pointer-events: none;
+  white-space: nowrap;
+  font-family: "Noto Serif SC", "Songti SC", "STSong", "Source Han Serif SC", serif;
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: 0.1em;
+  line-height: 1;
+  background: none;
+  border: none;
+  padding: 0;
+  box-shadow: none;
+  transform: translate(-50%, -100%);
+  will-change: transform, opacity;
+  transition:
+    opacity 0.24s ease,
+    color 0.28s ease,
+    text-shadow 0.28s ease,
+    filter 0.28s ease;
+}
+
+.map-label-hero {
+  font-size: 13.5px;
+  font-weight: 500;
+  letter-spacing: 0.13em;
+}
+
+.map-label .lbl-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.map-label.ink-light {
+  color: rgba(255, 255, 255, 0.97);
+  text-shadow:
+    0 1px 3px rgba(10, 16, 22, 0.88),
+    0 0 8px rgba(10, 16, 22, 0.50);
+}
+
+.map-label.ink-light .lbl-icon {
+  color: #ffe29e;
+  filter: drop-shadow(0 1px 2.5px rgba(10, 16, 22, 0.84));
+}
+
+.map-label.ink-dark {
+  color: #162230;
+  text-shadow:
+    0 1px 2.5px rgba(255, 255, 255, 0.96),
+    0 0 8px rgba(255, 255, 255, 0.82);
+}
+
+.map-label.ink-dark .lbl-icon {
+  color: #b45338;
+  filter: drop-shadow(0 1px 2px rgba(255, 255, 255, 0.95));
+}
+
+/* ============================================================================
+ * TOP-RIGHT TRUE-CIRCLE & FULL-PILL iOS LIQUID GLASS CONTROLS
+ * ============================================================================ */
+.corner-controls {
+  position: fixed;
+  top: max(16px, env(safe-area-inset-top));
+  right: max(16px, env(safe-area-inset-right));
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+  z-index: 30;
+}
+
+.corner-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.icon-btn {
+  position: relative;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 9999px;
+  border: 0.75px solid var(--lg-border);
+  background: var(--lg-surface);
+  color: var(--lg-text);
+  box-shadow: var(--lg-shadow);
+  backdrop-filter: var(--lg-backdrop);
+  -webkit-backdrop-filter: var(--lg-backdrop);
+  font-size: 12.5px;
+  font-weight: 400;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+  transition:
+    transform 0.28s cubic-bezier(0.22, 1.18, 0.36, 1),
+    box-shadow 0.28s ease,
+    background 0.35s ease,
+    opacity 0.35s ease;
+}
+
+.circle-btn {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.icon-btn::before,
+.dropdown-panel::before,
+.bottom-dock::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.28) 0%,
+    rgba(255, 255, 255, 0.03) 40%,
+    rgba(255, 255, 255, 0.0) 100%
+  );
+  pointer-events: none;
+}
+
+body.theme-dusk .icon-btn::before,
+body.theme-dusk .dropdown-panel::before,
+body.theme-dusk .bottom-dock::before {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 245, 228, 0.14) 0%,
+    rgba(255, 245, 228, 0.02) 42%,
+    rgba(255, 245, 228, 0.0) 100%
+  );
+}
+
+.icon-btn:hover {
+  transform: translateY(-1px) scale(1.02);
+}
+
+.icon-btn:active {
+  transform: scale(0.96);
+}
+
+.icon-btn .chevron {
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+  opacity: 0.72;
+}
+
+.icon-btn[aria-expanded="true"] .chevron {
+  transform: rotate(180deg);
+}
+
+.immersive-btn .ico-exit {
+  display: none;
+}
+
+body.immersive-mode .immersive-btn .ico-enter {
+  display: none;
+}
+
+body.immersive-mode .immersive-btn .ico-exit {
+  display: block;
+}
+
+body.immersive-mode .immersive-btn {
+  opacity: 0.18;
+  box-shadow: none;
+}
+
+body.immersive-mode .immersive-btn:hover {
+  opacity: 0.92;
+  box-shadow: var(--lg-shadow);
+}
+
+/* Immersive Mode: hide ALL text, labels, title, bottom dock & dropdown! */
+body.immersive-mode .top-overlay,
+body.immersive-mode .dock-title,
+body.immersive-mode .landmark-layer,
+body.immersive-mode .bottom-controls,
+body.immersive-mode #btn-menu,
+body.immersive-mode #settings-dropdown {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+/* ============================================================================
+ * HIGH-TRANSPARENCY LIQUID GLASS DROPDOWN PANEL
+ * ============================================================================ */
+.dropdown-panel {
+  position: relative;
+  overflow: hidden;
+  width: 234px;
+  max-width: calc(100vw - 28px);
+  max-height: calc(100dvh - 110px);
+  overflow-y: auto;
+  padding: 13px;
+  border-radius: 26px;
+  background: var(--lg-surface-panel);
+  border: 0.75px solid var(--lg-border);
+  color: var(--lg-text);
+  box-shadow: var(--lg-shadow);
+  backdrop-filter: var(--lg-backdrop);
+  -webkit-backdrop-filter: var(--lg-backdrop);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  opacity: 0;
+  transform: translateY(-8px) scale(0.96);
+  pointer-events: none;
+  transition:
+    opacity 0.26s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.28s cubic-bezier(0.22, 1.12, 0.36, 1),
+    background 0.35s ease;
+}
+
+.dropdown-panel.open {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  pointer-events: auto;
+}
+
+.dd-section {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.dd-label {
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: 0.15em;
+  color: var(--lg-text-soft);
+  padding-left: 4px;
+}
+
+.dd-divider {
+  position: relative;
+  z-index: 1;
+  height: 0.75px;
+  background: var(--lg-divider);
+}
+
+.dd-grid-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.dd-grid-4 {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
+}
+
+.dd-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.dd-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 6.5px 11px;
+  border: 0.5px solid transparent;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.10);
+  color: var(--lg-text);
+  font-size: 12.5px;
+  font-weight: 400;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    background 0.2s ease,
+    color 0.2s ease,
+    box-shadow 0.22s ease,
+    transform 0.2s cubic-bezier(0.22, 1.18, 0.36, 1);
+}
+
+.dd-list .dd-btn {
+  justify-content: flex-start;
+  padding: 6.5px 12px;
+}
+
+.dd-btn:hover {
+  background: var(--lg-hover-bg);
+}
+
+.dd-btn:active {
+  transform: scale(0.97);
+}
+
+body.theme-dusk .dd-btn {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+body.theme-dusk .dd-btn:hover {
+  background: var(--lg-hover-bg);
+}
+
+.dd-btn.active {
+  background: var(--lg-active-bg);
+  color: var(--lg-active-text);
+  border-color: var(--lg-border);
+  box-shadow: var(--lg-active-shadow);
+  font-weight: 500;
+}
+
+/* ============================================================================
+ * BOTTOM STACK: CLASSICAL THIN SERIF TITLE (ABOVE) + SLEEK NARROW FULL-CAPSULE DOCK
+ * ============================================================================ */
+.bottom-controls {
+  position: fixed;
+  bottom: max(16px, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 25;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 9px;
+  max-width: calc(100vw - 24px);
+  transition: opacity 0.4s ease;
+}
+
+/* Classical Thin Serif Title positioned cleanly directly ABOVE the season/time bar! */
+.dock-title {
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  opacity: 1;
+  transform: translateY(0);
+  transition:
+    opacity 0.85s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.85s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.dock-title.idle-hidden {
+  opacity: 0;
+  transform: translateY(6px);
+}
+
+.hero-title {
+  font-family:
+    "Cormorant Garamond",
+    "Noto Serif SC",
+    "Songti SC",
+    "STSong",
+    "Baskerville",
+    "Georgia",
+    serif;
+  font-size: clamp(17px, 2.2vw, 25px);
+  font-weight: 300;
+  letter-spacing: 0.24em;
+  line-height: 1.08;
+  white-space: nowrap;
+  color: rgba(255, 255, 255, 0.96);
+  text-shadow: 0 2px 14px rgba(18, 28, 22, 0.34);
+  transition: color 0.4s ease, letter-spacing 0.3s ease;
+}
+
+body.theme-winter:not(.theme-dusk) .hero-title {
+  color: #2c3a4e;
+  text-shadow: 0 2px 12px rgba(255, 255, 255, 0.88);
+}
+
+body.style-maquette:not(.theme-dusk) .hero-title {
+  color: #3d362c;
+  text-shadow: 0 2px 12px rgba(255, 255, 255, 0.68);
+}
+
+/* Sleek Narrower Full-Capsule Bottom Dock */
+.bottom-dock {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 5px;
+  padding: 4px 7px;
+  border-radius: 9999px;
+  background: var(--lg-surface);
+  border: 0.75px solid var(--lg-border);
+  box-shadow: var(--lg-shadow);
+  backdrop-filter: var(--lg-backdrop);
+  -webkit-backdrop-filter: var(--lg-backdrop);
+  transition: background 0.4s ease, border-color 0.4s ease, box-shadow 0.4s ease;
+}
+
+.dock-group {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.dock-divider {
+  position: relative;
+  z-index: 1;
+  width: 0.75px;
+  height: 18px;
+  background: var(--lg-divider);
+  margin: 0 3px;
+  flex-shrink: 0;
+}
+
+.dock-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 30px;
+  padding: 0 11px;
+  border: 0.5px solid transparent;
+  border-radius: 9999px;
+  background: transparent;
+  color: var(--lg-text);
+  font-size: 12.5px;
+  font-weight: 400;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    background 0.22s ease,
+    color 0.22s ease,
+    box-shadow 0.24s ease,
+    transform 0.22s cubic-bezier(0.22, 1.18, 0.36, 1);
+}
+
+.dock-btn:hover {
+  background: var(--lg-hover-bg);
+}
+
+.dock-btn:active {
+  transform: scale(0.96);
+}
+
+.dock-btn.active {
+  background: var(--lg-active-bg);
+  color: var(--lg-active-text);
+  border-color: var(--lg-border);
+  box-shadow: var(--lg-active-shadow);
+  font-weight: 500;
+}
+
+.swatch {
+  width: 7.5px;
+  height: 7.5px;
+  border-radius: 50%;
+  display: inline-block;
+  flex-shrink: 0;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.12), 0 0 5px rgba(255, 255, 255, 0.45);
+}
+
+.swatch-spring {
+  background: #e2a2b4;
+}
+
+.swatch-summer {
+  background: #69b556;
+}
+
+.swatch-autumn {
+  background: #e29e4c;
+}
+
+.swatch-winter {
+  background: #9ac8e8;
+}
+
+/* Compact 24-Hour Liquid Glass Time Slider */
+.time-control {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 5px 0 3px;
+}
+
+.mini-play-btn {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  border: 0.5px solid var(--lg-border);
+  background: rgba(255, 255, 255, 0.16);
+  color: var(--lg-text);
+  font-size: 9.5px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.60);
+  transition: background 0.2s ease, transform 0.2s cubic-bezier(0.22, 1.18, 0.36, 1), box-shadow 0.2s ease;
+}
+
+body.theme-dusk .mini-play-btn {
+  background: rgba(255, 255, 255, 0.08);
+  box-shadow: inset 0 1px 0 rgba(255, 244, 224, 0.30);
+}
+
+.mini-play-btn:hover,
+.mini-play-btn.playing {
+  background: var(--lg-active-bg);
+  color: var(--lg-active-text);
+  box-shadow: var(--lg-active-shadow);
+}
+
+.time-readout {
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: 0.05em;
+  color: var(--lg-text);
+  min-width: 38px;
+  text-align: center;
+  flex-shrink: 0;
+}
+
+.time-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 108px;
+  height: 5px;
+  border-radius: 9999px;
+  background: linear-gradient(
+    90deg,
+    rgba(37, 52, 89, 0.78) 0%,
+    rgba(229, 168, 136, 0.84) 26%,
+    rgba(139, 200, 236, 0.84) 46%,
+    rgba(248, 220, 152, 0.88) 64%,
+    rgba(228, 138, 92, 0.84) 76%,
+    rgba(33, 45, 77, 0.82) 90%,
+    rgba(27, 37, 64, 0.82) 100%
+  );
+  box-shadow:
+    inset 0 1px 2px rgba(0, 0, 0, 0.18),
+    0 1px 0 rgba(255, 255, 255, 0.42);
+  outline: none;
+  cursor: pointer;
+}
+
+.time-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.96) 0%, rgba(255, 255, 255, 0.74) 100%);
+  border: 0.75px solid var(--accent-ring);
+  box-shadow:
+    0 2px 7px rgba(16, 24, 20, 0.24),
+    inset 0 1px 0 rgba(255, 255, 255, 1);
+  backdrop-filter: blur(6px);
+  cursor: pointer;
+  transition: transform 0.18s cubic-bezier(0.22, 1.2, 0.36, 1);
+}
+
+.time-slider::-moz-range-thumb {
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.96) 0%, rgba(255, 255, 255, 0.74) 100%);
+  border: 0.75px solid var(--accent-ring);
+  box-shadow: 0 2px 7px rgba(16, 24, 20, 0.24);
+  cursor: pointer;
+}
+
+.time-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.15);
+}
+
+.time-chip {
+  padding: 5.5px 8px;
+  border: 0.5px solid transparent;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.10);
+  color: var(--lg-text);
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  transition: background 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.time-chip:hover {
+  background: var(--lg-hover-bg);
+}
+
+.time-chip.active {
+  background: var(--lg-active-bg);
+  color: var(--lg-active-text);
+  border-color: var(--lg-border);
+  box-shadow: var(--lg-active-shadow);
+  font-weight: 500;
+}
+
+/* ============================================================================
+ * MOBILE & NARROW VIEWPORT RESPONSIVE ADAPTATION (<=768px)
+ * Sleek narrow twin stacked full-capsule iOS pills + title right above!
+ * ============================================================================ */
+@media (max-width: 768px) {
+  .corner-controls {
+    top: max(14px, env(safe-area-inset-top));
+    right: max(14px, env(safe-area-inset-right));
+  }
+
+  .menu-btn {
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border-radius: 50%;
+  }
+
+  .menu-btn .menu-label,
+  .menu-btn .chevron {
+    display: none;
+  }
+
+  .bottom-controls {
+    bottom: max(14px, env(safe-area-inset-bottom));
+    width: min(296px, calc(100vw - 44px));
+    gap: 7px;
+  }
+
+  .hero-title {
+    font-size: clamp(15px, 4.1vw, 19px);
+    letter-spacing: 0.18em;
+  }
+
+  .bottom-dock {
+    width: 100%;
+    flex-direction: column;
+    gap: 6px;
+    padding: 0;
+    background: none;
+    border: none;
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    overflow: visible;
+  }
+
+  .bottom-dock::before,
+  .dock-divider {
+    display: none;
+  }
+
+  .season-pill,
+  .time-pill {
+    position: relative;
+    overflow: hidden;
+    width: 100%;
+    height: 38px;
+    padding: 3px 5px;
+    border-radius: 9999px;
+    background: var(--lg-surface);
+    border: 0.75px solid var(--lg-border);
+    box-shadow: var(--lg-shadow);
+    backdrop-filter: var(--lg-backdrop);
+    -webkit-backdrop-filter: var(--lg-backdrop);
+  }
+
+  .season-pill::before,
+  .time-pill::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.26) 0%,
+      rgba(255, 255, 255, 0.03) 42%,
+      rgba(255, 255, 255, 0.0) 100%
+    );
+    pointer-events: none;
+  }
+
+  body.theme-dusk .season-pill::before,
+  body.theme-dusk .time-pill::before {
+    background: linear-gradient(
+      180deg,
+      rgba(255, 245, 228, 0.14) 0%,
+      rgba(255, 245, 228, 0.02) 42%,
+      rgba(255, 245, 228, 0.0) 100%
+    );
+  }
+
+  .season-pill {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 3px;
+  }
+
+  .dock-btn {
+    width: 100%;
+    height: 30px;
+    padding: 0 4px;
+    font-size: 12.5px;
+    gap: 4px;
+  }
+
+  .season-ext {
+    display: none;
+  }
+
+  .time-pill {
+    display: flex;
+    align-items: center;
+    padding: 3px 12px 3px 5px;
+    gap: 8px;
+  }
+
+  .mini-play-btn {
+    width: 28px;
+    height: 28px;
+    font-size: 9.5px;
+  }
+
+  .time-slider {
+    flex: 1;
+    width: auto;
+    min-width: 0;
+  }
+
+  .map-label {
+    font-size: 11px;
+  }
+
+  .map-label-hero {
+    font-size: 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .icon-btn,
+  .dropdown-panel,
+  .dock-btn,
+  .dd-btn,
+  .dock-title,
+  .map-label {
+    transition: none !important;
+  }
+}
+
+/* Keep the gallery return available across viewport and immersive modes. */
+#back-to-atlas {
+  position: fixed;
+  z-index: 30;
+  top: max(12px, env(safe-area-inset-top));
+  left: max(12px, env(safe-area-inset-left));
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid rgba(255,255,255,.65);
+  border-radius: 50%;
+  color: #173a35;
+  background: rgba(246,255,250,.45);
+  backdrop-filter: blur(13px);
+  -webkit-backdrop-filter: blur(13px);
+  box-shadow: 0 4px 15px rgba(20,44,38,.18);
+}
+#back-to-atlas:focus-visible { outline: 2px solid #145e83; outline-offset: 2px; }

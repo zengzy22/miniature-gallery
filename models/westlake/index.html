@@ -2,10 +2,143 @@
 <html lang="zh-CN">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <title>杭州西湖 · 微观游记</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>West Lake · 杭州西湖全貌 3D 微缩景观</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;500&family=Noto+Serif+SC:wght@200;300;400;500&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/src/style.css" />
   </head>
-  <body data-scene="westlake">
+  <body class="style-painterly">
+    <div id="canvas-wrap"></div>
+    <a id="back-to-atlas" href="/?scene=westlake" aria-label="返回地球主页" title="返回地球主页">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg>
+    </a>
+
+    <!-- Pure typography + icon 3D-tracked famous West Lake landmark labels (no container boxes!) -->
+    <div id="landmark-layer" class="landmark-layer" aria-hidden="true"></div>
+
+    <!-- Top-Right Liquid Glass Collapsible Dropdown Menu + Immersive Mode Switch (Far Right) -->
+    <div class="corner-controls" id="menu-root">
+      <div class="corner-bar">
+        <button id="btn-menu" class="icon-btn menu-btn" type="button" aria-expanded="false" aria-controls="settings-dropdown" title="展开更多选项">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round">
+            <line x1="4" y1="7" x2="20" y2="7" />
+            <line x1="4" y1="12" x2="20" y2="12" />
+            <line x1="4" y1="17" x2="20" y2="17" />
+          </svg>
+          <span class="menu-label">选项</span>
+          <svg class="chevron" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="6 9 12 15 18 9" />
+          </svg>
+        </button>
+
+        <button id="btn-immersive" class="icon-btn immersive-btn circle-btn" type="button" aria-pressed="false" title="沉浸模式 (H / Esc)" aria-label="沉浸模式">
+          <svg class="ico-enter" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z" />
+            <circle cx="12" cy="12" r="3" />
+          </svg>
+          <svg class="ico-exit" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M17.94 17.94A10.94 10.94 0 0 1 12 19c-7 0-11-7-11-7a21.77 21.77 0 0 1 5.06-5.94" />
+            <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 7 11 7a21.8 21.8 0 0 1-2.16 3.19" />
+            <line x1="1" y1="1" x2="23" y2="23" />
+          </svg>
+        </button>
+      </div>
+
+      <div id="settings-dropdown" class="dropdown-panel" role="menu" aria-label="视图与风格选项">
+        <div class="dd-section">
+          <div class="dd-label">艺术风格</div>
+          <div class="dd-grid-2">
+            <button class="dd-btn" data-style="pastel" type="button">
+              <span class="swatch" style="background: #e8a8bc"></span>柔彩
+            </button>
+            <button class="dd-btn" data-style="maquette" type="button">
+              <span class="swatch" style="background: #d8c8ae"></span>白模
+            </button>
+            <button class="dd-btn active" data-style="painterly" type="button">
+              <span class="swatch" style="background: #67c253"></span>手绘
+            </button>
+            <button class="dd-btn" data-style="postcard" type="button">
+              <span class="swatch" style="background: #e39660"></span>明信片
+            </button>
+          </div>
+        </div>
+
+        <div class="dd-divider"></div>
+
+        <div class="dd-section">
+          <div class="dd-label">快捷视角</div>
+          <div class="dd-list">
+            <button class="dd-btn active" data-cam="overview" type="button">西湖全貌俯瞰</button>
+            <button class="dd-btn" data-cam="leifeng" type="button">雷峰夕照·三潭印月</button>
+            <button class="dd-btn" data-cam="baochu" type="button">断桥残雪·保俶塔</button>
+            <button class="dd-btn" data-cam="chenghuang" type="button">吴山城隍阁·湖滨</button>
+            <button class="dd-btn" data-cam="sudi" type="button">苏堤春晓·花港</button>
+            <button class="dd-btn" data-cam="walker" type="button">跟随白堤小黄球</button>
+          </div>
+        </div>
+
+        <div class="dd-divider"></div>
+
+        <div class="dd-section">
+          <div class="dd-label">快捷时段</div>
+          <div class="dd-grid-4">
+            <button class="time-chip" data-hour="7.0" type="button">晨</button>
+            <button class="time-chip active" data-hour="10.0" type="button">午</button>
+            <button class="time-chip" data-hour="18.1" type="button">暮</button>
+            <button class="time-chip" data-hour="21.2" type="button">夜</button>
+          </div>
+        </div>
+
+        <div class="dd-divider"></div>
+
+        <div class="dd-section">
+          <div class="dd-label">画面效果</div>
+          <div class="dd-grid-2">
+            <button id="btn-tiltshift" class="dd-btn active" type="button" title="移轴景深开关 (T)">移轴景深</button>
+            <button id="btn-labels" class="dd-btn active" type="button" title="地标标签开关 (L)">地标标签</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Unified Bottom Stack: Classical Thin Serif Title ABOVE + Narrower Full-Capsule Season & 24h Time Dock -->
+    <div class="bottom-controls">
+      <header class="dock-title" id="title-wrap">
+        <h1 class="hero-title" id="hero-title">WEST LAKE · HANGZHOU</h1>
+      </header>
+
+      <nav class="bottom-dock" aria-label="四季与24小时时间控制">
+        <div class="dock-group season-pill" role="group" aria-label="四季">
+          <button class="dock-btn active" data-season="spring" type="button"><span class="swatch swatch-spring"></span>春</button>
+          <button class="dock-btn" data-season="summer" type="button"><span class="swatch swatch-summer"></span>夏</button>
+          <button class="dock-btn" data-season="autumn" type="button"><span class="swatch swatch-autumn"></span>秋</button>
+          <button class="dock-btn" data-season="winter" type="button"><span class="swatch swatch-winter"></span>冬</button>
+        </div>
+
+        <div class="dock-divider" aria-hidden="true"></div>
+
+        <div class="time-control time-pill" role="group" aria-label="24小时时间滑块">
+          <button id="btn-play-time" class="mini-play-btn" type="button" title="自动流逝 24 小时" aria-label="自动播放时间">▶</button>
+          <span class="time-readout" id="slider-time-readout">10:00</span>
+          <input
+            id="time-slider"
+            class="time-slider"
+            type="range"
+            min="0"
+            max="23.95"
+            step="0.05"
+            value="10"
+            aria-label="拖动调节一天24小时时间"
+          />
+        </div>
+      </nav>
+    </div>
+
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>

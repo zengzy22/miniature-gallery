@@ -113,25 +113,59 @@ export function buildWestLakeArchitecture(scene, gisData, spatialMask, anchors) 
   const rand = mulberry32(10890505);
 
   const pal = createChineseMattePalette(applySnowCoating);
-  const makeMatte = (hex, opts = {}) =>
-    applySnowCoating(
-      new THREE.MeshStandardMaterial({
-        color: new THREE.Color(hex),
-        roughness: opts.roughness ?? 0.90,
-        metalness: opts.metalness ?? 0.0,
-        flatShading: opts.flatShading ?? true,
-      }),
-      { pattern: 'roof', coverage: opts.coverage ?? 0.92, threshold: opts.threshold ?? 0.36 }
-    );
+  // Zero-cost Architectural Contact-AO & Subtle Plaster Variation Shader (grounded matte craft look!)
+  const makeMatte = (hex, opts = {}) => {
+    const raw = new THREE.MeshStandardMaterial({
+      color: new THREE.Color(hex),
+      roughness: opts.roughness ?? 0.93,
+      metalness: opts.metalness ?? 0.0,
+      flatShading: opts.flatShading ?? true,
+    });
+    if (opts.groundAO) {
+      raw.onBeforeCompile = (shader) => {
+        shader.vertexShader = shader.vertexShader
+          .replace('#include <common>', `#include <common>\nvarying vec3 vArchPos;\nvarying vec3 vArchNorm;`)
+          .replace('#include <begin_vertex>', `#include <begin_vertex>\nvArchPos = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvArchNorm = normalize(mat3(modelMatrix) * objectNormal);`);
+        shader.fragmentShader = shader.fragmentShader
+          .replace(
+            '#include <common>',
+            `#include <common>
+             varying vec3 vArchPos;
+             varying vec3 vArchNorm;
+             float _ah(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }`
+          )
+          .replace(
+            '#include <color_fragment>',
+            `#include <color_fragment>
+             {
+               // Subtle per-building handmade plaster tint variation (+-3.5%)
+               float blk = _ah(floor(vArchPos.xz * 0.085)) - 0.5;
+               vec3 varTint = vec3(1.0 + blk * 0.07, 1.0 + blk * 0.055, 1.0 + blk * 0.03);
+               // Soft ground-foot & under-eave contact AO (grounds buildings into earth without heavy SSAO!)
+               float baseAO = mix(0.84, 1.0, smoothstep(2.2, 4.6, vArchPos.y));
+               float wallWeight = 1.0 - smoothstep(0.65, 0.92, abs(vArchNorm.y));
+               diffuseColor.rgb *= varTint * mix(1.0, baseAO, wallWeight * 0.85);
+             }`
+          );
+      };
+      raw.customProgramCacheKey = () => `westlake-arch-ao-${opts.aoKey || 'std'}`;
+    }
+    return applySnowCoating(raw, {
+      pattern: 'roof',
+      coverage: opts.coverage ?? 0.92,
+      threshold: opts.threshold ?? 0.36,
+    });
+  };
 
-  // Strictly Velvety-Matte West Lake Material Palette
-  const bronzeRoofMat = makeMatte('#8f6942', { roughness: 0.88, threshold: 0.26 });   // 雷峰塔经典古铜哑光檐瓦
-  const baochuStoneMat = makeMatte('#c8bda8', { roughness: 0.92, threshold: 0.42 }); // 保俶塔古砖石色
-  const limestoneMat = makeMatte('#ede6d8', { roughness: 0.90, threshold: 0.42 });
-  const buffStoneMat = makeMatte('#dcd1be', { roughness: 0.90, threshold: 0.42 });
-  const modernSlateMat = makeMatte('#adb5c0', { roughness: 0.90, threshold: 0.42 });
-  const gravelRoofMat = makeMatte('#8a8e94', { roughness: 0.93, threshold: 0.34 });
-  const skylightMat = makeMatte('#8ba7bd', { roughness: 0.84, threshold: 0.30 });
+  // Strictly Velvety-Matte West Lake Material Palette (soft paper/plaster tones, zero pure white/black!)
+  const bronzeRoofMat = makeMatte('#96734e', { roughness: 0.90, threshold: 0.26 });   // 雷峰塔温润古铜哑光檐瓦
+  const baochuStoneMat = makeMatte('#c8bda8', { roughness: 0.93, threshold: 0.42 }); // 保俶塔古砖石色
+  const jiangnanWallMat = makeMatte('#e2dcd0', { roughness: 0.94, threshold: 0.48, groundAO: true, aoKey: 'jn' });
+  const limestoneMat = makeMatte('#dfd8cb', { roughness: 0.93, threshold: 0.42, groundAO: true, aoKey: 'lm' });
+  const buffStoneMat = makeMatte('#d1c7b6', { roughness: 0.93, threshold: 0.42, groundAO: true, aoKey: 'bf' });
+  const modernSlateMat = makeMatte('#a2a9b2', { roughness: 0.93, threshold: 0.42, groundAO: true, aoKey: 'sl' });
+  const gravelRoofMat = makeMatte('#888d92', { roughness: 0.94, threshold: 0.34 });
+  const skylightMat = makeMatte('#89a1b5', { roughness: 0.88, threshold: 0.30 });
   const heroNightLights = [pal.glow];
 
   // =========================================================================
@@ -254,7 +288,7 @@ export function buildWestLakeArchitecture(scene, gisData, spatialMask, anchors) 
     xianXian.position.set(sx, LAKE_WATER_Y + 0.16, sz - 18);
     group.add(xianXian);
 
-    // Zigzag Nine-Turn Bridge (九曲桥) crossing 小瀛洲's famous "岛中有湖" inner pond!
+    // Zigzag Nine-Turn Bridge (九曲桥) crossing 小瀛洲's famous "岛中有湖" inner pond with grounded stone piers!
     const zPts = [[sx - 4, sz - 11], [sx + 3, sz - 5], [sx - 3, sz + 2], [sx + 4, sz + 8], [sx, sz + 14]];
     const zBridgeB = [];
     for (let i = 0; i < zPts.length - 1; i++) {
@@ -262,8 +296,14 @@ export function buildWestLakeArchitecture(scene, gisData, spatialMask, anchors) 
       const l = Math.hypot(bx - ax, bz - az);
       const seg = new THREE.BoxGeometry(l + 0.4, 0.24, 1.15);
       seg.rotateY(-Math.atan2(bz - az, bx - ax));
-      seg.translate((ax + bx) * 0.5, LAKE_WATER_Y + 0.28, (az + bz) * 0.5);
+      seg.translate((ax + bx) * 0.5, LAKE_WATER_Y + 0.26, (az + bz) * 0.5);
       zBridgeB.push(seg);
+      // Grounded stone piers anchoring each bend & span firmly into the pond bed
+      for (const [px, pz] of [[ax, az], [(ax + bx) * 0.5, (az + bz) * 0.5], [bx, bz]]) {
+        const pier = new THREE.BoxGeometry(0.42, 1.4, 0.42);
+        pier.translate(px, LAKE_WATER_Y - 0.45, pz);
+        zBridgeB.push(pier);
+      }
     }
     const zbMesh = new THREE.Mesh(normalizeAndMerge(zBridgeB), pal.marble);
     for (const x of zBridgeB) x.dispose();
@@ -288,53 +328,68 @@ export function buildWestLakeArchitecture(scene, gisData, spatialMask, anchors) 
     group.add(g);
   }
 
-  // B. 集贤亭 (East Hubin Iconic Waterside Hexagonal Pavilion!) & 平湖秋月
+  // B. 集贤亭 (East Hubin Iconic Waterside Pavilion connected to shore!) & 平湖秋月
   {
-    const jx = anchors.jixian.x - 9, jz = anchors.jixian.z;
+    const jx = anchors.jixian.x - 4.0, jz = anchors.jixian.z;
     const pav = buildWatersidePavilion({
       len: 4.8, width: 4.2, deckY: 0.58,
       mats: { ...pal, roof: pal.inkTile, ridge: pal.gold },
     });
-    pav.position.set(jx, LAKE_WATER_Y + 0.04, jz);
+    pav.position.set(jx, LAKE_WATER_Y - 0.04, jz);
     group.add(pav);
+    // Short stone footbridge connecting 集贤亭 cleanly back to the Hubin shore!
+    const jConn = new THREE.Mesh(new THREE.BoxGeometry(6.5, 1.2, 1.8), pal.bluestone);
+    jConn.position.set(jx + 4.8, LAKE_WATER_Y - 0.28, jz);
+    jConn.receiveShadow = true;
+    group.add(jConn);
 
     const ph = buildWatersidePavilion({
       len: 6.2, width: 3.6, deckY: 0.62,
       mats: { ...pal, roof: pal.inkTile, ridge: pal.gold },
     });
-    ph.position.set(anchors.pinghu.x, LAKE_WATER_Y + 0.1, anchors.pinghu.z);
+    ph.position.set(anchors.pinghu.x, LAKE_WATER_Y + 0.04, anchors.pinghu.z);
     group.add(ph);
   }
 
-  // C. 断桥残雪 (Broken Bridge!) + 锦带桥 along Bai Causeway + 苏堤六桥 (6 Stone Arch Bridges on Su Causeway!)
+  // C. 断桥残雪 (Broken Bridge!) + 锦带桥 along EXACT surveyed Bai Causeway + 苏堤六桥 along EXACT surveyed Su Causeway!
+  //    (Aligned along exact OSM causeway vectors with grounded abutments — ZERO floating or crooked bridges!)
   {
+    // 1. 断桥 (Broken Bridge): spans exact surveyed water channel (18.0,-295.0) <-> (31.0,-312.1)
+    const duanYaw = Math.atan2(312.1 - 295.0, 31.0 - 18.0); // +0.921 rad (NE-SW along Bai Causeway!)
     const duan = buildChineseArchBridge({
-      length: 13.5, width: 2.8, arches: 1, archHeight: 1.45, covered: false,
+      length: 23.0, width: 3.1, arches: 1, archHeight: 1.55, covered: false,
       mats: { ...pal, roof: pal.greyTile },
     });
-    duan.position.set(anchors.duanqiao.x, LAKE_WATER_Y - 0.05, anchors.duanqiao.z);
-    duan.rotation.y = 0.72;
+    duan.position.set(24.5, LAKE_WATER_Y + 0.04, -303.55);
+    duan.rotation.y = duanYaw;
     group.add(duan);
 
+    // 2. 锦带桥 (Jindai Bridge): spans exact surveyed water channel (-35.9,-223.2) <-> (-23.1,-240.1)
+    const jindaiYaw = Math.atan2(240.1 - 223.2, -23.1 - (-35.9)); // +0.923 rad
     const jindai = buildChineseArchBridge({
-      length: 11.5, width: 2.5, arches: 1, archHeight: 1.3, covered: false,
+      length: 22.4, width: 2.75, arches: 1, archHeight: 1.38, covered: false,
       mats: { ...pal, roof: pal.greyTile },
     });
-    jindai.position.set((anchors.duanqiao.x + anchors.pinghu.x) * 0.5, LAKE_WATER_Y - 0.05, (anchors.duanqiao.z + anchors.pinghu.z) * 0.5);
-    jindai.rotation.y = 0.72;
+    jindai.position.set(-29.5, LAKE_WATER_Y + 0.04, -231.65);
+    jindai.rotation.y = jindaiYaw;
     group.add(jindai);
 
-    // 苏堤六桥 (跨虹、东浦、压堤、望山、锁澜、映波 — 6 iconic stone bridges spaced along Su Causeway!)
-    for (let i = 0; i < 6; i++) {
-      const f = (i + 0.5) / 6;
-      const sx = THREE.MathUtils.lerp(-222, -118, f);
-      const sz = THREE.MathUtils.lerp(-130, 195, f);
+    // 3. 苏堤六桥: exact surveyed OSM causeway water crossings (NOTE: negative rotY aligns NW-SE along Su Causeway!)
+    const suBridges = [
+      { x: -217.7, z: -113.1, len: 12.2, yaw: -1.304 }, // 跨虹桥
+      { x: -194.6, z: -34.7,  len: 11.8, yaw: -1.303 }, // 东浦桥
+      { x: -171.4, z: 57.4,   len: 13.0, yaw: -1.309 }, // 压堤桥
+      { x: -146.55, z: 140.3, len: 13.0, yaw: -1.277 }, // 望山桥
+      { x: -127.8, z: 177.2,  len: 11.2, yaw: -1.095 }, // 锁澜桥 (southern curved dike)
+      { x: -223.4, z: -134.5, len: 11.0, yaw: -1.292 }, // 映波/北口桥 (northern dike)
+    ];
+    for (const sb of suBridges) {
       const br = buildChineseArchBridge({
-        length: 11.0, width: 2.5, arches: 1, archHeight: 1.35, covered: false,
+        length: sb.len, width: 2.7, arches: 1, archHeight: 1.35, covered: false,
         mats: { ...pal, roof: pal.greyTile },
       });
-      br.position.set(sx, LAKE_WATER_Y - 0.05, sz);
-      br.rotation.y = Math.PI * 0.5 - 0.31;
+      br.position.set(sb.x, LAKE_WATER_Y + 0.04, sb.z);
+      br.rotation.y = sb.yaw;
       group.add(br);
     }
   }
@@ -527,7 +582,7 @@ export function buildWestLakeArchitecture(scene, gisData, spatialMask, anchors) 
     const m = new THREE.Mesh(g, mat);
     m.castShadow = cast; m.receiveShadow = true; group.add(m);
   };
-  addMerged(jiangnanWallBucket, pal.plasterWhite, true);
+  addMerged(jiangnanWallBucket, jiangnanWallMat, true);
   addMerged(jiangnanRoofBucket, pal.inkTile, true);
   addMerged(modernLimestoneBucket, limestoneMat, true);
   addMerged(modernBuffBucket, buffStoneMat, true);

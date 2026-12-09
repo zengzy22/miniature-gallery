@@ -31,32 +31,65 @@ function createJitteredCanopy(radius, detail, seed, sy = 1.04) {
 }
 
 function createWindFoliageMat(windUniforms) {
-  const mat = applySnowCoating(
-    new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.90, metalness: 0.0, flatShading: true }),
-    { pattern: 'foliage', coverage: 0.85, threshold: 0.28 }
-  );
-  const prevCompile = mat.onBeforeCompile;
-  mat.onBeforeCompile = (shader) => {
-    prevCompile(shader);
+  const baseMat = new THREE.MeshStandardMaterial({
+    color: '#ffffff', roughness: 0.94, metalness: 0.0, flatShading: true,
+  });
+  // Chain vertical canopy AO + warm sunlit crown / cool shaded base BEFORE applySnowCoating!
+  baseMat.onBeforeCompile = (shader) => {
     shader.uniforms.uWindTime = windUniforms.time;
     shader.uniforms.uWindStrength = windUniforms.strength;
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', `#include <common>\nuniform float uWindTime;\nuniform float uWindStrength;`)
+      .replace('#include <common>', `#include <common>\nuniform float uWindTime;\nuniform float uWindStrength;\nvarying float vCanopyY;`)
       .replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
+         vCanopyY = position.y;
          vec3 instW = vec3(0.0);
          #ifdef USE_INSTANCING
            instW = vec3(instanceMatrix[3][0], instanceMatrix[3][1], instanceMatrix[3][2]);
          #endif
-         float tipW = smoothstep(-0.7, 0.9, position.y);
-         float sw = sin(uWindTime * 1.55 + instW.x * 0.065 + instW.z * 0.055) * uWindStrength * tipW;
+         // Rolling lakeside wind gusts + lively visible canopy sway (readable from overview & close-up!)
+         float gust = 0.55 + 0.55 * sin(uWindTime * 0.72 + instW.x * 0.022 + instW.z * 0.018);
+         float tipW = smoothstep(-0.95, 0.85, position.y);
+         float primary = sin(uWindTime * 1.65 + instW.x * 0.07 + instW.z * 0.055);
+         float rustle  = cos(uWindTime * 2.85 + instW.x * 0.13 - instW.z * 0.11) * 0.28;
+         float sw = (primary + rustle) * uWindStrength * gust * tipW;
          transformed.x += sw;
-         transformed.z += sw * 0.58;`
+         transformed.z += sw * 0.62;
+         transformed.y -= abs(sw) * 0.14;`
+      );
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>\nvarying float vCanopyY;`)
+      .replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+         {
+           // Zero-cost vertical canopy AO: cool deep moss underside -> warm sunlit paper-matte top!
+           float aoT = smoothstep(-1.05, 0.95, vCanopyY);
+           vec3 canopyAO = mix(vec3(0.68, 0.79, 0.77), vec3(1.06, 1.04, 0.94), aoT);
+           diffuseColor.rgb *= canopyAO;
+         }`
       );
   };
-  mat.customProgramCacheKey = () => 'westlake-wind-foliage-v1';
-  return mat;
+  baseMat.customProgramCacheKey = () => 'westlake-ao-wind-foliage-v2';
+
+  return applySnowCoating(baseMat, { pattern: 'foliage', coverage: 0.85, threshold: 0.28 });
+}
+
+function createContactShadowTexture() {
+  const c = document.createElement('canvas');
+  c.width = 64; c.height = 64;
+  const ctx = c.getContext('2d');
+  const g = ctx.createRadialGradient(32, 32, 2, 32, 32, 31);
+  g.addColorStop(0.0, 'rgba(26, 52, 36, 0.44)');
+  g.addColorStop(0.48, 'rgba(30, 58, 38, 0.24)');
+  g.addColorStop(0.82, 'rgba(34, 62, 42, 0.06)');
+  g.addColorStop(1.0, 'rgba(34, 62, 42, 0.0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 64, 64);
+  const tex = new THREE.CanvasTexture(c);
+  tex.needsUpdate = true;
+  return tex;
 }
 
 function createSnowflakeTexture() {
@@ -81,7 +114,7 @@ export function buildVegetation(scene, gisData, spatialMask, anchors) {
   group.name = 'WestLakeVegetation';
   const bnds = gisData.meta?.bounds || { minX: -450, maxX: 450, minZ: -400, maxZ: 400 };
 
-  const windUniforms = { time: { value: 0 }, strength: { value: 0.06 } };
+  const windUniforms = { time: { value: 0 }, strength: { value: 0.24 } };
   const foliageMat = createWindFoliageMat(windUniforms);
   const trunkMat = applyBoundaryFade(
     new THREE.MeshStandardMaterial({ color: '#6b5342', roughness: 0.93, metalness: 0.0, flatShading: true })
@@ -157,50 +190,53 @@ export function buildVegetation(scene, gisData, spatialMask, anchors) {
     }
   }
 
-  // Layer B: Lush Forested Mountains (宝石山 / 葛岭 / 南屏山 / 夕照山 / 吴山 / 孤山 / 苏堤白堤柳林!)
+  // Layer B: Chunky Faceted Organic Forested Hills & Lakeside Groves (留白疏密有致 + 杜绝细碎塑料颗粒感!)
   const parkTrees = [];
-  const targetPark = 30000;
-  for (let tries = 0; tries < 150000 && parkTrees.length < targetPark; tries++) {
+  const targetPark = 19500;
+  for (let tries = 0; tries < 135000 && parkTrees.length < targetPark; tries++) {
     const x = bnds.minX + 12 + rand() * (bnds.maxX - bnds.minX - 24);
     const z = bnds.minZ + 12 + rand() * (bnds.maxZ - bnds.minZ - 24);
     const f = spatialMask.getFlags(x, z);
     if ((f & (1 | 2 | 4 | 8 | 16)) !== 0) continue;
     const h = getGroundHeight(x, z);
     const isHill = h > LAKE_WATER_Y + 2.2;
-    const minD = isHill ? 1.55 : 1.75;
+    // Organic glade clustering: leave natural sunlit open meadow clearings on flat lakeside parks!
+    const clusterWave = Math.sin(x * 0.036 + z * 0.022) * Math.cos(z * 0.033 - x * 0.019);
+    if (!isHill && clusterWave < -0.26 && rand() < 0.76) continue;
+    const minD = isHill ? 2.05 : 2.30;
     if (!canPlace(x, z, minD)) continue;
     register(x, z);
     const inPatch = isAccentPatch(x, z);
     const kind = inPatch
-      ? (rand() < 0.86 ? 'accent' : 'green')
+      ? (rand() < 0.78 ? 'accent' : 'green')
       : isHill
-        ? (rand() < 0.34 ? 'evergreen' : rand() < 0.04 ? 'accent' : 'green')
-        : (rand() < 0.03 ? 'accent' : rand() < 0.16 ? 'evergreen' : 'green');
+        ? (rand() < 0.34 ? 'evergreen' : 'green')
+        : (rand() < 0.14 ? 'evergreen' : 'green');
     parkTrees.push({
       x, z, y: h,
-      scale: (isHill ? 0.92 : 0.78) + rand() * 0.62,
+      scale: (isHill ? 1.05 : 0.92) + rand() * 0.82,
       rotY: rand() * Math.PI * 2,
-      variant: rand() < 0.5 ? 0 : 1,
+      variant: rand() < 0.55 ? 0 : 1,
       kind,
       seed: rand(),
     });
   }
 
-  // 5 InstancedMeshes for all 46,000 trees!
+  // Chunky, clearly faceted low-poly crowns (readable paper/clay triangular planes!) + Ground Contact AO Discs!
   const dummy = new THREE.Object3D();
-  const streetGeo = new THREE.IcosahedronGeometry(0.74, 0);
-  streetGeo.scale(1.0, 1.08, 1.0);
-  const parkGeoA = createJitteredCanopy(0.95, 1, 301, 1.08);
-  const parkGeoB = createJitteredCanopy(0.86, 1, 402, 1.14);
-  const trunkGeo = new THREE.CylinderGeometry(0.065, 0.11, 0.9, 5);
-  trunkGeo.translate(0, 0.45, 0);
+  const streetGeo = createJitteredCanopy(0.88, 0, 209, 1.08);
+  const parkGeoA = createJitteredCanopy(1.16, 0, 301, 1.06); // Crisp 20-face sculptural low-poly crown!
+  const parkGeoB = createJitteredCanopy(1.06, 1, 402, 1.12); // Varied faceted woodland crown!
+  const trunkGeo = new THREE.CylinderGeometry(0.08, 0.14, 1.05, 5);
+  trunkGeo.translate(0, 0.52, 0);
 
   const streetInst = new THREE.InstancedMesh(streetGeo, foliageMat, Math.max(1, streetTrees.length));
   streetInst.castShadow = true; streetInst.receiveShadow = true;
   const streetTrunkInst = new THREE.InstancedMesh(trunkGeo, trunkMat, Math.max(1, streetTrees.length));
   for (let i = 0; i < streetTrees.length; i++) {
     const t = streetTrees[i];
-    dummy.position.set(t.x, t.y + 0.76 * t.scale, t.z); dummy.rotation.set(0, t.rotY, 0); dummy.scale.setScalar(t.scale); dummy.updateMatrix();
+    const s = t.scale * 1.14;
+    dummy.position.set(t.x, t.y + 0.88 * s, t.z); dummy.rotation.set(0, t.rotY, 0); dummy.scale.setScalar(s); dummy.updateMatrix();
     streetInst.setMatrixAt(i, dummy.matrix);
     dummy.position.set(t.x, t.y, t.z); dummy.updateMatrix();
     streetTrunkInst.setMatrixAt(i, dummy.matrix);
@@ -217,12 +253,12 @@ export function buildVegetation(scene, gisData, spatialMask, anchors) {
 
   for (let i = 0; i < parkA.length; i++) {
     const t = parkA[i];
-    dummy.position.set(t.x, t.y + 0.85 * t.scale, t.z); dummy.rotation.set(0, t.rotY, 0); dummy.scale.setScalar(t.scale); dummy.updateMatrix();
+    dummy.position.set(t.x, t.y + 0.96 * t.scale, t.z); dummy.rotation.set(0, t.rotY, 0); dummy.scale.setScalar(t.scale); dummy.updateMatrix();
     parkInstA.setMatrixAt(i, dummy.matrix);
   }
   for (let i = 0; i < parkB.length; i++) {
     const t = parkB[i];
-    dummy.position.set(t.x, t.y + 0.86 * t.scale, t.z); dummy.rotation.set(0, t.rotY, 0); dummy.scale.setScalar(t.scale); dummy.updateMatrix();
+    dummy.position.set(t.x, t.y + 0.98 * t.scale, t.z); dummy.rotation.set(0, t.rotY, 0); dummy.scale.setScalar(t.scale); dummy.updateMatrix();
     parkInstB.setMatrixAt(i, dummy.matrix);
   }
   for (let i = 0; i < parkTrees.length; i++) {
@@ -231,7 +267,36 @@ export function buildVegetation(scene, gisData, spatialMask, anchors) {
     parkTrunkInst.setMatrixAt(i, dummy.matrix);
   }
   parkInstA.instanceMatrix.needsUpdate = true; parkInstB.instanceMatrix.needsUpdate = true; parkTrunkInst.instanceMatrix.needsUpdate = true;
-  group.add(streetInst, streetTrunkInst, parkInstA, parkInstB, parkTrunkInst);
+
+  // Ultra-lightweight Instanced Ground Contact Shadow AO Discs under every tree (mobile 60fps friendly!)
+  const allTrees = [...streetTrees, ...parkTrees];
+  const aoDiscGeo = new THREE.PlaneGeometry(2.6, 2.6);
+  aoDiscGeo.rotateX(-Math.PI / 2);
+  const aoDiscMat = applyBoundaryFade(
+    new THREE.MeshBasicMaterial({
+      map: createContactShadowTexture(),
+      transparent: true,
+      opacity: 0.72,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
+    })
+  );
+  const aoDiscInst = new THREE.InstancedMesh(aoDiscGeo, aoDiscMat, Math.max(1, allTrees.length));
+  aoDiscInst.renderOrder = 2;
+  for (let i = 0; i < allTrees.length; i++) {
+    const t = allTrees[i];
+    const r = t.scale * 1.15;
+    dummy.position.set(t.x, t.y + 0.09, t.z);
+    dummy.rotation.set(0, 0, 0);
+    dummy.scale.set(r, 1, r);
+    dummy.updateMatrix();
+    aoDiscInst.setMatrixAt(i, dummy.matrix);
+  }
+  aoDiscInst.instanceMatrix.needsUpdate = true;
+
+  group.add(aoDiscInst, streetInst, streetTrunkInst, parkInstA, parkInstB, parkTrunkInst);
 
   // Summer Lotus Beds around 曲院风荷, 北里湖, and 三潭印月 (夏·曲院风荷!)
   const lotusZones = [
@@ -297,11 +362,11 @@ export function buildVegetation(scene, gisData, spatialMask, anchors) {
 
   const tmpCol = new THREE.Color();
   const cSp = new THREE.Color(), cSu = new THREE.Color(), cAu = new THREE.Color(), cWi = new THREE.Color();
-  const cPlatanusGold = new THREE.Color('#ebb642'); // 北山街/南山路秋日法桐金黄!
-  const cPlatanusAmber = new THREE.Color('#d9843b');
-  const cStreetSpring = new THREE.Color('#97cf73');
-  const cStreetSummer = new THREE.Color('#8bc96b');
-  const cStreetWinter = new THREE.Color('#dce5f0');
+  const cPlatanusGold = new THREE.Color('#deb04c'); // 北山街/南山路秋日法桐金黄!
+  const cPlatanusAmber = new THREE.Color('#cc7f42');
+  const cStreetSpring = new THREE.Color('#8ec466');
+  const cStreetSummer = new THREE.Color('#7db85a');
+  const cStreetWinter = new THREE.Color('#d7e0eb');
 
   function sampleTreePalette(treeSet, seed, weights, out) {
     const [wSp, wSu, wAu, wWi] = weights;
@@ -351,6 +416,8 @@ export function buildVegetation(scene, gisData, spatialMask, anchors) {
       lotusPadInst.visible = wSu + wSp > 0.2;
       lotusFlowerInst.visible = wSu > 0.35;
     }
+    // Gently soften tree contact shadows during snow/night!
+    aoDiscMat.opacity = Math.max(0.22, 0.72 * (1 - wWi * 0.45) * (1 - state.nightFactor * 0.55));
   }
 
   return {
@@ -359,7 +426,8 @@ export function buildVegetation(scene, gisData, spatialMask, anchors) {
     streetTreeCount: streetTrees.length,
     updateSeason,
     updateParticles(dt, elapsed, winterW, target) {
-      windUniforms.time.value = elapsed;
+      // 1.5x brisker organic wind sway across all trees!
+      windUniforms.time.value = elapsed * 1.5;
       snowMat.opacity = winterW * 0.8;
       snowPoints.visible = winterW > 0.04;
       if (snowPoints.visible) {

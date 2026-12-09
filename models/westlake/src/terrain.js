@@ -406,23 +406,15 @@ export function buildWestLakeTerrainAndWater(scene, gisData, spatialMask) {
            return mix(mix(_mh(i), _mh(i + vec2(1.0, 0.0)), f.x),
                       mix(_mh(i + vec2(0.0, 1.0)), _mh(i + vec2(1.0, 1.0)), f.x), f.y);
          }
-         // Returns vec3(cellSeed, edgeDist, cellSeed2) for soft low-contrast Voronoi meadow patches!
-         vec3 _mVoronoi(vec2 p) {
-           vec2 n = floor(p), f = fract(p);
-           float md1 = 8.0, md2 = 8.0;
-           vec2 bestCell = vec2(0.0);
-           for (int j = -1; j <= 1; j++) {
-             for (int i = -1; i <= 1; i++) {
-               vec2 g = vec2(float(i), float(j));
-               vec2 o = _mh2(n + g);
-               vec2 r = g + o * 0.86 - f;
-               float d = dot(r, r);
-               if (d < md1) { md2 = md1; md1 = d; bestCell = n + g; }
-               else if (d < md2) { md2 = d; }
-             }
+         float _mfbm(vec2 p) {
+           float v = 0.0, a = 0.5;
+           mat2 rot = mat2(0.80, -0.60, 0.60, 0.80);
+           for (int i = 0; i < 4; i++) {
+             v += a * _mn(p);
+             p = rot * p * 2.04 + vec2(13.7, 7.9);
+             a *= 0.5;
            }
-           float edgeD = sqrt(md2) - sqrt(md1);
-           return vec3(_mh(bestCell), edgeD, _mh(bestCell + vec2(19.3, 7.1)));
+           return v;
          }`
       )
       .replace(
@@ -432,42 +424,50 @@ export function buildWestLakeTerrainAndWater(scene, gisData, spatialMask) {
            vec2 xz = vMeadowPos.xz;
            float elev = max(0.0, vMeadowPos.y - 2.2);
 
-           // 1. DEM Elevation Hypsometric Color Banding (综合DEM高度分层配色: 湖畔嫩翠 -> 山麓浓绿 -> 山巅苍松微冷)
-           float eLow  = smoothstep(0.0, 6.5, elev);
-           float eHigh = smoothstep(7.0, 26.0, elev);
-           vec3 demTint = mix(vec3(1.04, 1.05, 0.96), vec3(0.91, 0.97, 0.90), eLow);
-           demTint = mix(demTint, vec3(0.84, 0.92, 0.93), eHigh);
+           // 1. Domain-Warped Irregular Cloud-Like Meadow Texture across the ENTIRE green surface!
+           //    (Focus Walk style: unmistakably visible organic sunlit/shaded painterly grass patches!)
+           vec2 warp1 = vec2(_mfbm(xz * 0.048 + vec2(1.7, 9.2)), _mfbm(xz * 0.048 + vec2(8.3, 2.8))) - 0.5;
+           float macroPatch = _mfbm(xz * 0.068 + warp1 * 1.95);
+           // Secondary mid-scale irregular organic turf blotches (4-9u scale, covers all flat parks & hills!)
+           vec2 warp2 = vec2(_mn(xz * 0.14), _mn(xz * 0.14 + vec2(5.1, 3.4))) - 0.5;
+           float midBlotch = _mfbm(xz * 0.165 + warp2 * 1.35);
 
-           // 2. Subtle Soft-Edged Voronoi Patchwork (泰森多边形柔美低反差色块!)
-           vec2 warp = vec2(_mn(xz * 0.035) - 0.5, _mn(xz * 0.035 + vec2(9.2, 4.7)) - 0.5) * 0.55;
-           vec3 vor = _mVoronoi(xz * 0.046 + warp);
-           // Keep cell-to-cell contrast gentle & refined (low-contrast editorial palette!)
-           float cellTone = (vor.x - 0.5) * 0.14;        // subtle +-7% brightness shift
-           float cellWarm = (vor.z - 0.5) * 0.08;        // subtle warm/cool green hue nudge
-           float softEdge = smoothstep(0.0, 0.18, vor.y); // gently soften cell seams
-           vec3 vorTint = vec3(1.0 + cellTone + cellWarm * 0.7, 1.0 + cellTone * 0.85, 1.0 + cellTone - cellWarm * 0.6);
-           vorTint = mix(vec3(0.95, 0.97, 0.95), vorTint, 0.45 + 0.55 * softEdge);
+           // Rich, clearly readable tonal & hue swing in linear space (AgX friendly!)
+           float patchMask = smoothstep(0.24, 0.78, macroPatch * 0.65 + midBlotch * 0.35);
+           vec3 coolMoss   = vec3(0.62, 0.78, 0.72); // deeper cool shaded moss/clover glades
+           vec3 warmSunlit = vec3(1.22, 1.18, 0.84); // warm sunlit olive-yellow grass patches
+           vec3 meadowTex  = mix(coolMoss, warmSunlit, patchMask);
 
-           // 3. Soft Broad Dappled Meadow Shadow + Lush Lakeside Moss
-           float nBroad = _mn(xz * 0.020);
-           vec3 shadowMod = mix(vec3(0.89, 0.94, 0.93), vec3(1.07, 1.05, 0.95), smoothstep(0.22, 0.78, nBroad));
+           // Soft irregular lighter meadow wisps (dry sunlit clover/grass veins)
+           float lightWisp = smoothstep(0.58, 0.86, midBlotch);
+           meadowTex = mix(meadowTex, vec3(1.26, 1.22, 0.90), lightWisp * 0.36);
+
+           // 2. DEM Elevation Hypsometric Color Layering (湖畔暖嫩绿 -> 山麓浓苔绿 -> 山巅苍松微冷)
+           float eLow  = smoothstep(0.2, 6.8, elev);
+           float eHigh = smoothstep(7.5, 25.0, elev);
+           vec3 demTint = mix(vec3(1.04, 1.04, 0.94), vec3(0.86, 0.94, 0.86), eLow);
+           demTint = mix(demTint, vec3(0.76, 0.87, 0.89), eHigh);
+
+           // 3. Grounded Lakeside Moss & Embankment Edge
            vec2 suv = vec2((xz.x - uGShoreBounds.x) / uGShoreBounds.y, (xz.y - uGShoreBounds.z) / uGShoreBounds.w);
            float inlandD = texture2D(uGShoreTex, clamp(suv, 0.0, 1.0)).g * 24.0;
+           float bankRim = 1.0 - smoothstep(0.0, 2.2, inlandD);
            float shoreLush = 1.0 - smoothstep(0.0, 8.5, inlandD);
-           shadowMod *= mix(vec3(1.0), vec3(0.88, 0.95, 0.91), shoreLush * 0.6);
+           vec3 shoreTint = mix(vec3(1.0), vec3(0.86, 0.94, 0.88), shoreLush * 0.45);
+           shoreTint *= mix(vec3(1.0), vec3(0.78, 0.86, 0.82), bankRim * 0.55);
 
-           // 4. Vintage Analog Photo Film Grain (复古照片胶片细颗粒噪点感!)
-           float g1 = _mh(floor(xz * 2.8)) - 0.5;
-           float g2 = _mh(floor(xz * 6.4) + vec2(37.1, 11.7)) - 0.5;
-           float filmGrain = (g1 * 0.58 + g2 * 0.42) * 0.095;
-           vec3 grainTint = vec3(1.0 + filmGrain * 1.08, 1.0 + filmGrain * 1.0, 1.0 + filmGrain * 0.86);
+           // 4. Tactile Vintage Paper / Analog Photo Film Grain across the entire lawn!
+           float g1 = _mh(floor(xz * 1.9)) - 0.5;
+           float g2 = _mh(floor(xz * 4.6) + vec2(37.1, 11.7)) - 0.5;
+           float filmGrain = (g1 * 0.55 + g2 * 0.45) * 0.13;
+           vec3 grainTint = vec3(1.0 + filmGrain * 1.06, 1.0 + filmGrain * 1.0, 1.0 + filmGrain * 0.86);
 
-           vec3 finalMod = demTint * vorTint * shadowMod * grainTint;
-           diffuseColor.rgb *= mix(finalMod, vec3(1.0), uGNight * 0.45);
+           vec3 finalMod = meadowTex * demTint * shoreTint * grainTint;
+           diffuseColor.rgb *= mix(finalMod, vec3(1.0), uGNight * 0.48);
          }`
       );
   };
-  baseGroundMat.customProgramCacheKey = () => 'westlake-voronoi-dem-grain-v3';
+  baseGroundMat.customProgramCacheKey = () => 'westlake-organic-meadow-v5';
 
   const groundMat = applySnowCoating(baseGroundMat, { pattern: 'pavement', coverage: 0.92, threshold: 0.44 });
   const groundMesh = new THREE.Mesh(nonIdxGround, groundMat);
@@ -489,14 +489,15 @@ export function buildWestLakeTerrainAndWater(scene, gisData, spatialMask) {
   if (pathGeo) { const m = new THREE.Mesh(pathGeo, pathMat); m.receiveShadow = true; group.add(m); }
 
   // =========================================================================
-  // ANIMATED PAINTERLY WEST LAKE WATER SHADER (西湖碧波: 岸边波动深浅渐变 + 多重水波纹理!)
+  // MISTY LOW-SATURATION WEST LAKE WATER SHADER
+  // (柔美岸线渐变光晕 + 窄而干净的浅岸边 + 低饱和雾蓝纯水 + 若隐若现大尺度柔和网格 + 轻柔岸边微浪!)
   // =========================================================================
   const waterUniforms = {
     uTime: { value: 0 },
-    uShore: { value: new THREE.Color('#97d6ce') },
-    uShallow: { value: new THREE.Color('#6dbac4') },
-    uDeep: { value: new THREE.Color('#2c6b86') },
-    uFoam: { value: new THREE.Color('#eef9fb') },
+    uShore: { value: new THREE.Color('#9ec6c9') },
+    uShallow: { value: new THREE.Color('#6fa0b2') },
+    uDeep: { value: new THREE.Color('#507e96') },
+    uFoam: { value: new THREE.Color('#e9f4f7') },
     uNight: { value: 0 },
     uShoreTex: { value: shoreDistTex },
     uShoreBounds: { value: shoreBoundsVec },
@@ -504,7 +505,7 @@ export function buildWestLakeTerrainAndWater(scene, gisData, spatialMask) {
   const waterGeo = buildWaterGeometry(gisData.waters, bnds);
   if (waterGeo) {
     const rawWaterMat = new THREE.MeshStandardMaterial({
-      color: '#4c98ad', roughness: 0.28, metalness: 0.05, flatShading: false,
+      color: '#5c8ca3', roughness: 0.44, metalness: 0.02, flatShading: false,
     });
     rawWaterMat.onBeforeCompile = (shader) => {
       shader.uniforms.uWaterTime = waterUniforms.uTime;
@@ -534,11 +535,24 @@ export function buildWestLakeTerrainAndWater(scene, gisData, spatialMask) {
            uniform vec4 uWShoreBounds;
            varying vec2 vWaterXZ;
            float _wh(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+           vec2 _wh2(vec2 p) {
+             return fract(sin(vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)))) * 43758.5453);
+           }
            float _wn(vec2 p) {
              vec2 i = floor(p), f = fract(p);
              f = f * f * (3.0 - 2.0 * f);
              return mix(mix(_wh(i), _wh(i + vec2(1.0, 0.0)), f.x),
                         mix(_wh(i + vec2(0.0, 1.0)), _wh(i + vec2(1.0, 1.0)), f.x), f.y);
+           }
+           float _wfbm(vec2 p) {
+             float v = 0.0, a = 0.5;
+             mat2 rot = mat2(0.80, -0.60, 0.60, 0.80);
+             for (int i = 0; i < 3; i++) {
+               v += a * _wn(p);
+               p = rot * p * 2.03 + vec2(9.1, 5.4);
+               a *= 0.5;
+             }
+             return v;
            }`
         )
         .replace(
@@ -549,38 +563,76 @@ export function buildWestLakeTerrainAndWater(scene, gisData, spatialMask) {
              vec2 wuv = vec2((wp.x - uWShoreBounds.x) / uWShoreBounds.y, (wp.y - uWShoreBounds.z) / uWShoreBounds.w);
              float rawShore = texture2D(uWShoreTex, clamp(wuv, 0.0, 1.0)).r * 48.0;
 
-             // 1. Animated breathing shoreline depth variation (岸边水深随波律动!)
-             float wobble = sin(wp.x * 0.09 + uWaterTime * 1.05) * 0.75
-                          + cos(wp.y * 0.085 - uWaterTime * 0.92) * 0.75
-                          + (_wn(wp * 0.11 + vec2(uWaterTime * 0.16, -uWaterTime * 0.12)) - 0.5) * 1.8;
+             // 1. Soft breathing shoreline depth gradient halo + serene low-saturation misty slate-blue lake!
+             float wobble = sin(wp.x * 0.08 + uWaterTime * 0.82) * 0.52
+                          + cos(wp.y * 0.075 - uWaterTime * 0.74) * 0.52
+                          + (_wn(wp * 0.10 + vec2(uWaterTime * 0.11, -uWaterTime * 0.08)) - 0.5) * 1.35;
              float animShore = max(0.0, rawShore + wobble);
 
-             // Smooth bathymetry transitioning to calm pure serene open lake center!
-             float tMid  = smoothstep(0.0, 7.0, animShore);
-             float tDeep = smoothstep(5.5, 24.0, animShore);
+             float tMid  = smoothstep(0.0, 8.5, animShore);
+             float tDeep = smoothstep(6.0, 26.0, animShore);
              vec3 wCol = mix(uShoreCol, uShallow, tMid);
              wCol = mix(wCol, uDeep, tDeep);
 
-             // 2. Delicate fine ripples ONLY near the shore, fading completely to pure calm water in lake center!
-             float shoreZone = 1.0 - smoothstep(2.0, 18.0, animShore);
-             float nFlow1 = _wn(wp * 0.42 + vec2(uWaterTime * 0.24, uWaterTime * 0.15));
-             float nFlow2 = _wn(wp * 0.75 + vec2(-uWaterTime * 0.18, uWaterTime * 0.26));
-             float fineRip = sin(wp.x * 0.95 + wp.y * 0.65 + uWaterTime * 1.5 + nFlow1 * 2.2) * 0.5
-                           + cos(wp.x * -0.75 + wp.y * 1.05 - uWaterTime * 1.2 + nFlow2 * 2.0) * 0.5;
-             wCol += vec3(0.032, 0.044, 0.048) * smoothstep(0.35, 0.95, fineRip) * shoreZone * (1.0 - uWaterNight * 0.5);
+             // Subtle drifting watercolor wash depth undulation across the open lake (深浅柔和流动变化!)
+             float wash = _wfbm(wp * 0.022 + vec2(uWaterTime * 0.015, -uWaterTime * 0.010));
+             wCol *= mix(0.92, 1.07, smoothstep(0.25, 0.78, wash));
 
-             // 3. Keep the beloved concentric animated shore-lapping waves fading gracefully toward open water!
-             float lap = sin(animShore * 1.85 - uWaterTime * 2.2 + nFlow1 * 1.6);
-             float lapBand = smoothstep(0.55, 0.95, lap) * (1.0 - smoothstep(0.8, 12.0, animShore)) * smoothstep(0.0, 0.7, animShore);
-             float edgeFoam = smoothstep(1.65, 0.0, animShore) * (0.45 + 0.38 * nFlow2);
-             float foamAlpha = clamp(lapBand * 0.40 + edgeFoam * 0.52, 0.0, 0.72) * (1.0 - uWaterNight * 0.62);
+             // 2. Intermittent Hand-Sketched Dry-Brush / Pencil Water Ripples (素描感 + 1.5倍覆盖比例 + 深浅变化且会动!)
+             // Rotate along gentle lake breeze direction
+             vec2 bUv = vec2(wp.x * 0.96 + wp.y * 0.28, -wp.x * 0.28 + wp.y * 0.96);
+             // Organic wavy warp so strokes look hand-drawn, NEVER rigid parallel bars or polygons!
+             float wWarp = (_wfbm(bUv * 0.055 + vec2(uWaterTime * 0.05, -uWaterTime * 0.03)) - 0.5) * 3.2;
+
+             // Slowly drifting & breathing breeze envelopes (~1.5x broader active coverage while preserving calm mirror pockets!)
+             float envLight = smoothstep(0.27, 0.72,
+               _wfbm(wp * 0.021 + vec2(uWaterTime * 0.032, -uWaterTime * 0.018))
+               + sin(uWaterTime * 0.45 + wp.x * 0.014 - wp.y * 0.011) * 0.16);
+             float envDark = smoothstep(0.24, 0.70,
+               _wfbm(wp * 0.026 + vec2(-uWaterTime * 0.024, uWaterTime * 0.022) + vec2(17.3, 4.8))
+               + cos(uWaterTime * 0.38 + wp.y * 0.016 + wp.x * 0.009) * 0.16);
+
+             // Fine graphite / dry watercolor-paper tooth grain for authentic hand-sketched feel!
+             float tooth = 0.65 + 0.55 * _wn(bUv * vec2(0.85, 2.6) + vec2(uWaterTime * 0.12, 0.0));
+             float openMask = smoothstep(1.8, 7.5, rawShore);
+
+             // Layer A: Delicate tapered sunlit pencil highlight strokes (浅色素描水波笔触)
+             vec2 sUv1 = vec2(bUv.x * 0.105 + uWaterTime * 0.065, bUv.y * 0.52 + wWarp);
+             float dash1 = smoothstep(0.24, 0.68, _wn(vec2(sUv1.x * 0.85, floor(sUv1.y * 0.75) * 1.9 + sUv1.y * 0.25)));
+             float stroke1 = smoothstep(0.68, 0.95, sin(sUv1.y * 3.14159 + _wn(sUv1 * 1.3) * 2.4)) * dash1;
+             // Secondary finer overlapping cross-sketch wisps
+             vec2 sUv2 = vec2(bUv.x * 0.16 - uWaterTime * 0.045, bUv.y * 0.78 - wWarp * 0.7);
+             float dash2 = smoothstep(0.28, 0.74, _wn(sUv2 * vec2(0.9, 0.45) + vec2(5.2, 8.7)));
+             float stroke2 = smoothstep(0.72, 0.96, cos(sUv2.y * 3.14159 + _wn(sUv2 * 1.5) * 2.0)) * dash2;
+
+             // Layer B: Deeper slate-indigo shadow strokes (深色水影素描笔触, creates genuine light/dark depth!)
+             vec2 sUvD = vec2(bUv.x * 0.092 + uWaterTime * 0.042 + 7.4, bUv.y * 0.46 + wWarp * 0.85 + 1.3);
+             float dashD = smoothstep(0.24, 0.68, _wn(sUvD * vec2(0.75, 0.55)));
+             float strokeDark = smoothstep(0.62, 0.94, sin(sUvD.y * 3.14159 + _wn(sUvD * 1.2) * 2.6)) * dashD;
+
+             float lightAmt = clamp((stroke1 * 0.68 + stroke2 * 0.48) * envLight * tooth, 0.0, 1.0) * openMask;
+             float darkAmt  = clamp(strokeDark * envDark * tooth, 0.0, 1.0) * openMask;
+
+             vec3 deepInkCol = uDeep * vec3(0.66, 0.74, 0.84);
+             wCol = mix(wCol, deepInkCol, darkAmt * 0.42 * (1.0 - uWaterNight * 0.35));
+             wCol = mix(wCol, uFoam, lightAmt * 0.33 * (1.0 - uWaterNight * 0.58));
+
+             // 3. Crisp, clean narrow pale shoreline edge + 1.5x wider gentle fading shore micro-waves!
+             float nFlow1 = _wn(wp * 0.38 + vec2(uWaterTime * 0.20, uWaterTime * 0.13));
+             float nFlow2 = _wn(wp * 0.68 + vec2(-uWaterTime * 0.15, uWaterTime * 0.22));
+             float crispBankRim = smoothstep(2.15, 0.0, rawShore + (nFlow2 - 0.5) * 0.45);
+
+             float lap = sin(animShore * 1.60 - uWaterTime * 1.9 + nFlow1 * 1.4);
+             float lapBand = smoothstep(0.60, 0.95, lap) * (1.0 - smoothstep(1.2, 14.25, animShore)) * smoothstep(0.30, 1.2, animShore);
+
+             float foamAlpha = clamp(crispBankRim * 0.44 + lapBand * 0.26, 0.0, 0.56) * (1.0 - uWaterNight * 0.60);
              wCol = mix(wCol, uFoam, foamAlpha);
 
              diffuseColor.rgb = wCol;
            }`
         );
     };
-    rawWaterMat.customProgramCacheKey = () => 'westlake-animated-water-v3';
+    rawWaterMat.customProgramCacheKey = () => 'westlake-sketch-water-v5';
     // Chain applyBoundaryFade AFTER water shader so boundary dissolve stays 100% intact!
     const waterMat = applyBoundaryFade(rawWaterMat);
     const wMesh = new THREE.Mesh(waterGeo, waterMat);
@@ -632,7 +684,8 @@ export function buildWestLakeTerrainAndWater(scene, gisData, spatialMask) {
     group,
     updateSeason,
     updateWater(elapsed, state) {
-      waterUniforms.uTime.value = elapsed;
+      // 1.5x brisker organic ripple & shore wave motion (independent of clouds & traffic!)
+      waterUniforms.uTime.value = elapsed * 1.5;
       waterUniforms.uNight.value = state.nightFactor;
       groundUniforms.uNight.value = state.nightFactor;
     },
