@@ -1,0 +1,66 @@
+export const scenes = {
+  badaling: {
+    name: "八达岭长城",
+    title: "BADALING GREAT WALL",
+    cameras: {
+      overview: '关城全景',
+      panorama: '1:1 群山全景',
+      north8: '北八楼·好汉坡',
+      walker: '跟随长城小红毛球',
+      south: '南线奇峰',
+    },
+    times: [[6.8, "晨"], [10.0, "午"], [18.0, "暮"], [21.2, "夜"]],
+  },
+  tiantan: {
+    name: "天坛公园",
+    title: "TEMPLE OF HEAVEN",
+    cameras: {
+      overview: '祈年殿中轴',
+      panorama: '1:1 天坛全图',
+      qinian: '祈年殿近景',
+      huanqiu: '回音壁·圜丘坛',
+      zhaigong: '斋宫·钟楼',
+      walker: '跟随丹陛桥小黄球',
+    },
+    times: [[7.0, "晨"], [10.0, "午"], [18.1, "暮"], [21.2, "夜"]],
+  },
+  tsinghua: {
+    name: "清华大学",
+    title: "TSINGHUA UNIVERSITY",
+    cameras: {
+      overview: '大礼堂·二校门',
+      panorama: '1:1 清华园全图',
+      auditorium: '大礼堂·日晷近景',
+      shuimu: '水木清华·荷塘月色',
+      mainbldg: '主楼·东大操场',
+      zijing: '紫荆学生公寓群',
+      walker: '跟随清华路小黄球',
+    },
+    times: [[7.0, "晨"], [10.0, "午"], [18.1, "暮"], [21.2, "夜"]],
+  },
+  washington: {
+    name: "华盛顿纪念碑",
+    title: "NATIONAL MALL",
+    cameras: {
+      overview: '俯瞰地标',
+      city: '1:1 城市格网',
+      federal: '联邦建筑近景',
+      walker: '跟随小红毛球',
+      pool: '林肯倒影池',
+    },
+    times: [[7.0, "晨"], [10.0, "午"], [18.1, "暮"], [21.5, "夜"]],
+  },
+  westlake: {
+    name: "杭州西湖",
+    title: "WEST LAKE · HANGZHOU",
+    cameras: {
+      overview: '西湖全貌俯瞰',
+      leifeng: '雷峰夕照·三潭印月',
+      baochu: '断桥残雪·保俶塔',
+      chenghuang: '吴山城隍阁·湖滨',
+      sudi: '苏堤春晓·花港',
+      walker: '跟随白堤小黄球',
+    },
+    times: [[7.0, "晨"], [10.0, "午"], [18.1, "暮"], [21.2, "夜"]],
+  },
+};

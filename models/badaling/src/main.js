@@ -1,3 +1,5 @@
+import { mountSceneUI, bindSceneUI } from '../../../shared/scene-ui.js';
+import { resizeScene } from '../../../shared/scene-viewport.js';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
@@ -5,7 +7,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
-import { SEASON_META, STYLE_META, createAtmosphereController, formatClock } from './seasons.js';
+import { STYLE_META, createAtmosphereController, formatClock } from './seasons.js';
 import { SNOW_UNIFORMS, BOUNDARY_UNIFORMS } from './snow.js';
 import { buildBadalingTerrain, buildSpatialMask, getGroundHeight } from './terrain.js';
 import { buildGreatWallAndBuildings } from './great_wall.js';
@@ -18,11 +20,10 @@ import { createTiltShiftShader } from './tiltshift.js';
 // ============================================================================
 // 1. RENDERER, SCENE, ISOMETRIC-DEFAULT FREE-TILT ORTHOGRAPHIC CAMERA
 // ============================================================================
+const sceneConfig = mountSceneUI();
 const container = document.getElementById('canvas-wrap');
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
 renderer.shadowMap.enabled = true;
@@ -37,10 +38,9 @@ const ISO_FRUSTUM_HALF_H = 58;
 const ISO_DIST = 680;
 const ISO_OFFSET = new THREE.Vector3(1, 1, 1).normalize().multiplyScalar(ISO_DIST);
 
-const aspect0 = window.innerWidth / window.innerHeight;
 const camera = new THREE.OrthographicCamera(
-  -ISO_FRUSTUM_HALF_H * aspect0,
-  ISO_FRUSTUM_HALF_H * aspect0,
+  -ISO_FRUSTUM_HALF_H,
+  ISO_FRUSTUM_HALF_H,
   ISO_FRUSTUM_HALF_H,
   -ISO_FRUSTUM_HALF_H,
   -600,
@@ -87,25 +87,18 @@ scene.add(ambientLight);
 // 3. POST-PROCESSING: 2-PASS ELLIPTICAL OPTICAL TILT-SHIFT
 // ============================================================================
 const composer = new EffectComposer(renderer);
-composer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-composer.setSize(window.innerWidth, window.innerHeight);
 
 const renderPass = new RenderPass(scene, camera);
 const outputPass = new OutputPass();
 const tiltShiftH = new ShaderPass(createTiltShiftShader(false));
 const tiltShiftV = new ShaderPass(createTiltShiftShader(true));
 
-function syncPostResolution() {
-  const dpr = renderer.getPixelRatio();
-  tiltShiftH.uniforms.uResolution.value.set(window.innerWidth * dpr, window.innerHeight * dpr);
-  tiltShiftV.uniforms.uResolution.value.set(window.innerWidth * dpr, window.innerHeight * dpr);
-}
-syncPostResolution();
 
 composer.addPass(renderPass);
 composer.addPass(outputPass);
 composer.addPass(tiltShiftH);
 composer.addPass(tiltShiftV);
+resizeScene(container, camera, renderer, composer, ISO_FRUSTUM_HALF_H, [tiltShiftH, tiltShiftV]);
 
 // ============================================================================
 // 4. ASYNC BOOTSTRAP WITH REAL 1:1 BADALING 3D DEM + OSM DATA
@@ -198,7 +191,7 @@ async function initWorld() {
 
   function setCameraMode(mode, instant = false) {
     activeCamMode = mode;
-    document.querySelectorAll('[data-cam]').forEach((btn) => btn.classList.toggle('active', btn.dataset.cam === mode));
+    document.querySelectorAll('[data-cam]').forEach((btn) => btn.setAttribute('aria-pressed', String(btn.dataset.cam === mode)));
 
     if (mode === 'walker') {
       hasPrevWalker = false;
@@ -242,119 +235,12 @@ async function initWorld() {
   }
   controls.addEventListener('start', () => { camTransition = null; });
 
-  // UI Bindings (Minimal Seasons + Time Slider; Top-Right Dropdown)
-  const heroTitleEl = document.getElementById('hero-title');
-  const btnTiltShift = document.getElementById('btn-tiltshift');
-  const btnLabels = document.getElementById('btn-labels');
-  const btnMenu = document.getElementById('btn-menu');
-  const dropdownEl = document.getElementById('settings-dropdown');
-  const menuRootEl = document.getElementById('menu-root');
-  const hintToast = document.getElementById('hint-toast');
-  const timeSliderEl = document.getElementById('time-slider');
-  const sliderReadoutEl = document.getElementById('slider-time-readout');
-  const btnPlayTime = document.getElementById('btn-play-time');
-
-  let showLabels = true;
-  let tiltShiftEnabled = true;
-  let autoCycleTime = false;
-
-  const setMenuOpen = (open) => {
-    dropdownEl.classList.toggle('open', open);
-    btnMenu.setAttribute('aria-expanded', String(open));
-  };
-  btnMenu.addEventListener('click', (e) => { e.stopPropagation(); setMenuOpen(!dropdownEl.classList.contains('open')); });
-  document.addEventListener('click', (e) => { if (!menuRootEl.contains(e.target)) setMenuOpen(false); });
-
-  function syncTimeDisplay() {
-    const clockStr = formatClock(atmosphere.state.hour);
-    sliderReadoutEl.textContent = clockStr;
-    if (document.activeElement !== timeSliderEl) timeSliderEl.value = atmosphere.state.hour.toFixed(2);
-    document.body.classList.toggle('theme-dusk', atmosphere.state.isDarkUI);
-    document.body.classList.toggle('theme-winter', atmosphere.activeSeason === 'winter' && !atmosphere.state.isDarkUI);
-    const h = atmosphere.state.hour;
-    document.querySelectorAll('.time-chip').forEach((chip) => {
-      const ch = parseFloat(chip.dataset.hour);
-      const active =
-        (ch === 6.8 && h >= 5.2 && h < 9.2) ||
-        (ch === 10.0 && h >= 9.2 && h < 16.5) ||
-        (ch === 18.0 && h >= 16.5 && h < 19.6) ||
-        (ch === 21.2 && (h >= 19.6 || h < 5.2));
-      chip.classList.toggle('active', active);
-    });
-  }
-
-  function updateStyleUI(styleKey) {
-    const meta = STYLE_META[styleKey];
-    if (!meta) return;
-    heroTitleEl.textContent = meta.enTitle;
-    for (const k of Object.keys(STYLE_META)) document.body.classList.toggle(STYLE_META[k].bodyClass, k === styleKey);
-    document.querySelectorAll('[data-style]').forEach((btn) => btn.classList.toggle('active', btn.dataset.style === styleKey));
-  }
-
-  function updateSeasonUI(seasonKey) {
-    if (!SEASON_META[seasonKey]) return;
-    document.querySelectorAll('[data-season]').forEach((btn) => btn.classList.toggle('active', btn.dataset.season === seasonKey));
-    syncTimeDisplay();
-  }
-
-  const selectStyle = (k) => { if (atmosphere.setStyle(k)) updateStyleUI(k); };
-  const selectSeason = (k) => { if (atmosphere.setSeason(k)) updateSeasonUI(k); };
-  const setTimeHour = (h, instant = false) => { atmosphere.setHour(h, instant); syncTimeDisplay(); };
-
-  document.querySelectorAll('[data-style]').forEach((btn) => btn.addEventListener('click', () => selectStyle(btn.dataset.style)));
-  document.querySelectorAll('[data-season]').forEach((btn) => btn.addEventListener('click', () => selectSeason(btn.dataset.season)));
-  document.querySelectorAll('[data-cam]').forEach((btn) => btn.addEventListener('click', () => { setCameraMode(btn.dataset.cam); setMenuOpen(false); }));
-
-  timeSliderEl.addEventListener('input', () => {
-    autoCycleTime = false;
-    btnPlayTime.classList.remove('playing');
-    btnPlayTime.textContent = '▶';
-    setTimeHour(parseFloat(timeSliderEl.value), true);
-    applyAtmosphereState(atmosphere.state);
+  const ui = bindSceneUI(sceneConfig, {
+    atmosphere, styleMeta: STYLE_META, formatClock, setCameraMode, applyAtmosphereState,
+    landmarkLabels, tiltPasses: [tiltShiftH, tiltShiftV],
   });
+  const { selectStyle, selectSeason, syncTimeDisplay } = ui;
 
-  document.querySelectorAll('.time-chip').forEach((chip) => {
-    chip.addEventListener('click', () => {
-      autoCycleTime = false;
-      btnPlayTime.classList.remove('playing');
-      btnPlayTime.textContent = '▶';
-      setTimeHour(parseFloat(chip.dataset.hour), false);
-    });
-  });
-
-  btnPlayTime.addEventListener('click', () => {
-    autoCycleTime = !autoCycleTime;
-    btnPlayTime.classList.toggle('playing', autoCycleTime);
-    btnPlayTime.textContent = autoCycleTime ? '⏸' : '▶';
-  });
-
-  btnTiltShift.addEventListener('click', () => {
-    tiltShiftEnabled = !tiltShiftEnabled;
-    btnTiltShift.classList.toggle('active', tiltShiftEnabled);
-    tiltShiftH.uniforms.uEnabled.value = tiltShiftEnabled ? 1.0 : 0.0;
-    tiltShiftV.uniforms.uEnabled.value = tiltShiftEnabled ? 1.0 : 0.0;
-  });
-
-  btnLabels.addEventListener('click', () => {
-    showLabels = !showLabels;
-    btnLabels.classList.toggle('active', showLabels);
-    landmarkLabels.setVisible(showLabels);
-  });
-
-  window.addEventListener('keydown', (e) => {
-    if (e.key === '1') selectSeason('spring');
-    else if (e.key === '2') selectSeason('summer');
-    else if (e.key === '3') selectSeason('autumn');
-    else if (e.key === '4') selectSeason('winter');
-    else if (e.key.toLowerCase() === 't') btnTiltShift.click();
-    else if (e.key.toLowerCase() === 'l') btnLabels.click();
-  });
-
-  setTimeout(() => hintToast.classList.add('fade-out'), 6000);
-  updateStyleUI('painterly');
-  updateSeasonUI('spring');
-
-  // Animation Loop (Three.js r186 Timer)
   const timer = new THREE.Timer();
   timer.connect(document);
   const walkerDelta = new THREE.Vector3();
@@ -364,7 +250,7 @@ async function initWorld() {
     const dt = Math.min(timer.getDelta(), 0.05);
     const elapsed = timer.getElapsed();
 
-    if (autoCycleTime) {
+    if (ui.autoCycleTime) {
       atmosphere.setHour(atmosphere.hour + dt * 1.1, true);
       applyAtmosphereState(atmosphere.state);
       syncTimeDisplay();
@@ -443,16 +329,3 @@ async function initWorld() {
 }
 
 initWorld().catch((err) => console.error('Failed to initialize Badaling Great Wall scene:', err));
-
-window.addEventListener('resize', () => {
-  const w = window.innerWidth, h = window.innerHeight;
-  const aspect = w / h;
-  camera.left = -ISO_FRUSTUM_HALF_H * aspect;
-  camera.right = ISO_FRUSTUM_HALF_H * aspect;
-  camera.top = ISO_FRUSTUM_HALF_H;
-  camera.bottom = -ISO_FRUSTUM_HALF_H;
-  camera.updateProjectionMatrix();
-  renderer.setSize(w, h);
-  composer.setSize(w, h);
-  syncPostResolution();
-});
