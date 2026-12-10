@@ -53,7 +53,24 @@ export const STYLE_META = {
 
   storybook: {
     gouacheStrength: 1.0,
-    chromaBoost: 1.06,
+    chromaBoost: 1.05,
+    brushAmp: 0.44,
+    edgeShift: 0.42,
+    edgeFreq: 1.55,
+    id: 'painterly',
+    name: '暖阳绘本',
+    enTitle: 'WEST LAKE · STORYBOOK',
+    enSub: '温暖治愈水粉绘本 · 西湖 1:1 微缩',
+    swatch: '#96c96c',
+    bodyClass: 'style-painterly',
+  },
+
+  storybook_fine: {
+    gouacheStrength: 1.0,
+    chromaBoost: 1.05,
+    brushAmp: 0.44,
+    edgeShift: 0.42,
+    edgeFreq: 1.55,
     id: 'painterly',
     name: '暖阳绘本',
     enTitle: 'WEST LAKE · STORYBOOK',
@@ -86,6 +103,14 @@ export const STYLE_META = {
     enSub: '明快暖阳绘本 · 华盛顿 1:1 微缩',
     swatch: '#8ec95e',
     bodyClass: 'style-storybook',
+  },
+  storybook_fine: {
+    id: 'storybook_fine',
+    name: '细笔绘本',
+    enTitle: 'NATIONAL MALL · FINE BRUSH',
+    enSub: '细腻收敛手绘绘本 · 华盛顿 1:1 微缩',
+    swatch: '#76cc68',
+    bodyClass: 'style-storybook-fine',
   },
 };
 
@@ -656,6 +681,9 @@ export function createAtmosphereController(
 
     blended.gouacheStrength = THREE.MathUtils.lerp(cfgA.gouacheStrength ?? 0.0, cfgB.gouacheStrength ?? 0.0, st);
     blended.chromaBoost = THREE.MathUtils.lerp(cfgA.chromaBoost ?? 1.0, cfgB.chromaBoost ?? 1.0, st);
+    blended.brushAmp = THREE.MathUtils.lerp(cfgA.brushAmp ?? 1.0, cfgB.brushAmp ?? 1.0, st);
+    blended.edgeShift = THREE.MathUtils.lerp(cfgA.edgeShift ?? 1.0, cfgB.edgeShift ?? 1.0, st);
+    blended.edgeFreq = THREE.MathUtils.lerp(cfgA.edgeFreq ?? 1.0, cfgB.edgeFreq ?? 1.0, st);
     blended.particleAlpha = THREE.MathUtils.lerp(
       sampleSeasonNum(cfgA, 'particleAlpha'),
       sampleSeasonNum(cfgB, 'particleAlpha'),

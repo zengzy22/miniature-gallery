@@ -133,7 +133,7 @@ composer.addPass(tiltShiftV);
 // ============================================================================
 // 4. ASYNC BOOTSTRAP WITH REAL 1:1 SANTORINI OIA 3D DEM + OSM DATA
 // ============================================================================
-const atmosphere = createAtmosphereController('storybook', 'summer', 10.0);
+const atmosphere = createAtmosphereController('storybook_fine', 'summer', 10.0);
 const soundscape = createDioramaSoundscape('santorini');
 const themeColorMeta = document.querySelector('meta[name="theme-color"]');
 
@@ -230,7 +230,10 @@ async function initWorld() {
     GOUACHE_UNIFORMS.uShadowDepth.value = shadowDepth;
     const gStr = state.gouacheStrength ?? 1.0;
     GOUACHE_UNIFORMS.uGouacheStrength.value = gStr;
-    GOUACHE_UNIFORMS.uChroma.value = state.chromaBoost ?? 1.06;
+    GOUACHE_UNIFORMS.uChroma.value = state.chromaBoost ?? 1.05;
+    GOUACHE_UNIFORMS.uBrushAmp.value = state.brushAmp ?? 1.0;
+    gouachePass.uniforms.uEdgeShift.value = state.edgeShift ?? 1.0;
+    gouachePass.uniforms.uEdgeFreq.value = state.edgeFreq ?? 1.0;
     gouachePass.enabled = gStr > 0.02;
     gouachePass.uniforms.uEnabled.value = gStr > 0.02 ? 1.0 : 0.0;
     gouachePass.uniforms.uNight.value = state.nightFactor;
@@ -449,7 +452,7 @@ async function initWorld() {
   function selectStyle(styleKey) {
     if (!STYLE_META[styleKey]) return;
     atmosphere.setStyle(styleKey);
-    document.body.classList.remove('style-pastel', 'style-maquette', 'style-painterly', 'style-postcard', 'style-storybook-soft', 'style-storybook');
+    document.body.classList.remove('style-pastel', 'style-maquette', 'style-painterly', 'style-postcard', 'style-storybook-soft', 'style-storybook', 'style-storybook-fine');
     document.body.classList.add(`style-${styleKey}`);
     document.querySelectorAll('[data-style]').forEach((b) => b.classList.toggle('active', b.dataset.style === styleKey));
     pokeTitle();

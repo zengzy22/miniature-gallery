@@ -123,7 +123,7 @@ composer.addPass(gouachePass);
 composer.addPass(tiltShiftH);
 composer.addPass(tiltShiftV);
 
-const atmosphere = createAtmosphereController('storybook', 'spring', 10.0);
+const atmosphere = createAtmosphereController('storybook_fine', 'spring', 10.0);
 
 async function initWorld() {
   const res = await fetch(`${import.meta.env.BASE_URL}westlake_gis.json`);
@@ -199,7 +199,10 @@ async function initWorld() {
     GOUACHE_UNIFORMS.uShadowDepth.value = shadowDepth;
     const gStr = state.gouacheStrength ?? 1.0;
     GOUACHE_UNIFORMS.uGouacheStrength.value = gStr;
-    GOUACHE_UNIFORMS.uChroma.value = state.chromaBoost ?? 1.06;
+    GOUACHE_UNIFORMS.uChroma.value = state.chromaBoost ?? 1.05;
+    GOUACHE_UNIFORMS.uBrushAmp.value = state.brushAmp ?? 1.0;
+    gouachePass.uniforms.uEdgeShift.value = state.edgeShift ?? 1.0;
+    gouachePass.uniforms.uEdgeFreq.value = state.edgeFreq ?? 1.0;
     gouachePass.enabled = gStr > 0.02;
     gouachePass.uniforms.uEnabled.value = gStr > 0.02 ? 1.0 : 0.0;
     gouachePass.uniforms.uNight.value = state.nightFactor;
@@ -471,7 +474,7 @@ async function initWorld() {
     else if (e.key === 'Escape' && immersiveMode) setImmersiveMode(false);
   });
 
-  updateStyleUI('storybook');
+  updateStyleUI('storybook_fine');
   updateSeasonUI('spring');
 
   const timer = new THREE.Timer();

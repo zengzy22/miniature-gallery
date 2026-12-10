@@ -22,6 +22,8 @@ export function createGouachePostShader() {
       uNight: { value: 0 },
       uInkColor: { value: new THREE.Color('#7a5b48') },
       uNightInk: { value: new THREE.Color('#2c4973') },
+      uEdgeShift: { value: 1.0 }, // 1.0 = standard storybook, 0.42 = fine restrained brush edge
+      uEdgeFreq: { value: 1.0 },  // 1.0 = standard tooth, 1.55 = finer delicate tooth
       uEnabled: { value: 1.0 },
     },
     vertexShader: `
@@ -40,6 +42,8 @@ export function createGouachePostShader() {
       uniform float uNight;
       uniform vec3 uInkColor;
       uniform vec3 uNightInk;
+      uniform float uEdgeShift;
+      uniform float uEdgeFreq;
       uniform float uEnabled;
       varying vec2 vUv;
 
@@ -104,11 +108,11 @@ export function createGouachePostShader() {
         float along = dot(scenePx, edgeT);
         float across = dot(scenePx, edgeN);
 
-        // Crisp Procreate dry-gouache chalk-tooth variation along the edge boundary
-        float handDrift  = (vnoise(scenePx * 0.14 + vec2(2.7, 5.1)) - 0.5) * 2.0;
-        float chalkTooth = (smoothstep(0.22, 0.78, vnoise(vec2(along * 0.58, across * 0.25) + vec2(11.3, 4.7))) - 0.5) * 2.0;
+        // Crisp Procreate dry-gouache chalk-tooth variation along the edge boundary (scales smoothly per style!)
+        float handDrift  = (vnoise(scenePx * (0.14 * uEdgeFreq) + vec2(2.7, 5.1)) - 0.5) * 2.0;
+        float chalkTooth = (smoothstep(0.22, 0.78, vnoise(vec2(along * (0.58 * uEdgeFreq), across * (0.25 * uEdgeFreq)) + vec2(11.3, 4.7))) - 0.5) * 2.0;
 
-        float shiftPx = (handDrift * 0.42 + chalkTooth * 0.85) * edgeMask;
+        float shiftPx = (handDrift * 0.42 + chalkTooth * 0.85) * edgeMask * uEdgeShift;
         vec2 sampleUv = clamp(vUv + edgeN * (shiftPx * cssTexel), cssTexel, 1.0 - cssTexel);
 
         // Single sharp texture fetch — preserves 100% Retina clarity!
