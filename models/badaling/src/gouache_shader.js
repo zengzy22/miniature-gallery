@@ -24,6 +24,7 @@ export const GOUACHE_UNIFORMS = {
   uEdgeInkTint: { value: new THREE.Color('#7a5b48') },
   uEdgeNightInk: { value: new THREE.Color('#2c4870') },
   uGouacheStrength: { value: 1.0 },
+  uChroma: { value: 1.06 },
   uNightFactor: { value: 0.0 },
   uShadowDepth: { value: 0.62 },                          // Live user-adjustable shadow & Contact AO depth
   uBldgAOTex: { value: createNeutralAOTexture() },
@@ -212,6 +213,7 @@ uniform vec3 uGHighlightTint;
 uniform vec3 uGEdgeInkTint;
 uniform vec3 uGEdgeNightInk;
 uniform float uGStrength;
+uniform float uGChroma;
 uniform float uGNightFactor;
 uniform float uGShadowDepth;
 uniform sampler2D uGBldgAOTex;
@@ -242,58 +244,69 @@ vec3 _applyGouachePaint(vec3 col, vec3 wPos) {
   float crossLen = length(rawCross);
   vec3 gNorm = crossLen > 1e-6 ? (rawCross / crossLen) : vec3(0.0, 1.0, 0.0);
 
-  float pixelFootprint = length(dpx) + length(dpy);
-  float fineFade = 1.0 - smoothstep(0.32, 1.35, pixelFootprint);
+  vec3 painted = col;
+  if (uGStrength > 0.004) {
+    float pixelFootprint = length(dpx) + length(dpy);
+    float fineFade = 1.0 - smoothstep(0.32, 1.35, pixelFootprint);
 
-  // 2. Clean 3D Triplanar Broad Gouache Brushstrokes (locked to walls & roofs, NEVER noisy static!)
-  vec3 an = abs(gNorm);
-  vec2 faceUV;
-  if (an.y >= an.x && an.y >= an.z) {
-    faceUV = vec2(wPos.x * 0.78 + wPos.z * 0.62, -wPos.x * 0.62 + wPos.z * 0.78) * 0.36;
-  } else if (an.x >= an.z) {
-    faceUV = vec2(wPos.z * 0.55, wPos.y * 0.92 - wPos.z * 0.05) * 0.48;
-  } else {
-    faceUV = vec2(wPos.x * 0.55, wPos.y * 0.92 - wPos.x * 0.05) * 0.48;
+    // 2. Clean 3D Triplanar Broad Gouache Brushstrokes (locked to walls & roofs, NEVER noisy static!)
+    vec3 an = abs(gNorm);
+    vec2 faceUV;
+    if (an.y >= an.x && an.y >= an.z) {
+      faceUV = vec2(wPos.x * 0.78 + wPos.z * 0.62, -wPos.x * 0.62 + wPos.z * 0.78) * 0.36;
+    } else if (an.x >= an.z) {
+      faceUV = vec2(wPos.z * 0.55, wPos.y * 0.92 - wPos.z * 0.05) * 0.48;
+    } else {
+      faceUV = vec2(wPos.x * 0.55, wPos.y * 0.92 - wPos.x * 0.05) * 0.48;
+    }
+
+    float broadWash = _gnoise(vec2(faceUV.x * 0.35, faceUV.y * 0.85)) - 0.5;
+    float fineStreak = (_gnoise(vec2(faceUV.x * 0.85, faceUV.y * 3.2)) - 0.5) * fineFade;
+    float brush = broadWash * 0.68 + fineStreak * 0.32;
+
+    float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
+    vec3 chroma = col / max(lum, 0.003);
+
+    // 3. Soft, Harmonious Storybook Gouache Value Stepping
+    float bandInput = clamp(lum + brush * 0.048, 0.0, 2.0);
+    float bands = 3.8;
+    float scaled = bandInput * bands;
+    float bandIdx = floor(scaled);
+    float frac = fract(scaled);
+    float stepped = (bandIdx + smoothstep(0.24, 0.76, frac)) / bands;
+    float shadowFloor = mix(0.95, 0.72, uGShadowDepth);
+    float targetLum = mix(lum, max(stepped, lum * shadowFloor), 0.34 * uGStrength);
+    painted = chroma * targetLum;
+
+    // 4. Clean Warm-to-Cool Gouache Pigment Wash + Per-Style Chroma (soft pastel vs bright cheerful!)
+    vec3 warmWash = painted * vec3(1.035, 1.015, 0.962);
+    vec3 coolWash = painted * vec3(0.968, 0.996, 1.036);
+    painted = mix(painted, mix(coolWash, warmWash, clamp(0.5 + broadWash * 0.95, 0.0, 1.0)), uGStrength);
+    painted *= 1.0 + brush * 0.046 * uGStrength;
+    float pLum = dot(painted, vec3(0.2126, 0.7152, 0.0722));
+    float targetChroma = mix(1.0, mix(uGChroma, mix(1.0, uGChroma, 0.55), uGNightFactor), uGStrength);
+    painted = max(vec3(0.0), mix(vec3(pLum), painted, targetChroma));
+
+    // 5. Harmonious Watercolor Shadow Depth + Gentle Warm Cream Highlight Lift
+    float shadowThreshHi = mix(0.34, 0.48, uGShadowDepth);
+    float shadowMask = 1.0 - smoothstep(0.06, shadowThreshHi, lum + brush * 0.04);
+    float shadowDarken = mix(1.00, 0.68, uGShadowDepth);
+    vec3 shadowCol = mix(painted * shadowDarken, uGShadowTint * (mix(0.80, 0.46, uGShadowDepth) + lum * 0.82), 0.38);
+    float shadowAmt = mix(0.16, 0.50, uGShadowDepth) * (1.0 + 0.12 * uGNightFactor);
+    painted = mix(painted, shadowCol, shadowMask * shadowAmt * uGStrength);
+
+    float hiMask = smoothstep(0.46, 1.02, lum + brush * 0.03);
+    painted = mix(painted, painted * uGHighlightTint, hiMask * 0.16 * (1.0 - uGNightFactor * 0.65) * uGStrength);
+
+    // 7. Delicate Sunlit Dry-Brush Rim Highlight on upward roof ridges & eaves
+    vec3 viewDir = normalize(cameraPosition - wPos);
+    float grazing = 1.0 - abs(dot(gNorm, viewDir));
+    float rimMask = smoothstep(0.64, 0.94, grazing) * smoothstep(0.28, 0.78, gNorm.y) * smoothstep(0.32, 0.78, lum);
+    float chalkBreak = smoothstep(0.34, 0.74, _gnoise(faceUV * 2.4 + vec2(3.1, 7.4)));
+    painted = mix(painted, mix(painted * 1.08, uGHighlightTint, 0.28), rimMask * chalkBreak * 0.26 * (1.0 - uGNightFactor * 0.75) * uGStrength);
   }
 
-  float broadWash = _gnoise(vec2(faceUV.x * 0.35, faceUV.y * 0.85)) - 0.5;
-  float fineStreak = (_gnoise(vec2(faceUV.x * 0.85, faceUV.y * 3.2)) - 0.5) * fineFade;
-  float brush = broadWash * 0.68 + fineStreak * 0.32;
-
-  float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
-  vec3 chroma = col / max(lum, 0.003);
-
-  // 3. Soft, Harmonious Low-Contrast Storybook Gouache Value Stepping
-  float bandInput = clamp(lum + brush * 0.048, 0.0, 2.0);
-  float bands = 3.8;
-  float scaled = bandInput * bands;
-  float bandIdx = floor(scaled);
-  float frac = fract(scaled);
-  float stepped = (bandIdx + smoothstep(0.24, 0.76, frac)) / bands;
-  float shadowFloor = mix(0.95, 0.72, uGShadowDepth);
-  float targetLum = mix(lum, max(stepped, lum * shadowFloor), 0.34 * uGStrength);
-  vec3 painted = chroma * targetLum;
-
-  // 4. Clean Warm-to-Cool Gouache Pigment Wash + Pure Vibrant Storybook Chroma (never dusty/grey!)
-  vec3 warmWash = painted * vec3(1.035, 1.015, 0.962);
-  vec3 coolWash = painted * vec3(0.968, 0.996, 1.036);
-  painted = mix(coolWash, warmWash, clamp(0.5 + broadWash * 0.95, 0.0, 1.0));
-  painted *= 1.0 + brush * 0.046 * uGStrength;
-  float pLum = dot(painted, vec3(0.2126, 0.7152, 0.0722));
-  painted = max(vec3(0.0), mix(vec3(pLum), painted, mix(1.06, 1.03, uGNightFactor)));
-
-  // 5. Harmonious Watercolor Shadow Depth + Gentle Warm Cream Highlight Lift (zero harsh glare!)
-  float shadowThreshHi = mix(0.34, 0.48, uGShadowDepth);
-  float shadowMask = 1.0 - smoothstep(0.06, shadowThreshHi, lum + brush * 0.04);
-  float shadowDarken = mix(1.00, 0.68, uGShadowDepth);
-  vec3 shadowCol = mix(painted * shadowDarken, uGShadowTint * (mix(0.80, 0.46, uGShadowDepth) + lum * 0.82), 0.38);
-  float shadowAmt = mix(0.16, 0.50, uGShadowDepth) * (1.0 + 0.12 * uGNightFactor);
-  painted = mix(painted, shadowCol, shadowMask * shadowAmt * uGStrength);
-
-  float hiMask = smoothstep(0.46, 1.02, lum + brush * 0.03);
-  painted = mix(painted, painted * uGHighlightTint, hiMask * 0.16 * (1.0 - uGNightFactor * 0.65) * uGStrength);
-
-  // 6. SOFT, GROUNDED BUILDING-TO-GROUND CONTACT AO (harmonious warm-slate occlusion, zero harsh ring!)
+  // 6. SOFT, GROUNDED BUILDING-TO-GROUND CONTACT AO (applies cleanly to ALL styles & scales with Shadow Depth!)
   if (uGBldgAOEnabled > 0.5) {
     vec2 aoUv = (wPos.xz - uGBldgBounds.xy) / uGBldgBounds.zw;
     if (aoUv.x >= 0.0 && aoUv.x <= 1.0 && aoUv.y >= 0.0 && aoUv.y <= 1.0) {
@@ -319,13 +332,6 @@ vec3 _applyGouachePaint(vec3 col, vec3 wPos) {
       painted = painted * mix(vec3(1.0), aoTint, totalAO * aoStrength);
     }
   }
-
-  // 7. Delicate Sunlit Dry-Brush Rim Highlight on upward roof ridges & eaves
-  vec3 viewDir = normalize(cameraPosition - wPos);
-  float grazing = 1.0 - abs(dot(gNorm, viewDir));
-  float rimMask = smoothstep(0.64, 0.94, grazing) * smoothstep(0.28, 0.78, gNorm.y) * smoothstep(0.32, 0.78, lum);
-  float chalkBreak = smoothstep(0.34, 0.74, _gnoise(faceUV * 2.4 + vec2(3.1, 7.4)));
-  painted = mix(painted, mix(painted * 1.08, uGHighlightTint, 0.28), rimMask * chalkBreak * 0.26 * (1.0 - uGNightFactor * 0.75) * uGStrength);
 
   return painted;
 }

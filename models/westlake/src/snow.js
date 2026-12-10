@@ -42,6 +42,7 @@ export function applyBoundaryFade(material) {
     shader.uniforms.uGEdgeInkTint = GOUACHE_UNIFORMS.uEdgeInkTint;
     shader.uniforms.uGEdgeNightInk = GOUACHE_UNIFORMS.uEdgeNightInk;
     shader.uniforms.uGStrength = GOUACHE_UNIFORMS.uGouacheStrength;
+    shader.uniforms.uGChroma = GOUACHE_UNIFORMS.uChroma;
     shader.uniforms.uGNightFactor = GOUACHE_UNIFORMS.uNightFactor;
     shader.uniforms.uGShadowDepth = GOUACHE_UNIFORMS.uShadowDepth;
     shader.uniforms.uGBldgAOTex = GOUACHE_UNIFORMS.uBldgAOTex;
@@ -95,7 +96,7 @@ export function applyBoundaryFade(material) {
       );
   };
 
-  material.customProgramCacheKey = () => `${prevKey}|gouache_edgefade_v5`;
+  material.customProgramCacheKey = () => `${prevKey}|gouache_edgefade_v6`;
   material.needsUpdate = true;
   return material;
 }

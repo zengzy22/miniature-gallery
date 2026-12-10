@@ -130,7 +130,7 @@ composer.addPass(tiltShiftV);
 // ============================================================================
 // 4. ASYNC BOOTSTRAP WITH REAL 1:1 BADALING 3D DEM + OSM DATA
 // ============================================================================
-const atmosphere = createAtmosphereController('painterly', 'spring', 10.0);
+const atmosphere = createAtmosphereController('storybook', 'spring', 10.0);
 
 async function initWorld() {
   const res = await fetch(`${import.meta.env.BASE_URL}badaling_gis.json`);
@@ -219,6 +219,11 @@ async function initWorld() {
     SNOW_UNIFORMS.uSnowColor.value.copy(state.snowTint);
     GOUACHE_UNIFORMS.uNightFactor.value = state.nightFactor;
     GOUACHE_UNIFORMS.uShadowDepth.value = shadowDepth;
+    const gStr = state.gouacheStrength ?? 1.0;
+    GOUACHE_UNIFORMS.uGouacheStrength.value = gStr;
+    GOUACHE_UNIFORMS.uChroma.value = state.chromaBoost ?? 1.06;
+    gouachePass.enabled = gStr > 0.02;
+    gouachePass.uniforms.uEnabled.value = gStr > 0.02 ? 1.0 : 0.0;
     gouachePass.uniforms.uNight.value = state.nightFactor;
 
     terrain.updateSeason(state);
@@ -535,7 +540,7 @@ async function initWorld() {
     else if (e.key === 'Escape' && immersiveMode) setImmersiveMode(false);
   });
 
-  updateStyleUI('painterly');
+  updateStyleUI('storybook');
   updateSeasonUI('spring');
 
   // Animation Loop (Three.js r186 Timer)

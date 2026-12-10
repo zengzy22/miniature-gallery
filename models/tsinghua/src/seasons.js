@@ -10,6 +10,8 @@ import * as THREE from 'three';
 
 export const STYLE_META = {
   pastel: {
+    gouacheStrength: 0.0,
+    chromaBoost: 1.0,
     id: 'pastel',
     name: '纪念碑谷柔彩',
     enTitle: 'TSINGHUA UNIVERSITY',
@@ -18,6 +20,8 @@ export const STYLE_META = {
     bodyClass: 'style-pastel',
   },
   maquette: {
+    gouacheStrength: 0.0,
+    chromaBoost: 1.0,
     id: 'maquette',
     name: '建筑白模沙盘',
     enTitle: 'TSINGHUA MAQUETTE',
@@ -26,20 +30,62 @@ export const STYLE_META = {
     bodyClass: 'style-maquette',
   },
   painterly: {
+    gouacheStrength: 0.0,
+    chromaBoost: 1.0,
+    id: 'painterly',
+    name: '清透手绘园林',
+    enTitle: 'WEST LAKE · HANGZHOU',
+    enSub: '三面云山一面城 · 西湖 1:1 微缩',
+    swatch: '#6ec458',
+    bodyClass: 'style-painterly',
+  },
+
+  storybook_soft: {
+    gouacheStrength: 1.0,
+    chromaBoost: 0.87,
     id: 'painterly',
     name: '暖阳绘本',
-    enTitle: 'TSINGHUA UNIVERSITY',
-    enSub: '水木清华园林 · 清华园 1:1 微缩',
+    enTitle: 'WEST LAKE · STORYBOOK',
+    enSub: '温暖治愈水粉绘本 · 西湖 1:1 微缩',
+    swatch: '#96c96c',
+    bodyClass: 'style-painterly',
+  },
+
+  storybook: {
+    gouacheStrength: 1.0,
+    chromaBoost: 1.06,
+    id: 'painterly',
+    name: '暖阳绘本',
+    enTitle: 'WEST LAKE · STORYBOOK',
+    enSub: '温暖治愈水粉绘本 · 西湖 1:1 微缩',
     swatch: '#96c96c',
     bodyClass: 'style-painterly',
   },
   postcard: {
+    gouacheStrength: 0.0,
+    chromaBoost: 1.0,
     id: 'postcard',
     name: '复古明信片',
     enTitle: 'TSINGHUA · 1911',
     enSub: '黄金时刻明信片 · 清华园 1:1 微缩',
     swatch: '#e39660',
     bodyClass: 'style-postcard',
+  },
+  storybook_soft: {
+    id: 'storybook_soft',
+    name: '柔雾绘本',
+    enTitle: 'TSINGHUA · WATERCOLOR',
+    enSub: '低饱和柔雾水彩 · 清华园 1:1 微缩',
+    swatch: '#9eb983',
+    bodyClass: 'style-storybook-soft',
+  },
+  storybook: {
+    id: 'storybook',
+    name: '暖阳绘本',
+    enTitle: 'TSINGHUA · STORYBOOK',
+    enSub: '明快暖阳绘本 · 清华园 1:1 微缩',
+    swatch: '#8ec95e',
+    bodyClass: 'style-storybook',
   },
 };
 
@@ -608,6 +654,8 @@ export function createAtmosphereController(
       blended[k].copy(cfgA[k]).lerp(cfgB[k], st);
     }
 
+    blended.gouacheStrength = THREE.MathUtils.lerp(cfgA.gouacheStrength ?? 0.0, cfgB.gouacheStrength ?? 0.0, st);
+    blended.chromaBoost = THREE.MathUtils.lerp(cfgA.chromaBoost ?? 1.0, cfgB.chromaBoost ?? 1.0, st);
     blended.particleAlpha = THREE.MathUtils.lerp(
       sampleSeasonNum(cfgA, 'particleAlpha'),
       sampleSeasonNum(cfgB, 'particleAlpha'),
