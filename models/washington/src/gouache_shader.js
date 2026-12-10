@@ -274,13 +274,13 @@ vec3 _applyGouachePaint(vec3 col, vec3 wPos) {
   float targetLum = mix(lum, max(stepped, lum * shadowFloor), 0.34 * uGStrength);
   vec3 painted = chroma * targetLum;
 
-  // 4. Gentle Warm-to-Cool Gouache Pigment Wash + Cohesive Pastel Desaturation (unifies buildings, ground & water!)
-  vec3 warmWash = painted * vec3(1.032, 1.012, 0.968);
-  vec3 coolWash = painted * vec3(0.972, 0.996, 1.032);
+  // 4. Clean Warm-to-Cool Gouache Pigment Wash + Pure Vibrant Storybook Chroma (never dusty/grey!)
+  vec3 warmWash = painted * vec3(1.035, 1.015, 0.962);
+  vec3 coolWash = painted * vec3(0.968, 0.996, 1.036);
   painted = mix(coolWash, warmWash, clamp(0.5 + broadWash * 0.95, 0.0, 1.0));
   painted *= 1.0 + brush * 0.046 * uGStrength;
   float pLum = dot(painted, vec3(0.2126, 0.7152, 0.0722));
-  painted = mix(vec3(pLum), painted, mix(0.87, 0.93, uGNightFactor));
+  painted = max(vec3(0.0), mix(vec3(pLum), painted, mix(1.06, 1.03, uGNightFactor)));
 
   // 5. Harmonious Watercolor Shadow Depth + Gentle Warm Cream Highlight Lift (zero harsh glare!)
   float shadowThreshHi = mix(0.34, 0.48, uGShadowDepth);
