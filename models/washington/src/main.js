@@ -167,27 +167,38 @@ async function initWorld() {
   const landmarkLabels = createLandmarkLabels(landmarkLayerEl, spatialMask, mapBounds);
 
   let mobileUX = null;
+  let shadowDepth = (() => {
+    try {
+      const saved = parseFloat(localStorage.getItem('miniature_shadow_depth'));
+      if (Number.isFinite(saved)) return THREE.MathUtils.clamp(saved, 0, 1);
+    } catch {}
+    return 0.62;
+  })();
+
   function applyAtmosphereState(state) {
     scene.background.copy(state.skyBg);
     BOUNDARY_UNIFORMS.uEdgeColor.value.copy(state.skyBg);
     mobileUX?.syncThemeColor(state.skyBg);
 
     sunLight.color.copy(state.sunColor);
-    sunLight.intensity = state.sunIntensity;
+    const fillScale = THREE.MathUtils.lerp(1.18, 0.34, shadowDepth);
+    const sunBoost = THREE.MathUtils.lerp(0.92, 1.38, shadowDepth);
+    sunLight.intensity = state.sunIntensity * sunBoost;
     sunLight.position.copy(state.sunPos).multiplyScalar(1.35).add(sunLight.target.position);
 
     hemiLight.color.copy(state.hemiSky);
     hemiLight.groundColor.copy(state.hemiGround);
-    hemiLight.intensity = state.hemiIntensity;
+    hemiLight.intensity = state.hemiIntensity * fillScale;
 
     ambientLight.color.copy(state.ambientColor);
-    ambientLight.intensity = state.ambientIntensity;
+    ambientLight.intensity = state.ambientIntensity * fillScale;
 
     renderer.toneMappingExposure = state.exposure;
 
     SNOW_UNIFORMS.uSnowAmount.value = state.weights[3];
     SNOW_UNIFORMS.uSnowColor.value.copy(state.snowTint);
     GOUACHE_UNIFORMS.uNightFactor.value = state.nightFactor;
+    GOUACHE_UNIFORMS.uShadowDepth.value = shadowDepth;
     gouachePass.uniforms.uNight.value = state.nightFactor;
 
     terrainWater.updateSeason(state);
@@ -289,6 +300,26 @@ async function initWorld() {
   const heroTitleEl = document.getElementById('hero-title');
   const btnImmersive = document.getElementById('btn-immersive');
   const btnSound = document.getElementById('btn-sound');
+  const shadowControlEl = document.getElementById('shadow-control');
+  const shadowSliderEl = document.getElementById('shadow-slider');
+  const shadowReadoutEl = document.getElementById('shadow-readout');
+  if (shadowControlEl) {
+    shadowControlEl.addEventListener('pointerdown', (e) => e.stopPropagation());
+    shadowControlEl.addEventListener('touchstart', (e) => e.stopPropagation(), { passive: true });
+  }
+  const syncShadowUI = () => {
+    if (shadowSliderEl && document.activeElement !== shadowSliderEl) shadowSliderEl.value = shadowDepth.toFixed(2);
+    if (shadowReadoutEl) shadowReadoutEl.textContent = `${Math.round(shadowDepth * 100)}%`;
+  };
+  syncShadowUI();
+  if (shadowSliderEl) {
+    shadowSliderEl.addEventListener('input', () => {
+      shadowDepth = THREE.MathUtils.clamp(parseFloat(shadowSliderEl.value) || 0, 0, 1);
+      try { localStorage.setItem('miniature_shadow_depth', shadowDepth.toFixed(2)); } catch {}
+      syncShadowUI();
+      applyAtmosphereState(atmosphere.state);
+    });
+  }
   const btnBgm = document.getElementById('btn-bgm');
   const btnAmbience = document.getElementById('btn-ambience');
   const btnTiltShift = document.getElementById('btn-tiltshift');

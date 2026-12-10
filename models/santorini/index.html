@@ -27,6 +27,15 @@
     <!-- Top-Right Borderless Liquid Glass Controls (Sound Orb + Options Pill + Far-Right Immersive Orb) -->
     <div class="corner-controls" id="menu-root">
       <div class="corner-bar">
+        <div class="shadow-pill" id="shadow-control" title="阴影深度调节">
+          <svg class="shadow-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="9" />
+            <path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor" stroke="none" />
+          </svg>
+          <input id="shadow-slider" class="shadow-slider" type="range" min="0" max="1" step="0.01" value="0.62" aria-label="阴影深度" />
+          <span id="shadow-readout" class="shadow-readout">62%</span>
+        </div>
+
         <button id="btn-sound" class="icon-btn sound-btn circle-btn" type="button" aria-pressed="true" title="声音开关 (M)" aria-label="声音开关">
           <svg class="ico-on" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
             <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />

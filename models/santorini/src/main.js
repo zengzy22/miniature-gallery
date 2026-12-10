@@ -15,6 +15,8 @@ import { buildSantoriniProps } from './props.js';
 import { buildDriftingClouds } from './clouds.js';
 import { createLandmarkLabels } from './labels.js';
 import { createTiltShiftShader } from './tiltshift.js';
+import { createGouachePostShader } from './gouache_pass.js';
+import { GOUACHE_UNIFORMS } from './gouache_shader.js';
 import { setupMobileUX } from './mobile_ux.js';
 import { createDioramaSoundscape } from './soundscape.js';
 
@@ -71,7 +73,7 @@ controls.screenSpacePanning = false;
 const sunLight = new THREE.DirectionalLight('#fff2da', 2.8);
 sunLight.position.set(160, 220, 140);
 sunLight.castShadow = true;
-sunLight.shadow.mapSize.set(4096, 4096);
+sunLight.shadow.mapSize.set(2048, 2048);
 sunLight.shadow.camera.near = 20;
 sunLight.shadow.camera.far = 1150;
 const shadowBound = 290;
@@ -94,20 +96,37 @@ scene.add(ambientLight);
 // ============================================================================
 // 3. POST-PROCESSING: 2-PASS ELLIPTICAL OPTICAL TILT-SHIFT
 // ============================================================================
-const composer = new EffectComposer(renderer);
+const initDpr = Math.min(window.devicePixelRatio, 2);
+const composerRT = new THREE.WebGLRenderTarget(
+  Math.max(1, Math.round(window.innerWidth * initDpr)),
+  Math.max(1, Math.round(window.innerHeight * initDpr)),
+  { type: THREE.HalfFloatType, samples: renderer.capabilities.isWebGL2 ? 4 : 0 }
+);
+const composer = new EffectComposer(renderer, composerRT);
+composer.setPixelRatio(initDpr);
+composer.setSize(window.innerWidth, window.innerHeight);
 const renderPass = new RenderPass(scene, camera);
 const outputPass = new OutputPass();
+const gouachePass = new ShaderPass(createGouachePostShader());
 const tiltShiftH = new ShaderPass(createTiltShiftShader(false));
 const tiltShiftV = new ShaderPass(createTiltShiftShader(true));
+tiltShiftH.enabled = false;
+tiltShiftV.enabled = false;
+tiltShiftH.uniforms.uEnabled.value = 0.0;
+tiltShiftV.uniforms.uEnabled.value = 0.0;
 
 function syncPostResolution(w = window.innerWidth, h = window.innerHeight) {
   const dpr = renderer.getPixelRatio();
+  gouachePass.uniforms.uResolution.value.set(w * dpr, h * dpr);
+  gouachePass.uniforms.uCssRes.value.set(w, h);
   tiltShiftH.uniforms.uResolution.value.set(w * dpr, h * dpr);
   tiltShiftV.uniforms.uResolution.value.set(w * dpr, h * dpr);
 }
+syncPostResolution();
 
 composer.addPass(renderPass);
 composer.addPass(outputPass);
+composer.addPass(gouachePass);
 composer.addPass(tiltShiftH);
 composer.addPass(tiltShiftV);
 
@@ -177,25 +196,38 @@ async function initWorld() {
   camera.updateProjectionMatrix();
   controls.update();
 
+  let shadowDepth = (() => {
+    try {
+      const saved = parseFloat(localStorage.getItem('miniature_shadow_depth'));
+      if (Number.isFinite(saved)) return THREE.MathUtils.clamp(saved, 0, 1);
+    } catch {}
+    return 0.62;
+  })();
+
   function applyAtmosphereState(state) {
     scene.background.copy(state.skyBg);
     BOUNDARY_UNIFORMS.uEdgeColor.value.copy(state.skyBg);
     if (themeColorMeta) themeColorMeta.setAttribute('content', `#${state.skyBg.getHexString()}`);
 
+    const fillScale = THREE.MathUtils.lerp(1.18, 0.34, shadowDepth);
+    const sunBoost = THREE.MathUtils.lerp(0.92, 1.38, shadowDepth);
     sunLight.color.copy(state.sunColor);
-    sunLight.intensity = state.sunIntensity;
+    sunLight.intensity = state.sunIntensity * sunBoost;
     sunLight.position.copy(state.sunPos).multiplyScalar(1.4).add(sunLight.target.position);
 
     hemiLight.color.copy(state.hemiSky);
     hemiLight.groundColor.copy(state.hemiGround);
-    hemiLight.intensity = state.hemiIntensity;
+    hemiLight.intensity = state.hemiIntensity * fillScale;
 
     ambientLight.color.copy(state.ambientColor);
-    ambientLight.intensity = state.ambientIntensity;
+    ambientLight.intensity = state.ambientIntensity * fillScale;
     renderer.toneMappingExposure = state.exposure;
 
     SNOW_UNIFORMS.uSnowAmount.value = state.weights[3];
     SNOW_UNIFORMS.uSnowColor.value.copy(state.snowTint);
+    GOUACHE_UNIFORMS.uNightFactor.value = state.nightFactor;
+    GOUACHE_UNIFORMS.uShadowDepth.value = shadowDepth;
+    gouachePass.uniforms.uNight.value = state.nightFactor;
 
     document.body.classList.toggle('theme-dusk', state.nightFactor > 0.36);
     document.body.classList.toggle('theme-winter', state.weights[3] > 0.5);
@@ -352,11 +384,32 @@ async function initWorld() {
   const btnTilt = document.getElementById('btn-tiltshift');
   const btnLabels = document.getElementById('btn-labels');
   const btnSound = document.getElementById('btn-sound');
+  const shadowControlEl = document.getElementById('shadow-control');
+  const shadowSliderEl = document.getElementById('shadow-slider');
+  const shadowReadoutEl = document.getElementById('shadow-readout');
+  if (shadowControlEl) {
+    shadowControlEl.addEventListener('pointerdown', (e) => e.stopPropagation());
+    shadowControlEl.addEventListener('touchstart', (e) => e.stopPropagation(), { passive: true });
+  }
+  const syncShadowUI = () => {
+    if (shadowSliderEl && document.activeElement !== shadowSliderEl) shadowSliderEl.value = shadowDepth.toFixed(2);
+    if (shadowReadoutEl) shadowReadoutEl.textContent = `${Math.round(shadowDepth * 100)}%`;
+  };
+  syncShadowUI();
+  if (shadowSliderEl) {
+    shadowSliderEl.addEventListener('input', () => {
+      shadowDepth = THREE.MathUtils.clamp(parseFloat(shadowSliderEl.value) || 0, 0, 1);
+      try { localStorage.setItem('miniature_shadow_depth', shadowDepth.toFixed(2)); } catch {}
+      syncShadowUI();
+      applyAtmosphereState(atmosphere.state);
+    });
+  }
   const btnBgm = document.getElementById('btn-bgm');
   const btnAmbience = document.getElementById('btn-ambience');
 
   let autoCycleTime = false;
-  let tiltEnabled = true;
+  let tiltEnabled = false;
+  btnTilt?.classList.remove('active');
   let labelsEnabled = true;
 
   function closeDropdown() {
@@ -451,6 +504,8 @@ async function initWorld() {
     tiltEnabled = !tiltEnabled;
     tiltShiftH.enabled = tiltEnabled;
     tiltShiftV.enabled = tiltEnabled;
+    tiltShiftH.uniforms.uEnabled.value = tiltEnabled ? 1.0 : 0.0;
+    tiltShiftV.uniforms.uEnabled.value = tiltEnabled ? 1.0 : 0.0;
     btnTilt.classList.toggle('active', tiltEnabled);
   });
   btnLabels?.addEventListener('click', () => {
@@ -498,6 +553,9 @@ async function initWorld() {
   const timer = new THREE.Timer();
   timer.connect(document);
   const walkerDelta = new THREE.Vector3();
+  const _camRight = new THREE.Vector3();
+  const _camUp = new THREE.Vector3();
+  const _camFwd = new THREE.Vector3();
 
   function animate() {
     timer.update();
@@ -564,6 +622,12 @@ async function initWorld() {
     }
 
     controls.update();
+    camera.matrixWorld.extractBasis(_camRight, _camUp, _camFwd);
+    const _pxPerWorld = (window.innerHeight * camera.zoom) / (2 * ISO_FRUSTUM_HALF_H);
+    gouachePass.uniforms.uPanOffset.value.set(
+      controls.target.dot(_camRight) * _pxPerWorld,
+      controls.target.dot(_camUp) * _pxPerWorld
+    );
     landmarkLabels.update(camera, atmosphere.state);
     composer.render();
   }

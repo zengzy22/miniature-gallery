@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { GOUACHE_UNIFORMS, GOUACHE_GLSL_HELPERS } from './gouache_shader.js';
 
 /**
  * Shared global uniforms driving the thin settled snow layer across
@@ -36,6 +37,13 @@ export function applyBoundaryFade(material) {
     shader.uniforms.uMapBounds = BOUNDARY_UNIFORMS.uMapBounds;
     shader.uniforms.uEdgeColor = BOUNDARY_UNIFORMS.uEdgeColor;
     shader.uniforms.uEdgeFadeWidth = BOUNDARY_UNIFORMS.uEdgeFadeWidth;
+    shader.uniforms.uGShadowTint = GOUACHE_UNIFORMS.uShadowTint;
+    shader.uniforms.uGHighlightTint = GOUACHE_UNIFORMS.uHighlightTint;
+    shader.uniforms.uGEdgeInkTint = GOUACHE_UNIFORMS.uEdgeInkTint;
+    shader.uniforms.uGEdgeNightInk = GOUACHE_UNIFORMS.uEdgeNightInk;
+    shader.uniforms.uGStrength = GOUACHE_UNIFORMS.uGouacheStrength;
+    shader.uniforms.uGNightFactor = GOUACHE_UNIFORMS.uNightFactor;
+    shader.uniforms.uGShadowDepth = GOUACHE_UNIFORMS.uShadowDepth;
 
     shader.vertexShader = shader.vertexShader
       .replace(
@@ -61,11 +69,13 @@ export function applyBoundaryFade(material) {
          uniform vec4 uMapBounds;
          uniform vec3 uEdgeColor;
          uniform float uEdgeFadeWidth;
-         varying vec3 vEdgeWorldPos;`
+         varying vec3 vEdgeWorldPos;
+         ${GOUACHE_GLSL_HELPERS}`
       )
       .replace(
         '#include <dithering_fragment>',
         `{
+           gl_FragColor.rgb = _applyGouachePaint(gl_FragColor.rgb, vEdgeWorldPos);
            float _wob = sin(vEdgeWorldPos.x * 0.019 + vEdgeWorldPos.z * 0.014) * 20.0
                       + cos(vEdgeWorldPos.z * 0.027 - vEdgeWorldPos.x * 0.012) * 14.0;
            float _dx = min(vEdgeWorldPos.x - uMapBounds.x, uMapBounds.y - vEdgeWorldPos.x) + _wob;
@@ -81,7 +91,7 @@ export function applyBoundaryFade(material) {
       );
   };
 
-  material.customProgramCacheKey = () => `${prevKey}|edgefade_v1`;
+  material.customProgramCacheKey = () => `${prevKey}|gouache_edgefade_v4`;
   material.needsUpdate = true;
   return material;
 }
