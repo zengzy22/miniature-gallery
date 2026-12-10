@@ -76,6 +76,18 @@ export const locations = [
     iconSvg:
       '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.2 18.5 10.8 6.2 12 3.2l1.2 3 .6 12.3"/><path d="M5 18.5h14"/><path d="M7.5 21h9"/></svg>',
   },
+  {
+    slug: 'santorini',
+    lat: 36.462,
+    lon: 25.375,
+    country: '希腊',
+    province: '圣托里尼岛',
+    city: '基克拉泽斯群岛 · 伊亚',
+    shortName: '圣托里尼',
+    tagline: '白色村落、蓝顶教堂与爱琴海',
+    desc: '伊亚的白色屋舍沿火山崖层叠而下，蓝顶教堂与风车俯瞰阿穆迪湾和爱琴海。',
+    color: '#477b9c',
+  },
 ].map((location) => ({ ...location, ...scenes[location.slug] }));
 
 export function formatCoordinates({ lat, lon }) {

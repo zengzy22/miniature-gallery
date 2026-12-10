@@ -1,0 +1,9 @@
+{
+  "name": "3D 微缩景观",
+  "short_name": "微缩景观",
+  "start_url": "./",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#c8e4f6",
+  "theme_color": "#c8e4f6"
+}

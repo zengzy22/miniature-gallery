@@ -1,4 +1,16 @@
 export const scenes = {
+  santorini: {
+    name: '圣托里尼岛',
+    title: 'SANTORINI · OIA',
+    cameras: {
+      overview: '伊亚全景',
+      panorama: '海岛全景',
+      bluedomes: '蓝顶教堂',
+      castle: '伊亚古堡',
+      ammoudi: '阿穆迪湾',
+    },
+    times: [[7.0, '晨'], [10.0, '午'], [18.0, '暮'], [21.0, '夜']],
+  },
   badaling: {
     name: "八达岭长城",
     title: "BADALING GREAT WALL",
