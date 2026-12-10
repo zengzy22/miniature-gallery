@@ -4,7 +4,19 @@ import { resolve } from 'node:path';
 
 const vite = resolve('node_modules/vite/bin/vite.js');
 const output = resolve('dist');
-const models = ['washington', 'badaling', 'tiantan', 'tsinghua', 'westlake', 'santorini'];
+const models = [
+  'washington',
+  'badaling',
+  'tiantan',
+  'tsinghua',
+  'westlake',
+  'santorini',
+  'hallstatt',
+  'reine',
+  'ine',
+  'xingping',
+  'shirakawago',
+];
 
 function build(root, base, outDir) {
   execFileSync(process.execPath, [vite, 'build', resolve(root), '--base', base, '--outDir', outDir], {

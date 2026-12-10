@@ -1,0 +1,9 @@
+{
+  "name": "雷讷 · 微观游记",
+  "short_name": "雷讷",
+  "start_url": "/",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#c4deee",
+  "theme_color": "#c4deee"
+}

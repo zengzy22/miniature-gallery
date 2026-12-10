@@ -1,0 +1,9 @@
+{
+  "name": "兴坪古镇 · 微观游记",
+  "short_name": "兴坪古镇",
+  "start_url": "/",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#bfe4dc",
+  "theme_color": "#bfe4dc"
+}

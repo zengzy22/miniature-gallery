@@ -77,6 +77,81 @@ export const locations = [
       '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.2 18.5 10.8 6.2 12 3.2l1.2 3 .6 12.3"/><path d="M5 18.5h14"/><path d="M7.5 21h9"/></svg>',
   },
   {
+    slug: 'xingping',
+    lat: 24.922,
+    lon: 110.521,
+    country: '中国',
+    province: '广西 · 桂林',
+    city: '广西 · 桂林阳朔',
+    shortName: '兴坪古镇',
+    tagline: '漓江九曲，喀斯特峰林与竹筏烟雨',
+    desc: '青绿喀斯特群峰环抱漓江弯道，黄布倒影与二十元背景山水相映，明清青砖古街枕水而居。',
+    color: '#3c9b7a',
+    // Xingping: Twin Karst peaks over winding Li River
+    iconSvg:
+      '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 16c1.5-5.5 3.2-9 5.2-9s3.4 3.6 4.6 9"/><path d="M11 16c1.4-6.5 3.1-11 5.2-11s3.4 4.5 4.8 11"/><path d="M2.5 19c2.2 0 2.8-1 4.8-1s2.6 1 4.7 1 2.8-1 4.7-1 2.6 1 4.8 1"/></svg>',
+  },
+  {
+    slug: 'ine',
+    lat: 35.673,
+    lon: 135.287,
+    country: '日本',
+    province: '京都府',
+    city: '京都府 · 伊根町',
+    shortName: '伊根舟屋',
+    tagline: '枕海而居，弧形海湾里的两层木舟屋',
+    desc: '两百余栋黑瓦褐木舟屋沿伊根湾水岸连绵排开，下层泊船、上层听涛，静守海湾慢时光。',
+    color: '#467c8a',
+    // Ine Funaya: Twin-gable boathouse right over bay water
+    iconSvg:
+      '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11.5 8 7l5 4.5"/><path d="M11 11.5 16 7l5 4.5"/><path d="M4.5 11.5V17h15v-5.5"/><path d="M7 17v-3h3v3M14 17v-3h3v3"/><path d="M2.5 19.5c2 0 2.6-1 4.5-1s2.5 1 5 1 3-1 5-1 2.5 1 4.5 1"/></svg>',
+  },
+  {
+    slug: 'shirakawago',
+    lat: 36.258,
+    lon: 136.906,
+    country: '日本',
+    province: '岐阜县',
+    city: '岐阜县 · 白川村',
+    shortName: '白川乡',
+    tagline: '合掌茅草，庄川稻田与冬夜暖灯',
+    desc: '隐于飞驒山谷的荻町合掌村，陡峭三角茅草屋沿南北轴整齐排布，春水插秧、冬雪点灯如童话。',
+    color: '#8f6b47',
+    // Shirakawa-go: Steep 60° triangular Gassho-zukuri thatched roof
+    iconSvg:
+      '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5 4 17.5h16L12 3.5Z"/><path d="M9.5 17.5V20h5v-2.5"/><path d="M9.5 12h5"/><path d="M4 20h16"/></svg>',
+  },
+  {
+    slug: 'hallstatt',
+    lat: 47.562,
+    lon: 13.650,
+    country: '奥地利',
+    province: '萨尔茨卡默古特',
+    city: '上奥地利 · 哈尔施塔特',
+    shortName: '哈尔施塔特',
+    tagline: '雪山倒影，阿尔卑斯湖畔的尖顶木屋',
+    desc: '依山临湖的阿尔卑斯童话小镇，新哥特尖顶教堂矗立碧蓝湖畔，暖棕木屋与鲜花阳台层叠上山。',
+    color: '#4c8e7c',
+    // Hallstatt: Slender Alpine church spire + lake & mountain
+    iconSvg:
+      '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v3"/><path d="M10.2 10.5 12 6l1.8 4.5"/><path d="M10 10.5V18h4v-7.5"/><path d="M4 18l3.5-5 2.5 2.5M14 14.5l2.5-2.5L20 18"/><path d="M3 20c2.2 0 3-1 5-1s2.8 1 4 1 2.8-1 4-1 2.8 1 5 1"/></svg>',
+  },
+  {
+    slug: 'reine',
+    lat: 67.935,
+    lon: 13.095,
+    country: '挪威',
+    province: '罗弗敦群岛',
+    city: '诺尔兰 · 雷讷',
+    shortName: '雷讷',
+    tagline: '峡湾奇峰，红黄木屋与北极光之夜',
+    desc: '北极圈内的罗弗敦渔村，跨岛拱桥串起红黄高脚渔屋与碎石孤岛，背后是直插云霄的锯齿雪峰。',
+    color: '#b8483c',
+    // Reine: Sharp Lofoten shark-fin peak + fjord bridge & cabin
+    iconSvg:
+      '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 16 9.5 4.5 14 12.5 17 8.5 21 16"/><path d="M3 18.5c4-2.4 14-2.4 18 0"/><path d="M8 17.5V20M16 17.5V20"/></svg>',
+  },
+  {
     slug: 'santorini',
     lat: 36.462,
     lon: 25.375,
@@ -87,6 +162,9 @@ export const locations = [
     tagline: '白色村落、蓝顶教堂与爱琴海',
     desc: '伊亚的白色屋舍沿火山崖层叠而下，蓝顶教堂与风车俯瞰阿穆迪湾和爱琴海。',
     color: '#477b9c',
+    // Santorini: Cycladic blue-domed chapel & cross
+    iconSvg:
+      '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v3M10.5 5.5h3"/><path d="M7 13a5 5 0 0 1 10 0"/><path d="M5.5 13h13v6.5h-13z"/><path d="M10.2 19.5V16a1.8 1.8 0 0 1 3.6 0v3.5"/></svg>',
   },
 ].map((location) => ({ ...location, ...scenes[location.slug] }));
 

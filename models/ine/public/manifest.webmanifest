@@ -1,0 +1,9 @@
+{
+  "name": "伊根舟屋 · 微观游记",
+  "short_name": "伊根舟屋",
+  "start_url": "/",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#b8e2dc",
+  "theme_color": "#b8e2dc"
+}

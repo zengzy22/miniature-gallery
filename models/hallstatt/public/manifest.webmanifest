@@ -1,0 +1,9 @@
+{
+  "name": "哈尔施塔特 · 微观游记",
+  "short_name": "哈尔施塔特",
+  "start_url": "/",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#b8d9ec",
+  "theme_color": "#b8d9ec"
+}

@@ -1,0 +1,9 @@
+{
+  "name": "白川乡 · 微观游记",
+  "short_name": "白川乡",
+  "start_url": "/",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#c5e7e2",
+  "theme_color": "#c5e7e2"
+}
