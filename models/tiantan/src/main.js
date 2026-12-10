@@ -16,7 +16,7 @@ import { buildDriftingClouds } from './clouds.js';
 import { createLandmarkLabels } from './labels.js';
 import { createTiltShiftShader } from './tiltshift.js';
 import { createGouachePostShader } from './gouache_pass.js';
-import { GOUACHE_UNIFORMS } from './gouache_shader.js';
+import { GOUACHE_UNIFORMS, buildBuildingContactAO } from './gouache_shader.js';
 import { createDioramaSoundscape } from './soundscape.js';
 import { setupMobileUX } from './mobile_ux.js';
 
@@ -67,14 +67,14 @@ sunLight.castShadow = true;
 sunLight.shadow.mapSize.set(2048, 2048);
 sunLight.shadow.camera.near = 20;
 sunLight.shadow.camera.far = 820;
-const shadowBound = 240;
+const shadowBound = 185;
 sunLight.shadow.camera.left = -shadowBound;
 sunLight.shadow.camera.right = shadowBound;
 sunLight.shadow.camera.top = shadowBound;
 sunLight.shadow.camera.bottom = -shadowBound;
-sunLight.shadow.bias = -0.00045;
-sunLight.shadow.normalBias = 0.06;
-sunLight.shadow.radius = 1.65;
+sunLight.shadow.bias = -0.00022;
+sunLight.shadow.normalBias = 0.022;
+sunLight.shadow.radius = 1.05;
 scene.add(sunLight);
 scene.add(sunLight.target);
 
@@ -132,6 +132,7 @@ async function initWorld() {
   const anchors = resolveTiantanAnchors(gisData);
   const spatialMask = buildSpatialMask(gisData, anchors.clearZones);
   const terrain = buildTiantanTerrainAndWater(scene, gisData, spatialMask);
+  buildBuildingContactAO(gisData, getGroundHeight);
   const architecture = buildTiantanArchitecture(scene, gisData, spatialMask, anchors);
   const vegetation = buildVegetation(scene, gisData, spatialMask);
   const props = buildPropsAndDanbiWalker(scene, gisData, spatialMask, anchors);

@@ -8,7 +8,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
 import { SEASON_META, STYLE_META, createAtmosphereController, formatClock } from './seasons.js';
 import { SNOW_UNIFORMS, BOUNDARY_UNIFORMS } from './snow.js';
-import { buildGisTerrainAndWater, buildSpatialMask } from './gis_terrain.js';
+import { buildGisTerrainAndWater, buildSpatialMask, getGroundHeight } from './gis_terrain.js';
 import { buildGisBuildings } from './gis_buildings.js';
 import { buildHeroMonument } from './monument.js';
 import { buildVegetation } from './vegetation.js';
@@ -17,7 +17,7 @@ import { buildDriftingClouds } from './clouds.js';
 import { createLandmarkLabels } from './labels.js';
 import { createTiltShiftShader } from './tiltshift.js';
 import { createGouachePostShader } from './gouache_pass.js';
-import { GOUACHE_UNIFORMS } from './gouache_shader.js';
+import { GOUACHE_UNIFORMS, buildBuildingContactAO } from './gouache_shader.js';
 import { createDioramaSoundscape } from './soundscape.js';
 import { setupMobileUX } from './mobile_ux.js';
 
@@ -86,15 +86,15 @@ sunLight.castShadow = true;
 sunLight.shadow.mapSize.set(2048, 2048);
 sunLight.shadow.camera.near = 20;
 sunLight.shadow.camera.far = 680;
-const shadowBound = 320;
+const shadowBound = 220;
 sunLight.shadow.camera.left = -shadowBound;
 sunLight.shadow.camera.right = shadowBound;
 sunLight.shadow.camera.top = shadowBound;
 sunLight.shadow.camera.bottom = -shadowBound;
 sunLight.shadow.camera.far = 920;
-sunLight.shadow.bias = -0.00045;
-sunLight.shadow.normalBias = 0.06;
-sunLight.shadow.radius = 1.65;
+sunLight.shadow.bias = -0.00022;
+sunLight.shadow.normalBias = 0.022;
+sunLight.shadow.radius = 1.05;
 scene.add(sunLight);
 scene.add(sunLight.target);
 
@@ -158,6 +158,7 @@ async function initWorld() {
 
   const spatialMask = buildSpatialMask(gisData);
   const terrainWater = buildGisTerrainAndWater(scene, gisData, spatialMask);
+  buildBuildingContactAO(gisData, getGroundHeight);
   const cityBuildings = buildGisBuildings(scene, gisData, spatialMask);
   const monument = buildHeroMonument(scene);
   const vegetation = buildVegetation(scene, gisData, spatialMask);

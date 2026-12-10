@@ -16,7 +16,7 @@ import { buildDriftingClouds } from './clouds.js';
 import { createLandmarkLabels } from './labels.js';
 import { createTiltShiftShader } from './tiltshift.js';
 import { createGouachePostShader } from './gouache_pass.js';
-import { GOUACHE_UNIFORMS } from './gouache_shader.js';
+import { GOUACHE_UNIFORMS, buildBuildingContactAO } from './gouache_shader.js';
 import { createDioramaSoundscape } from './soundscape.js';
 import { setupMobileUX } from './mobile_ux.js';
 
@@ -72,14 +72,14 @@ sunLight.castShadow = true;
 sunLight.shadow.mapSize.set(2048, 2048);
 sunLight.shadow.camera.near = 20;
 sunLight.shadow.camera.far = 960;
-const shadowBound = 260;
+const shadowBound = 195;
 sunLight.shadow.camera.left = -shadowBound;
 sunLight.shadow.camera.right = shadowBound;
 sunLight.shadow.camera.top = shadowBound;
 sunLight.shadow.camera.bottom = -shadowBound;
-sunLight.shadow.bias = -0.00045;
-sunLight.shadow.normalBias = 0.07;
-sunLight.shadow.radius = 1.65;
+sunLight.shadow.bias = -0.00022;
+sunLight.shadow.normalBias = 0.022;
+sunLight.shadow.radius = 1.05;
 scene.add(sunLight);
 scene.add(sunLight.target);
 
@@ -141,6 +141,7 @@ async function initWorld() {
   BOUNDARY_UNIFORMS.uEdgeFadeWidth.value = 110.0;
 
   const terrain = buildBadalingTerrain(scene, gisData);
+  buildBuildingContactAO(gisData, getGroundHeight);
   const spatialMask = buildSpatialMask(gisData);
   const greatWall = buildGreatWallAndBuildings(scene, gisData, spatialMask);
   const vegetation = buildVegetation(scene, gisData, spatialMask);
