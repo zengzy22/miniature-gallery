@@ -263,37 +263,37 @@ vec3 _applyGouachePaint(vec3 col, vec3 wPos) {
   float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
   vec3 chroma = col / max(lum, 0.003);
 
-  // 3. Clean, Sculpted Storybook Gouache Value Stepping (responsive to live uGShadowDepth!)
-  float bandInput = clamp(lum + brush * 0.065, 0.0, 2.0);
-  float bands = 3.5;
+  // 3. Soft, Harmonious Low-Contrast Storybook Gouache Value Stepping
+  float bandInput = clamp(lum + brush * 0.048, 0.0, 2.0);
+  float bands = 3.8;
   float scaled = bandInput * bands;
   float bandIdx = floor(scaled);
   float frac = fract(scaled);
-  float stepped = (bandIdx + smoothstep(0.28, 0.72, frac)) / bands;
-  float shadowFloor = mix(0.94, 0.64, uGShadowDepth);
-  float targetLum = mix(lum, max(stepped, lum * shadowFloor), 0.44 * uGStrength);
+  float stepped = (bandIdx + smoothstep(0.24, 0.76, frac)) / bands;
+  float shadowFloor = mix(0.95, 0.72, uGShadowDepth);
+  float targetLum = mix(lum, max(stepped, lum * shadowFloor), 0.34 * uGStrength);
   vec3 painted = chroma * targetLum;
 
-  // 4. Clean Warm-to-Cool Gouache Pigment Wash on 3D walls & roofs
-  vec3 warmWash = painted * vec3(1.045, 1.015, 0.955);
-  vec3 coolWash = painted * vec3(0.96, 0.995, 1.045);
-  painted = mix(coolWash, warmWash, clamp(0.5 + broadWash * 1.15, 0.0, 1.0));
-  painted *= 1.0 + brush * 0.068 * uGStrength;
+  // 4. Gentle Warm-to-Cool Gouache Pigment Wash + Cohesive Pastel Desaturation (unifies buildings, ground & water!)
+  vec3 warmWash = painted * vec3(1.032, 1.012, 0.968);
+  vec3 coolWash = painted * vec3(0.972, 0.996, 1.032);
+  painted = mix(coolWash, warmWash, clamp(0.5 + broadWash * 0.95, 0.0, 1.0));
+  painted *= 1.0 + brush * 0.046 * uGStrength;
+  float pLum = dot(painted, vec3(0.2126, 0.7152, 0.0722));
+  painted = mix(vec3(pLum), painted, mix(0.87, 0.93, uGNightFactor));
 
-  // 5. Adjustable Watercolor Shadow Depth + Warm Sunlit Buttercream Lift
-  float shadowThreshHi = mix(0.36, 0.52, uGShadowDepth);
-  float shadowMask = 1.0 - smoothstep(0.06, shadowThreshHi, lum + brush * 0.05);
-  float shadowDarken = mix(1.02, 0.58, uGShadowDepth);
-  vec3 shadowCol = mix(painted * shadowDarken, uGShadowTint * (mix(0.76, 0.36, uGShadowDepth) + lum * 0.80), 0.42);
-  float shadowAmt = mix(0.20, 0.64, uGShadowDepth) * (1.0 + 0.14 * uGNightFactor);
+  // 5. Harmonious Watercolor Shadow Depth + Gentle Warm Cream Highlight Lift (zero harsh glare!)
+  float shadowThreshHi = mix(0.34, 0.48, uGShadowDepth);
+  float shadowMask = 1.0 - smoothstep(0.06, shadowThreshHi, lum + brush * 0.04);
+  float shadowDarken = mix(1.00, 0.68, uGShadowDepth);
+  vec3 shadowCol = mix(painted * shadowDarken, uGShadowTint * (mix(0.80, 0.46, uGShadowDepth) + lum * 0.82), 0.38);
+  float shadowAmt = mix(0.16, 0.50, uGShadowDepth) * (1.0 + 0.12 * uGNightFactor);
   painted = mix(painted, shadowCol, shadowMask * shadowAmt * uGStrength);
 
-  float hiMask = smoothstep(0.40, 0.96, lum + brush * 0.04);
-  painted = mix(painted, painted * uGHighlightTint, hiMask * 0.24 * (1.0 - uGNightFactor * 0.65) * uGStrength);
+  float hiMask = smoothstep(0.46, 1.02, lum + brush * 0.03);
+  painted = mix(painted, painted * uGHighlightTint, hiMask * 0.16 * (1.0 - uGNightFactor * 0.65) * uGStrength);
 
-  // 6. REAL BUILDING-TO-GROUND CONTACT AO (Ambient Occlusion on Ground/Sidewalks/Roads + Wall Bases!)
-  //    Uses exact local DEM ground elevation so it works on flat streets AND steep mountains/cliffs,
-  //    and NEVER darkens rooftops! Scales smoothly with the top-right Shadow Depth slider!
+  // 6. SOFT, GROUNDED BUILDING-TO-GROUND CONTACT AO (harmonious warm-slate occlusion, zero harsh ring!)
   if (uGBldgAOEnabled > 0.5) {
     vec2 aoUv = (wPos.xz - uGBldgBounds.xy) / uGBldgBounds.zw;
     if (aoUv.x >= 0.0 && aoUv.x <= 1.0 && aoUv.y >= 0.0 && aoUv.y <= 1.0) {
@@ -302,34 +302,30 @@ vec3 _applyGouachePaint(vec3 col, vec3 wPos) {
       float gndY = uGBldgElev.x + aoData.g * uGBldgElev.y;
       float hAbove = wPos.y - gndY;
 
-      // (a) Ground, sidewalk, plaza & road Contact AO right outside every building footprint!
       float isGroundSurf = smoothstep(0.42, 0.72, gNorm.y) * (1.0 - smoothstep(0.55, 1.35, hAbove)) * smoothstep(-1.4, -0.2, hAbove);
-      float tightCrease = 1.0 - smoothstep(0.0, 1.35, bDist);
-      float wideBounce  = 1.0 - smoothstep(0.0, 3.85, bDist);
-      float groundOcc   = clamp(tightCrease * 0.74 + wideBounce * 0.36, 0.0, 1.0) * isGroundSurf;
+      float tightCrease = 1.0 - smoothstep(0.0, 1.65, bDist);
+      float wideBounce  = 1.0 - smoothstep(0.0, 4.40, bDist);
+      float groundOcc   = clamp(tightCrease * 0.66 + wideBounce * 0.38, 0.0, 1.0) * isGroundSurf;
 
-      // (b) Vertical wall-base Contact AO right where walls meet terrain at ANY elevation!
       float isWallSurf = 1.0 - smoothstep(0.35, 0.70, abs(gNorm.y));
-      float nearFoot   = 1.0 - smoothstep(0.0, 1.20, max(0.0, hAbove));
-      float lowerWall  = 1.0 - smoothstep(0.0, 3.20, max(0.0, hAbove));
-      float nearBldg   = 1.0 - smoothstep(0.4, 2.2, bDist);
-      float wallOcc    = clamp(nearFoot * 0.68 + lowerWall * 0.34, 0.0, 1.0) * isWallSurf * nearBldg * smoothstep(-1.2, -0.1, hAbove);
+      float nearFoot   = 1.0 - smoothstep(0.0, 1.35, max(0.0, hAbove));
+      float lowerWall  = 1.0 - smoothstep(0.0, 3.40, max(0.0, hAbove));
+      float nearBldg   = 1.0 - smoothstep(0.4, 2.4, bDist);
+      float wallOcc    = clamp(nearFoot * 0.62 + lowerWall * 0.34, 0.0, 1.0) * isWallSurf * nearBldg * smoothstep(-1.2, -0.1, hAbove);
 
-      float totalAO = clamp(max(groundOcc, wallOcc * 0.85), 0.0, 1.0);
-      float aoStrength = mix(0.24, 0.68, uGShadowDepth) * (1.0 - uGNightFactor * 0.25);
-      // Cool watercolor indigo-slate contact occlusion (grounds buildings cleanly without muddy black!)
-      vec3 aoTint = mix(vec3(0.42, 0.50, 0.62), vec3(0.30, 0.38, 0.52), uGShadowDepth);
-      vec3 occluded = painted * mix(vec3(1.0), aoTint, totalAO * aoStrength);
-      painted = occluded;
+      float totalAO = clamp(max(groundOcc, wallOcc * 0.80), 0.0, 1.0);
+      float aoStrength = mix(0.16, 0.48, uGShadowDepth) * (1.0 - uGNightFactor * 0.25);
+      vec3 aoTint = mix(vec3(0.56, 0.60, 0.63), vec3(0.42, 0.48, 0.56), uGShadowDepth);
+      painted = painted * mix(vec3(1.0), aoTint, totalAO * aoStrength);
     }
   }
 
-  // 7. Crisp Sunlit Dry-Brush Rim Highlight on upward roof ridges & eaves
+  // 7. Delicate Sunlit Dry-Brush Rim Highlight on upward roof ridges & eaves
   vec3 viewDir = normalize(cameraPosition - wPos);
   float grazing = 1.0 - abs(dot(gNorm, viewDir));
-  float rimMask = smoothstep(0.62, 0.92, grazing) * smoothstep(0.25, 0.75, gNorm.y) * smoothstep(0.28, 0.75, lum);
-  float chalkBreak = smoothstep(0.32, 0.72, _gnoise(faceUV * 2.4 + vec2(3.1, 7.4)));
-  painted = mix(painted, mix(painted * 1.12, uGHighlightTint, 0.36), rimMask * chalkBreak * 0.38 * (1.0 - uGNightFactor * 0.75) * uGStrength);
+  float rimMask = smoothstep(0.64, 0.94, grazing) * smoothstep(0.28, 0.78, gNorm.y) * smoothstep(0.32, 0.78, lum);
+  float chalkBreak = smoothstep(0.34, 0.74, _gnoise(faceUV * 2.4 + vec2(3.1, 7.4)));
+  painted = mix(painted, mix(painted * 1.08, uGHighlightTint, 0.28), rimMask * chalkBreak * 0.26 * (1.0 - uGNightFactor * 0.75) * uGStrength);
 
   return painted;
 }

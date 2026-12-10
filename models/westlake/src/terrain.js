@@ -432,24 +432,24 @@ export function buildWestLakeTerrainAndWater(scene, gisData, spatialMask) {
            // Dry-brush paper tooth along gouache color transitions
            float dryTooth = (_mn(xz * 1.45) * 0.6 + _mn(xz * 3.8 + vec2(4.2, 9.1)) * 0.4) - 0.5;
 
-           // Posterized 3-band warm sunlit gouache meadow pools with frayed chalky brush edges!
-           float rawPatch = macroPatch * 0.65 + midBlotch * 0.35 + dryTooth * 0.14;
-           float bandLo = smoothstep(0.28, 0.44, rawPatch);
-           float bandHi = smoothstep(0.54, 0.70, rawPatch);
-           vec3 softSageShade   = vec3(0.76, 0.90, 0.84); // airy warm-teal sunlit shade (NEVER dark!)
-           vec3 midGouacheGreen = vec3(0.98, 1.02, 0.90); // bright opaque matte gouache meadow
-           vec3 sunlitHoneySage = vec3(1.18, 1.15, 0.88); // warm butter-sunlit clover & grass
+           // Soft low-contrast 3-band gouache meadow pools (harmonious with buildings & water!)
+           float rawPatch = macroPatch * 0.65 + midBlotch * 0.35 + dryTooth * 0.12;
+           float bandLo = smoothstep(0.28, 0.46, rawPatch);
+           float bandHi = smoothstep(0.54, 0.72, rawPatch);
+           vec3 softSageShade   = vec3(0.88, 0.94, 0.91);
+           vec3 midGouacheGreen = vec3(0.99, 1.01, 0.95);
+           vec3 sunlitHoneySage = vec3(1.07, 1.06, 0.94);
            vec3 meadowTex = mix(softSageShade, midGouacheGreen, bandLo);
            meadowTex = mix(meadowTex, sunlitHoneySage, bandHi);
 
-           // 2. Airy Layered Storybook Hill Silhouettes (soft luminous watercolor depth!)
+           // 2. Soft Airy Layered Storybook Hill Silhouettes
            float elevBand = elev + dryTooth * 1.5;
-           float eLow  = smoothstep(1.4, 4.5, elevBand);
-           float eMid  = smoothstep(7.2, 11.2, elevBand);
-           float eHigh = smoothstep(15.0, 21.5, elevBand);
-           vec3 demTint = mix(vec3(1.05, 1.03, 0.95), vec3(0.92, 0.98, 0.93), eLow);
-           demTint = mix(demTint, vec3(0.82, 0.92, 0.96), eMid);
-           demTint = mix(demTint, vec3(0.75, 0.87, 0.98), eHigh);
+           float eLow  = smoothstep(1.4, 4.8, elevBand);
+           float eMid  = smoothstep(7.2, 11.8, elevBand);
+           float eHigh = smoothstep(15.0, 22.0, elevBand);
+           vec3 demTint = mix(vec3(1.03, 1.02, 0.97), vec3(0.95, 0.98, 0.95), eLow);
+           demTint = mix(demTint, vec3(0.88, 0.94, 0.96), eMid);
+           demTint = mix(demTint, vec3(0.83, 0.91, 0.97), eHigh);
 
            // 3. Charming Hand-Drawn Diagonal Grass / Snow Hatch Strokes (echoing the reference's /// dashes!)
            vec2 hatchUv = vec2(xz.x * 0.82 + xz.y * 0.57, -xz.x * 0.57 + xz.y * 0.82);
@@ -462,13 +462,13 @@ export function buildWestLakeTerrainAndWater(scene, gisData, spatialMask) {
                           * step(0.52, hRnd) * hCluster;
            vec3 hatchCol = mix(vec3(0.56, 0.78, 0.82), vec3(0.76, 0.88, 0.94), uGNight);
 
-           // 4. Grounded Lakeside Embankment Edge (chalky gouache trim)
+           // 4. Wide, Smoothly Feathered Lakeside Embankment Gradient (0..10u soft watercolor taper!)
            vec2 suv = vec2((xz.x - uGShoreBounds.x) / uGShoreBounds.y, (xz.y - uGShoreBounds.z) / uGShoreBounds.w);
            float inlandD = texture2D(uGShoreTex, clamp(suv, 0.0, 1.0)).g * 24.0;
-           float bankRim = 1.0 - smoothstep(0.0, 2.4, inlandD + dryTooth * 1.1);
-           float shoreLush = 1.0 - smoothstep(0.0, 9.0, inlandD);
-           vec3 shoreTint = mix(vec3(1.0), vec3(0.90, 0.97, 0.94), shoreLush * 0.40);
-           shoreTint *= mix(vec3(1.0), vec3(0.85, 0.92, 0.90), bankRim * 0.45);
+           float bankRim = pow(1.0 - smoothstep(0.0, 10.0, inlandD + dryTooth * 1.4), 1.45);
+           float shoreLush = 1.0 - smoothstep(0.0, 17.5, inlandD);
+           vec3 shoreTint = mix(vec3(1.0), vec3(0.92, 0.97, 0.95), shoreLush * 0.30);
+           shoreTint *= mix(vec3(1.0), vec3(0.83, 0.89, 0.87), bankRim * 0.44);
 
            // 5. Clean silky gouache meadow wash (removed blocky pixel-grid grain!)
            vec3 finalMod = meadowTex * demTint * shoreTint;
@@ -581,16 +581,21 @@ export function buildWestLakeTerrainAndWater(scene, gisData, spatialMask) {
                           + dryGrain * 2.1;
              float animShore = max(0.0, rawShore + wobble);
 
-             // Posterized 3-step gouache water shelves frayed by dry-brush paper tooth!
-             float tMid  = smoothstep(2.8, 7.8, animShore);
-             float tDeep = smoothstep(11.5, 18.5, animShore);
+             // Wide, silky, smoothly-feathered pale watercolor bathymetry (harmonious with ground!)
+             float tMid  = smoothstep(0.0, 15.0, animShore);
+             float tDeep = smoothstep(10.0, 34.0, animShore);
              vec3 wCol = mix(uShoreCol, uShallow, tMid);
              wCol = mix(wCol, uDeep, tDeep);
 
-             // Broad drifting gouache pigment wash across the lake
+             // Wide, gentle feathered near-shore embankment shadow fading softly over 0..11u into pale water!
+             float bankWaterShade = pow(1.0 - smoothstep(0.0, 11.0, rawShore + wobble * 0.45), 1.55);
+             vec3 bankShadowTint = mix(uDeep * vec3(0.82, 0.90, 0.90), uShallow * vec3(0.84, 0.91, 0.90), 0.5);
+             wCol = mix(wCol, bankShadowTint, bankWaterShade * 0.34 * (1.0 - uWaterNight * 0.45));
+
+             // Soft drifting gouache pigment wash across the lake
              float wash = _wfbm(wp * 0.024 + vec2(uWaterTime * 0.015, -uWaterTime * 0.010));
-             float steppedWash = smoothstep(0.32, 0.68, wash + dryGrain * 0.14);
-             wCol *= mix(0.88, 1.09, steppedWash);
+             float steppedWash = smoothstep(0.30, 0.70, wash + dryGrain * 0.12);
+             wCol *= mix(0.95, 1.04, steppedWash);
 
              // 2. Expressive Dry-Brush Horizontal Gouache Water Strokes (matching the reference's chalky brush streaks!)
              vec2 bUv = vec2(wp.x * 0.96 + wp.y * 0.28, -wp.x * 0.28 + wp.y * 0.96);
@@ -622,19 +627,19 @@ export function buildWestLakeTerrainAndWater(scene, gisData, spatialMask) {
              float lightAmt = clamp((stroke1 * 0.74 + stroke2 * 0.52) * envLight * tooth, 0.0, 1.0) * openMask;
              float darkAmt  = clamp(strokeDark * envDark * tooth, 0.0, 1.0) * openMask;
 
-             vec3 deepInkCol = uDeep * vec3(0.76, 0.84, 0.92);
-             wCol = mix(wCol, deepInkCol, darkAmt * 0.36);
-             wCol = mix(wCol, uFoam, lightAmt * 0.44 * (1.0 - uWaterNight * 0.35));
+             vec3 deepInkCol = uDeep * vec3(0.86, 0.91, 0.96);
+             wCol = mix(wCol, deepInkCol, darkAmt * 0.22);
+             wCol = mix(wCol, uFoam, lightAmt * 0.32 * (1.0 - uWaterNight * 0.35));
 
-             // 3. Chalky Dry-Brush Shoreline Rim + Soft Gouache Lapping Bands!
+             // 3. Soft Feathered Shoreline Whisper + Delicate Lapping Ripples
              float nFlow1 = _wn(wp * 0.36 + vec2(uWaterTime * 0.20, uWaterTime * 0.13));
              float nFlow2 = _wn(wp * 0.75 + vec2(-uWaterTime * 0.15, uWaterTime * 0.22));
-             float crispBankRim = smoothstep(2.45, 0.0, rawShore + (nFlow2 - 0.5) * 1.15) * smoothstep(0.18, 0.76, nFlow2);
+             float crispBankRim = smoothstep(3.8, 0.0, rawShore + (nFlow2 - 0.5) * 1.4) * smoothstep(0.18, 0.76, nFlow2);
 
              float lap = sin(animShore * 1.55 - uWaterTime * 1.85 + nFlow1 * 1.5);
-             float lapBand = smoothstep(0.54, 0.90, lap) * (1.0 - smoothstep(1.2, 14.5, animShore)) * smoothstep(0.35, 1.3, animShore) * (0.45 + 0.55 * tooth);
+             float lapBand = smoothstep(0.56, 0.92, lap) * (1.0 - smoothstep(1.5, 16.5, animShore)) * smoothstep(0.45, 1.8, animShore) * (0.45 + 0.55 * tooth);
 
-             float foamAlpha = clamp(crispBankRim * 0.56 + lapBand * 0.32, 0.0, 0.66) * (1.0 - uWaterNight * 0.42);
+             float foamAlpha = clamp(crispBankRim * 0.26 + lapBand * 0.22, 0.0, 0.42) * (1.0 - uWaterNight * 0.45);
              wCol = mix(wCol, uFoam, foamAlpha);
 
              diffuseColor.rgb = wCol;

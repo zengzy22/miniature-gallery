@@ -146,17 +146,17 @@ export function applyOrganicMeadowShader(material, groundUniforms, opts = {}) {
            float midBlotch = _mfbm(xz * 0.165 + warp2 * 1.35);
 
            float patchMask = smoothstep(0.24, 0.78, macroPatch * 0.65 + midBlotch * 0.35);
-           vec3 coolMoss   = vec3(0.76, 0.90, 0.84);
-           vec3 warmSunlit = vec3(1.18, 1.15, 0.88);
+           vec3 coolMoss   = vec3(0.88, 0.94, 0.91);
+           vec3 warmSunlit = vec3(1.07, 1.06, 0.94);
            vec3 meadowTex  = mix(coolMoss, warmSunlit, patchMask);
            float lightWisp = smoothstep(0.58, 0.86, midBlotch);
-           meadowTex = mix(meadowTex, vec3(1.22, 1.18, 0.92), lightWisp * 0.34);
+           meadowTex = mix(meadowTex, vec3(1.10, 1.09, 0.96), lightWisp * 0.26);
 
-           // 2. DEM Elevation Hypsometric Color Layering (airy sunlit watercolor depth!)
+           // 2. Soft Airy DEM Elevation Color Layering
            float eLow  = smoothstep(0.2, ${(maxElev * 0.28).toFixed(2)}, elev);
            float eHigh = smoothstep(${(maxElev * 0.30).toFixed(2)}, ${maxElev.toFixed(2)}, elev);
-           vec3 demTint = mix(vec3(1.05, 1.04, 0.95), vec3(0.91, 0.97, 0.92), eLow);
-           demTint = mix(demTint, vec3(0.80, 0.90, 0.96), eHigh);
+           vec3 demTint = mix(vec3(1.03, 1.02, 0.97), vec3(0.95, 0.98, 0.95), eLow);
+           demTint = mix(demTint, vec3(0.86, 0.93, 0.97), eHigh);
 
            // 3. Charming Hand-Drawn Diagonal Grass Hatch Strokes (echoing storybook /// dashes!)
            vec2 hatchUv = vec2(xz.x * 0.82 + xz.y * 0.57, -xz.x * 0.57 + xz.y * 0.82);
@@ -175,10 +175,10 @@ export function applyOrganicMeadowShader(material, groundUniforms, opts = {}) {
              hasShoreTex
                ? `vec2 suv = vec2((xz.x - uGShoreBounds.x) / uGShoreBounds.y, (xz.y - uGShoreBounds.z) / uGShoreBounds.w);
                   float inlandD = texture2D(uGShoreTex, clamp(suv, 0.0, 1.0)).g * 24.0;
-                  float bankRim = 1.0 - smoothstep(0.0, 2.2, inlandD);
-                  float shoreLush = 1.0 - smoothstep(0.0, 8.5, inlandD);
-                  shoreTint = mix(vec3(1.0), vec3(0.90, 0.97, 0.94), shoreLush * 0.40);
-                  shoreTint *= mix(vec3(1.0), vec3(0.85, 0.92, 0.90), bankRim * 0.45);`
+                  float bankRim = pow(1.0 - smoothstep(0.0, 10.0, inlandD), 1.45);
+                  float shoreLush = 1.0 - smoothstep(0.0, 17.5, inlandD);
+                  shoreTint = mix(vec3(1.0), vec3(0.92, 0.97, 0.95), shoreLush * 0.30);
+                  shoreTint *= mix(vec3(1.0), vec3(0.83, 0.89, 0.87), bankRim * 0.44);`
                : ''
            }
 
@@ -263,13 +263,18 @@ export function applySketchWaterShader(material, waterUniforms, opts = {}) {
                         + (_wn(wp * 0.10 + vec2(uWaterTime * 0.11, -uWaterTime * 0.08)) - 0.5) * 1.35;
            float animShore = max(0.0, rawShore + wobble);
 
-           float tMid  = smoothstep(0.0, 8.5, animShore);
-           float tDeep = smoothstep(6.0, 26.0, animShore);
+           float tMid  = smoothstep(0.0, 15.0, animShore);
+           float tDeep = smoothstep(10.0, 34.0, animShore);
            vec3 wCol = mix(uShoreCol, uShallow, tMid);
            wCol = mix(wCol, uDeep, tDeep);
 
+           // Wide, smooth feathered near-shore embankment shadow fading gently over 0..11u into pale water!
+           float bankWaterShade = pow(1.0 - smoothstep(0.0, 11.0, rawShore + wobble * 0.45), 1.55);
+           vec3 bankShadowTint = mix(uDeep * vec3(0.82, 0.90, 0.90), uShallow * vec3(0.84, 0.91, 0.90), 0.5);
+           wCol = mix(wCol, bankShadowTint, bankWaterShade * 0.34 * (1.0 - uWaterNight * 0.45));
+
            float wash = _wfbm(wp * 0.022 + vec2(uWaterTime * 0.015, -uWaterTime * 0.010));
-           wCol *= mix(0.92, 1.07, smoothstep(0.25, 0.78, wash));
+           wCol *= mix(0.95, 1.04, smoothstep(0.25, 0.78, wash));
 
            // 2. Intermittent Hand-Sketched Dry-Brush / Pencil Water Ripples (ZERO Voronoi!)
            vec2 bUv = vec2(wp.x * 0.96 + wp.y * 0.28, -wp.x * 0.28 + wp.y * 0.96);
@@ -300,19 +305,19 @@ export function applySketchWaterShader(material, waterUniforms, opts = {}) {
            float lightAmt = clamp((stroke1 * 0.68 + stroke2 * 0.48) * envLight * tooth, 0.0, 1.0) * openMask;
            float darkAmt  = clamp(strokeDark * envDark * tooth, 0.0, 1.0) * openMask;
 
-           vec3 deepInkCol = uDeep * vec3(0.66, 0.74, 0.84);
-           wCol = mix(wCol, deepInkCol, darkAmt * 0.42 * (1.0 - uWaterNight * 0.35));
-           wCol = mix(wCol, uFoam, lightAmt * 0.33 * (1.0 - uWaterNight * 0.58));
+           vec3 deepInkCol = uDeep * vec3(0.86, 0.91, 0.96);
+           wCol = mix(wCol, deepInkCol, darkAmt * 0.22 * (1.0 - uWaterNight * 0.35));
+           wCol = mix(wCol, uFoam, lightAmt * 0.28 * (1.0 - uWaterNight * 0.58));
 
-           // 3. Crisp pale shoreline trim + 1.5x wider gentle fading shore micro-waves
+           // 3. Soft feathered shoreline whisper + gentle fading shore micro-waves
            float nFlow1 = _wn(wp * 0.38 + vec2(uWaterTime * 0.20, uWaterTime * 0.13));
            float nFlow2 = _wn(wp * 0.68 + vec2(-uWaterTime * 0.15, uWaterTime * 0.22));
-           float crispBankRim = smoothstep(2.15, 0.0, rawShore + (nFlow2 - 0.5) * 0.45);
+           float crispBankRim = smoothstep(3.8, 0.0, rawShore + (nFlow2 - 0.5) * 0.9);
 
            float lap = sin(animShore * 1.60 - uWaterTime * 1.9 + nFlow1 * 1.4);
-           float lapBand = smoothstep(0.60, 0.95, lap) * (1.0 - smoothstep(1.2, 14.25, animShore)) * smoothstep(0.30, 1.2, animShore);
+           float lapBand = smoothstep(0.60, 0.95, lap) * (1.0 - smoothstep(1.5, 16.5, animShore)) * smoothstep(0.45, 1.8, animShore);
 
-           float foamAlpha = clamp(crispBankRim * 0.44 + lapBand * 0.26, 0.0, 0.56) * (1.0 - uWaterNight * 0.60);
+           float foamAlpha = clamp(crispBankRim * 0.26 + lapBand * 0.20, 0.0, 0.40) * (1.0 - uWaterNight * 0.60);
            wCol = mix(wCol, uFoam, foamAlpha);
 
            diffuseColor.rgb = wCol;

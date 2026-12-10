@@ -179,8 +179,8 @@ async function initWorld() {
     mobileUX?.syncThemeColor(state.skyBg);
 
     sunLight.color.copy(state.sunColor);
-    const fillScale = THREE.MathUtils.lerp(1.18, 0.34, shadowDepth);
-    const sunBoost = THREE.MathUtils.lerp(0.92, 1.38, shadowDepth);
+    const fillScale = THREE.MathUtils.lerp(1.14, 0.46, shadowDepth);
+    const sunBoost = THREE.MathUtils.lerp(0.90, 1.16, shadowDepth);
     sunLight.intensity = state.sunIntensity * sunBoost;
     sunLight.position.copy(state.sunPos).multiplyScalar(1.35).add(sunLight.target.position);
 
