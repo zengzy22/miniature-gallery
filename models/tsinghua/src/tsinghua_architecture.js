@@ -212,15 +212,15 @@ export function buildTsinghuaArchitecture(scene, gisData, spatialMask, anchors) 
     );
 
   // Strictly Velvety-Matte Tsinghua Material Palette
-  const redBrickMat = makeMatte('#a84d3d', { roughness: 0.92, threshold: 0.44 });      // 清华老红砖
-  const zijingBrickMat = makeMatte('#c27756', { roughness: 0.91, threshold: 0.44 });   // 紫荆公寓标志性暖陶红砖
-  const warmBrickMat = makeMatte('#ba6e55', { roughness: 0.91, threshold: 0.44 });     // 现代红砖学院楼
-  const limestoneMat = makeMatte('#ede6d8', { roughness: 0.90, threshold: 0.42 });     // 白玉/灰岩线脚与女儿墙
-  const buffStoneMat = makeMatte('#ddd2bf', { roughness: 0.90, threshold: 0.42 });     // 主楼/现代米灰石材
-  const slateRoofMat = makeMatte('#545d68', { roughness: 0.91, threshold: 0.26 });     // 哑光深灰坡顶
-  const gravelRoofMat = makeMatte('#8a8e94', { roughness: 0.93, threshold: 0.34 });    // 哑光屋顶砾石平顶
-  const skylightMat = makeMatte('#8ba7bd', { roughness: 0.84, threshold: 0.30 });      // 哑光玻璃采光顶
-  const verdigrisDomeMat = makeMatte('#4f7c70', { roughness: 0.88, threshold: 0.28 }); // 大礼堂哑光铜绿穹顶
+  const redBrickMat = makeMatte('#c25f4c', { roughness: 0.92, threshold: 0.44 });      // 清华暖阳老红砖
+  const zijingBrickMat = makeMatte('#d68964', { roughness: 0.91, threshold: 0.44 });   // 紫荆公寓暖陶红砖
+  const warmBrickMat = makeMatte('#ce7e62', { roughness: 0.91, threshold: 0.44 });     // 现代红砖学院楼
+  const limestoneMat = makeMatte('#f5ede0', { roughness: 0.90, threshold: 0.42 });     // 暖奶油白玉线脚
+  const buffStoneMat = makeMatte('#eadcc8', { roughness: 0.90, threshold: 0.42 });     // 主楼暖米灰石材
+  const slateRoofMat = makeMatte('#6d7b8a', { roughness: 0.91, threshold: 0.26 });     // 通透绘本青灰坡顶
+  const gravelRoofMat = makeMatte('#b0a193', { roughness: 0.93, threshold: 0.34 });    // 暖砂砾石平顶
+  const skylightMat = makeMatte('#9ec0d6', { roughness: 0.84, threshold: 0.30 });      // 晴空采光顶
+  const verdigrisDomeMat = makeMatte('#5c9686', { roughness: 0.88, threshold: 0.28 }); // 大礼堂治愈铜绿穹顶
   const heroNightLights = [pal.glow];
 
   // =========================================================================

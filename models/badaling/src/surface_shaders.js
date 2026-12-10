@@ -146,19 +146,30 @@ export function applyOrganicMeadowShader(material, groundUniforms, opts = {}) {
            float midBlotch = _mfbm(xz * 0.165 + warp2 * 1.35);
 
            float patchMask = smoothstep(0.24, 0.78, macroPatch * 0.65 + midBlotch * 0.35);
-           vec3 coolMoss   = vec3(0.62, 0.78, 0.72);
-           vec3 warmSunlit = vec3(1.22, 1.18, 0.84);
+           vec3 coolMoss   = vec3(0.76, 0.90, 0.84);
+           vec3 warmSunlit = vec3(1.18, 1.15, 0.88);
            vec3 meadowTex  = mix(coolMoss, warmSunlit, patchMask);
            float lightWisp = smoothstep(0.58, 0.86, midBlotch);
-           meadowTex = mix(meadowTex, vec3(1.26, 1.22, 0.90), lightWisp * 0.36);
+           meadowTex = mix(meadowTex, vec3(1.22, 1.18, 0.92), lightWisp * 0.34);
 
-           // 2. DEM Elevation Hypsometric Color Layering
+           // 2. DEM Elevation Hypsometric Color Layering (airy sunlit watercolor depth!)
            float eLow  = smoothstep(0.2, ${(maxElev * 0.28).toFixed(2)}, elev);
            float eHigh = smoothstep(${(maxElev * 0.30).toFixed(2)}, ${maxElev.toFixed(2)}, elev);
-           vec3 demTint = mix(vec3(1.04, 1.04, 0.94), vec3(0.86, 0.94, 0.86), eLow);
-           demTint = mix(demTint, vec3(0.76, 0.87, 0.89), eHigh);
+           vec3 demTint = mix(vec3(1.05, 1.04, 0.95), vec3(0.91, 0.97, 0.92), eLow);
+           demTint = mix(demTint, vec3(0.80, 0.90, 0.96), eHigh);
 
-           // 3. Grounded Lakeside Moss & Embankment Edge
+           // 3. Charming Hand-Drawn Diagonal Grass Hatch Strokes (echoing storybook /// dashes!)
+           vec2 hatchUv = vec2(xz.x * 0.82 + xz.y * 0.57, -xz.x * 0.57 + xz.y * 0.82);
+           vec2 hCell = floor(hatchUv * vec2(0.75, 0.24));
+           vec2 hLoc  = fract(hatchUv * vec2(0.75, 0.24));
+           float hRnd = _mh(hCell);
+           float hCluster = smoothstep(0.56, 0.80, _mn(xz * 0.095 + vec2(3.1, 7.4)));
+           float dashLine = smoothstep(0.14, 0.02, abs(hLoc.x - 0.5 - (hLoc.y - 0.5) * 0.25))
+                          * smoothstep(0.08, 0.22, hLoc.y) * smoothstep(0.92, 0.72, hLoc.y)
+                          * step(0.54, hRnd) * hCluster;
+           vec3 hatchCol = mix(vec3(0.58, 0.80, 0.84), vec3(0.76, 0.88, 0.94), uGNight);
+
+           // 4. Grounded Lakeside Moss & Embankment Edge
            vec3 shoreTint = vec3(1.0);
            ${
              hasShoreTex
@@ -166,19 +177,15 @@ export function applyOrganicMeadowShader(material, groundUniforms, opts = {}) {
                   float inlandD = texture2D(uGShoreTex, clamp(suv, 0.0, 1.0)).g * 24.0;
                   float bankRim = 1.0 - smoothstep(0.0, 2.2, inlandD);
                   float shoreLush = 1.0 - smoothstep(0.0, 8.5, inlandD);
-                  shoreTint = mix(vec3(1.0), vec3(0.86, 0.94, 0.88), shoreLush * 0.45);
-                  shoreTint *= mix(vec3(1.0), vec3(0.78, 0.86, 0.82), bankRim * 0.55);`
+                  shoreTint = mix(vec3(1.0), vec3(0.90, 0.97, 0.94), shoreLush * 0.40);
+                  shoreTint *= mix(vec3(1.0), vec3(0.85, 0.92, 0.90), bankRim * 0.45);`
                : ''
            }
 
-           // 4. Tactile Vintage Paper / Analog Photo Film Grain across the entire lawn!
-           float g1 = _mh(floor(xz * 1.9)) - 0.5;
-           float g2 = _mh(floor(xz * 4.6) + vec2(37.1, 11.7)) - 0.5;
-           float filmGrain = (g1 * 0.55 + g2 * 0.45) * 0.13;
-           vec3 grainTint = vec3(1.0 + filmGrain * 1.06, 1.0 + filmGrain * 1.0, 1.0 + filmGrain * 0.86);
-
-           vec3 finalMod = meadowTex * demTint * shoreTint * grainTint;
+           // 5. Clean silky gouache meadow wash (removed blocky pixel-grid grain!)
+           vec3 finalMod = meadowTex * demTint * shoreTint;
            diffuseColor.rgb *= mix(finalMod, vec3(1.0), uGNight * 0.48);
+           diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * hatchCol, dashLine * 0.42);
          }`
       );
   };
@@ -353,10 +360,11 @@ export function applyArchGroundAOShader(material, opts = {}) {
         `#include <color_fragment>
          {
            float blk = _ah(floor(vArchPos.xz * 0.085)) - 0.5;
-           vec3 varTint = vec3(1.0 + blk * 0.07, 1.0 + blk * 0.055, 1.0 + blk * 0.03);
-           float baseAO = mix(0.84, 1.0, smoothstep(${baseY.toFixed(2)}, ${(baseY + heightSpan).toFixed(2)}, vArchPos.y));
+           float blk2 = _ah(floor(vArchPos.xz * 0.085) + vec2(17.3, 9.1)) - 0.5;
+           vec3 varTint = vec3(1.0 + blk * 0.10 + blk2 * 0.04, 1.0 + blk * 0.07 - blk2 * 0.02, 1.0 + blk * 0.03 - blk2 * 0.05);
+           float baseAO = mix(0.90, 1.0, smoothstep(${baseY.toFixed(2)}, ${(baseY + heightSpan).toFixed(2)}, vArchPos.y));
            float wallWeight = 1.0 - smoothstep(0.65, 0.92, abs(vArchNorm.y));
-           diffuseColor.rgb *= varTint * mix(1.0, baseAO, wallWeight * 0.85);
+           diffuseColor.rgb *= varTint * mix(1.0, baseAO, wallWeight * 0.80);
          }`
       );
   };
@@ -402,7 +410,7 @@ export function createWindFoliageMat(windUniforms, applySnowCoatingFn) {
         `#include <color_fragment>
          {
            float aoT = smoothstep(-1.05, 0.95, vCanopyY);
-           vec3 canopyAO = mix(vec3(0.68, 0.79, 0.77), vec3(1.06, 1.04, 0.94), aoT);
+           vec3 canopyAO = mix(vec3(0.76, 0.89, 0.86), vec3(1.08, 1.06, 0.94), aoT);
            diffuseColor.rgb *= canopyAO;
          }`
       );
@@ -421,10 +429,10 @@ export function createContactShadowTexture() {
   c.width = 64; c.height = 64;
   const ctx = c.getContext('2d');
   const g = ctx.createRadialGradient(32, 32, 2, 32, 32, 31);
-  g.addColorStop(0.0, 'rgba(26, 52, 36, 0.44)');
-  g.addColorStop(0.48, 'rgba(30, 58, 38, 0.24)');
-  g.addColorStop(0.82, 'rgba(34, 62, 42, 0.06)');
-  g.addColorStop(1.0, 'rgba(34, 62, 42, 0.0)');
+  g.addColorStop(0.0, 'rgba(54, 86, 74, 0.30)');
+  g.addColorStop(0.48, 'rgba(58, 92, 78, 0.16)');
+  g.addColorStop(0.82, 'rgba(64, 96, 82, 0.05)');
+  g.addColorStop(1.0, 'rgba(64, 96, 82, 0.0)');
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, 64, 64);
   const tex = new THREE.CanvasTexture(c);

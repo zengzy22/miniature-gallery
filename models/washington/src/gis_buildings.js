@@ -658,7 +658,7 @@ export function buildGisBuildings(scene, gisData, spatialMask = null) {
 
   const roofDeckMat = applySnowCoating(
     new THREE.MeshStandardMaterial({
-      color: new THREE.Color('#8e9196'),
+      color: new THREE.Color('#b4a496'),
       roughness: 0.94,
       flatShading: true,
     }),
@@ -667,7 +667,7 @@ export function buildGisBuildings(scene, gisData, spatialMask = null) {
 
   const terracottaRoofMat = applySnowCoating(
     new THREE.MeshStandardMaterial({
-      color: new THREE.Color('#b66a52'), // Iconic Federal Triangle terracotta roofs!
+      color: new THREE.Color('#cc7a5c'), // Iconic Federal Triangle terracotta roofs!
       roughness: 0.85,
       flatShading: true,
     }),
@@ -676,7 +676,7 @@ export function buildGisBuildings(scene, gisData, spatialMask = null) {
 
   const slateRoofMat = applySnowCoating(
     new THREE.MeshStandardMaterial({
-      color: new THREE.Color('#5a6572'), // Classic Beaux-Arts mansard slate!
+      color: new THREE.Color('#707f8f'), // Classic Beaux-Arts mansard slate!
       roughness: 0.86,
       flatShading: true,
     }),
@@ -685,7 +685,7 @@ export function buildGisBuildings(scene, gisData, spatialMask = null) {
 
   const copperDomeMat = applySnowCoating(
     new THREE.MeshStandardMaterial({
-      color: new THREE.Color('#7ca398'),
+      color: new THREE.Color('#8bb8aa'),
       roughness: 0.72,
       metalness: 0.14,
       flatShading: true,
@@ -695,7 +695,7 @@ export function buildGisBuildings(scene, gisData, spatialMask = null) {
 
   const bronzeCoronaMat = applySnowCoating(
     new THREE.MeshStandardMaterial({
-      color: new THREE.Color('#8e6447'),
+      color: new THREE.Color('#a67958'),
       roughness: 0.76,
       metalness: 0.18,
       flatShading: true,
@@ -705,7 +705,7 @@ export function buildGisBuildings(scene, gisData, spatialMask = null) {
 
   const skylightMat = applySnowCoating(
     new THREE.MeshStandardMaterial({
-      color: new THREE.Color('#5a758c'),
+      color: new THREE.Color('#7190ab'),
       emissive: new THREE.Color('#ffca7a'),
       emissiveIntensity: 0.04,
       roughness: 0.25,

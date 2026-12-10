@@ -90,26 +90,26 @@ export function createChineseMattePalette(applySnowCoatingFn = null) {
   };
 
   return {
-    marble: wrap('#eae4d7', { roughness: 0.92, threshold: 0.44 }),       // 汉白玉 (Soft Matte Stone)
-    bluestone: wrap('#828b93', { roughness: 0.93, threshold: 0.40 }),    // 艾叶青石 / 青砖
-    cityBrick: wrap('#757b82', { roughness: 0.94, threshold: 0.42 }),    // 古城墙青灰砖
-    plasterWhite: wrap('#e4ded1', { roughness: 0.94, threshold: 0.48 }), // 温润江南粉墙白 (杜绝刺眼塑料纯白!)
-    crimson: wrap('#b04c42', { roughness: 0.92, threshold: 0.50 }),      // 宫廷哑光朱红
-    deepRed: wrap('#8c3b34', { roughness: 0.94, threshold: 0.52 }),      // 暗朱红柱廊
-    woodChestnut: wrap('#634739', { roughness: 0.92, threshold: 0.50 }), // 江南栗壳木柱/梁枋
-    cobaltTile: wrap('#345e8f', { roughness: 0.90, threshold: 0.24 }),   // 宝蓝哑光琉璃瓦
-    cobaltRidge: wrap('#416d9e', { roughness: 0.88, threshold: 0.32 }),  // 宝蓝哑光脊饰
-    imperialYellow: wrap('#cfa34c', { roughness: 0.89, threshold: 0.26 }), // 明黄哑光琉璃瓦
-    jadeTile: wrap('#3b7360', { roughness: 0.90, threshold: 0.24 }),     // 翡翠绿哑光琉璃瓦
-    greyTile: wrap('#68707a', { roughness: 0.92, threshold: 0.26 }),     // 温润哑光灰筒瓦
-    inkTile: wrap('#565e68', { roughness: 0.93, threshold: 0.26 }),      // 江南风化黛瓦 (柔和瓦灰，杜绝死黑!)
-    teal: wrap('#387272', { roughness: 0.91, threshold: 0.48 }),         // 青绿哑光和玺彩画斗拱
-    gold: wrap('#dbb560', { roughness: 0.85, metalness: 0.03, threshold: 0.56 }),   // 柔哑矿物鎏金
-    bronze: wrap('#665947', { roughness: 0.88, metalness: 0.04, threshold: 0.50 }), // 哑光青铜
+    marble: wrap('#f7efe0', { roughness: 0.92, threshold: 0.44 }),       // 暖奶油汉白玉
+    bluestone: wrap('#96a3ad', { roughness: 0.93, threshold: 0.40 }),    // 晴朗青蓝石
+    cityBrick: wrap('#8f969c', { roughness: 0.94, threshold: 0.42 }),    // 柔和青灰砖
+    plasterWhite: wrap('#f6edd9', { roughness: 0.94, threshold: 0.48 }), // 暖阳绘本江南奶油粉墙
+    crimson: wrap('#cf604e', { roughness: 0.92, threshold: 0.50 }),      // 治愈珊瑚朱红
+    deepRed: wrap('#a84d3f', { roughness: 0.94, threshold: 0.52 }),      // 暖赤陶柱廊
+    woodChestnut: wrap('#825e48', { roughness: 0.92, threshold: 0.50 }), // 暖蜂蜜栗木
+    cobaltTile: wrap('#497bb2', { roughness: 0.90, threshold: 0.24 }),   // 晴空宝蓝琉璃瓦
+    cobaltRidge: wrap('#588ac2', { roughness: 0.88, threshold: 0.32 }),  // 浅宝蓝脊饰
+    imperialYellow: wrap('#e4b85b', { roughness: 0.89, threshold: 0.26 }), // 暖蜜黄琉璃瓦
+    jadeTile: wrap('#529980', { roughness: 0.90, threshold: 0.24 }),     // 嫩青瓷琉璃瓦
+    greyTile: wrap('#7e8d9c', { roughness: 0.92, threshold: 0.26 }),     // 柔和晴灰筒瓦
+    inkTile: wrap('#687787', { roughness: 0.93, threshold: 0.26 }),      // 通透水彩黛蓝瓦（绝不发黑！）
+    teal: wrap('#4f9490', { roughness: 0.91, threshold: 0.48 }),         // 治愈青绿斗拱
+    gold: wrap('#eed074', { roughness: 0.85, metalness: 0.03, threshold: 0.56 }),   // 暖阳鎏金
+    bronze: wrap('#967352', { roughness: 0.88, metalness: 0.04, threshold: 0.50 }), // 暖古铜
     glow: new THREE.MeshStandardMaterial({
-      color: '#73533b',
-      emissive: '#ffbc54',
-      emissiveIntensity: 0.12,
+      color: '#8f6948',
+      emissive: '#ffca66',
+      emissiveIntensity: 0.18,
       roughness: 0.88,
       metalness: 0.0,
     }),

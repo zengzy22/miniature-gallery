@@ -13,6 +13,8 @@ import { buildPropsBoatsAndWalker } from './props.js';
 import { buildDriftingClouds } from './clouds.js';
 import { createLandmarkLabels } from './labels.js';
 import { createTiltShiftShader } from './tiltshift.js';
+import { createGouachePostShader } from './gouache_pass.js';
+import { GOUACHE_UNIFORMS } from './gouache_shader.js';
 import { createDioramaSoundscape } from './soundscape.js';
 import { setupMobileUX } from './mobile_ux.js';
 import { createAtmosphereController, STYLE_META, SEASON_META, formatClock } from './seasons.js';
@@ -66,7 +68,7 @@ controls.screenSpacePanning = false;
 const sunLight = new THREE.DirectionalLight('#fff5e0', 2.8);
 sunLight.position.set(160, 210, 110);
 sunLight.castShadow = true;
-sunLight.shadow.mapSize.set(4096, 4096);
+sunLight.shadow.mapSize.set(2048, 2048);
 sunLight.shadow.camera.near = 20;
 sunLight.shadow.camera.far = 1100;
 const shadowBound = 340;
@@ -86,16 +88,30 @@ const ambientLight = new THREE.AmbientLight('#c6ddf5', 0.26);
 scene.add(ambientLight);
 
 // 2-Pass Elliptical Optical Tilt-Shift Post-Processing
-const composer = new EffectComposer(renderer);
-composer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+const initDpr = Math.min(window.devicePixelRatio, 2);
+const composerRT = new THREE.WebGLRenderTarget(
+  Math.max(1, Math.round(window.innerWidth * initDpr)),
+  Math.max(1, Math.round(window.innerHeight * initDpr)),
+  { type: THREE.HalfFloatType, samples: renderer.capabilities.isWebGL2 ? 4 : 0 }
+);
+const composer = new EffectComposer(renderer, composerRT);
+composer.setPixelRatio(initDpr);
 composer.setSize(window.innerWidth, window.innerHeight);
+
 const renderPass = new RenderPass(scene, camera);
 const outputPass = new OutputPass();
+const gouachePass = new ShaderPass(createGouachePostShader());
 const tiltShiftH = new ShaderPass(createTiltShiftShader(false));
 const tiltShiftV = new ShaderPass(createTiltShiftShader(true));
+tiltShiftH.enabled = false;
+tiltShiftV.enabled = false;
+tiltShiftH.uniforms.uEnabled.value = 0.0;
+tiltShiftV.uniforms.uEnabled.value = 0.0;
 
 function syncPostResolution(w = window.innerWidth, h = window.innerHeight) {
   const dpr = renderer.getPixelRatio();
+  gouachePass.uniforms.uResolution.value.set(w * dpr, h * dpr);
+  gouachePass.uniforms.uCssRes.value.set(w, h);
   tiltShiftH.uniforms.uResolution.value.set(w * dpr, h * dpr);
   tiltShiftV.uniforms.uResolution.value.set(w * dpr, h * dpr);
 }
@@ -103,6 +119,7 @@ syncPostResolution();
 
 composer.addPass(renderPass);
 composer.addPass(outputPass);
+composer.addPass(gouachePass);
 composer.addPass(tiltShiftH);
 composer.addPass(tiltShiftV);
 
@@ -167,38 +184,42 @@ async function initWorld() {
 
     SNOW_UNIFORMS.uSnowAmount.value = state.weights[3];
     SNOW_UNIFORMS.uSnowColor.value.copy(state.snowTint);
+    GOUACHE_UNIFORMS.uNightFactor.value = state.nightFactor;
+    gouachePass.uniforms.uNight.value = state.nightFactor;
 
     terrain.updateSeason(state);
     vegetation.updateSeason(state);
   }
   applyAtmosphereState(atmosphere.state);
 
-  let activeCamMode = 'overview';
+  let activeCamMode = 'walker';
   let camTransition = null;
   const prevWalkerPos = new THREE.Vector3();
   let hasPrevWalker = false;
 
   function setCameraMode(mode, instant = false) {
     activeCamMode = mode;
+    controls.enablePan = mode !== 'walker';
     document.querySelectorAll('[data-cam]').forEach((btn) => btn.classList.toggle('active', btn.dataset.cam === mode));
 
     if (mode === 'walker') {
       hasPrevWalker = false;
-      const endTarget = props.walkerPosition.clone().add(new THREE.Vector3(0, 2.8, 0));
+      const endTarget = props.walkerPosition.clone().add(new THREE.Vector3(0, 2.4, 0));
       const endPos = endTarget.clone().add(ISO_OFFSET);
-      const endZoom = 2.65;
+      const endZoom = 1.28;
       if (instant) {
-        camera.position.copy(endPos); controls.target.copy(endTarget); camera.zoom = endZoom; camera.updateProjectionMatrix(); camTransition = null; return;
+        camera.position.copy(endPos); controls.target.copy(endTarget); camera.zoom = endZoom; camera.updateProjectionMatrix(); controls.update(); camTransition = null; return;
       }
       camTransition = { startPos: camera.position.clone(), startTarget: controls.target.clone(), startZoom: camera.zoom, endPos, endTarget, endZoom, t: 0 };
     } else if (CAMERA_PRESETS[mode]) {
       const preset = CAMERA_PRESETS[mode];
       if (instant) {
-        camera.position.copy(preset.pos); controls.target.copy(preset.target); camera.zoom = preset.zoom; camera.updateProjectionMatrix(); camTransition = null; return;
+        camera.position.copy(preset.pos); controls.target.copy(preset.target); camera.zoom = preset.zoom; camera.updateProjectionMatrix(); controls.update(); camTransition = null; return;
       }
       camTransition = { startPos: camera.position.clone(), startTarget: controls.target.clone(), startZoom: camera.zoom, endPos: preset.pos.clone(), endTarget: preset.target.clone(), endZoom: preset.zoom, t: 0 };
     }
   }
+  setCameraMode('walker', true);
   controls.addEventListener('start', () => { camTransition = null; });
 
   // UI Bindings
@@ -254,7 +275,7 @@ async function initWorld() {
     });
   }
 
-  let showLabels = true, tiltShiftEnabled = true, autoCycleTime = false, immersiveMode = false;
+  let showLabels = true, tiltShiftEnabled = false, autoCycleTime = false, immersiveMode = false;
   const setMenuOpen = (open) => { dropdownEl.classList.toggle('open', open); btnMenu.setAttribute('aria-expanded', String(open)); };
   btnMenu.addEventListener('click', (e) => { e.stopPropagation(); setMenuOpen(!dropdownEl.classList.contains('open')); });
   document.addEventListener('click', (e) => { if (!menuRootEl.contains(e.target)) setMenuOpen(false); });
@@ -303,7 +324,19 @@ async function initWorld() {
     syncPostResolution,
     getMapBounds: () => mapBounds,
     onFocusPoint: (pt, nextZoom) => {
-      activeCamMode = 'free';
+      if (activeCamMode === 'walker') {
+        camTransition = {
+          startPos: camera.position.clone(),
+          startTarget: controls.target.clone(),
+          startZoom: camera.zoom,
+          endPos: camera.position.clone(),
+          endTarget: controls.target.clone(),
+          endZoom: nextZoom,
+          t: 0,
+        };
+        return;
+      }
+      setCameraMode('free');
       const offset = camera.position.clone().sub(controls.target);
       camTransition = {
         startPos: camera.position.clone(),
@@ -357,7 +390,13 @@ async function initWorld() {
 
   document.querySelectorAll('[data-style]').forEach((btn) => btn.addEventListener('click', () => selectStyle(btn.dataset.style)));
   document.querySelectorAll('[data-season]').forEach((btn) => btn.addEventListener('click', () => selectSeason(btn.dataset.season)));
-  document.querySelectorAll('[data-cam]').forEach((btn) => btn.addEventListener('click', () => { setCameraMode(btn.dataset.cam); setMenuOpen(false); }));
+  document.querySelectorAll('[data-cam]').forEach((btn) =>
+    btn.addEventListener('click', () => {
+      const m = btn.dataset.cam;
+      setCameraMode(m === 'walker' && activeCamMode === 'walker' ? 'free' : m);
+      setMenuOpen(false);
+    })
+  );
 
   timeSliderEl.addEventListener('input', () => {
     autoCycleTime = false; btnPlayTime.classList.remove('playing'); btnPlayTime.textContent = '▶';
@@ -375,6 +414,8 @@ async function initWorld() {
   });
   btnTiltShift.addEventListener('click', () => {
     tiltShiftEnabled = !tiltShiftEnabled; btnTiltShift.classList.toggle('active', tiltShiftEnabled);
+    tiltShiftH.enabled = tiltShiftEnabled;
+    tiltShiftV.enabled = tiltShiftEnabled;
     tiltShiftH.uniforms.uEnabled.value = tiltShiftEnabled ? 1.0 : 0.0;
     tiltShiftV.uniforms.uEnabled.value = tiltShiftEnabled ? 1.0 : 0.0;
   });
@@ -398,6 +439,9 @@ async function initWorld() {
 
   const timer = new THREE.Timer();
   timer.connect(document);
+  const _camRight = new THREE.Vector3();
+  const _camUp = new THREE.Vector3();
+  const _camFwd = new THREE.Vector3();
   const walkerDelta = new THREE.Vector3();
 
   function animate() {
@@ -436,10 +480,15 @@ async function initWorld() {
         camTransition = null; prevWalkerPos.copy(props.walkerPosition); hasPrevWalker = true;
       }
     } else if (activeCamMode === 'walker') {
-      if (hasPrevWalker) {
-        walkerDelta.subVectors(props.walkerPosition, prevWalkerPos);
-        camera.position.add(walkerDelta); controls.target.add(walkerDelta);
-      }
+      const desiredX = THREE.MathUtils.clamp(props.walkerPosition.x, mapBounds.minX + 125, mapBounds.maxX - 125);
+      const desiredZ = THREE.MathUtils.clamp(props.walkerPosition.z, mapBounds.minZ + 115, mapBounds.maxZ - 115);
+      const desiredY = THREE.MathUtils.clamp(props.walkerPosition.y + 2.4, 1.5, 42);
+      const smooth = Math.min(1, dt * 7.5);
+      const dx = (desiredX - controls.target.x) * smooth;
+      const dy = (desiredY - controls.target.y) * smooth;
+      const dz = (desiredZ - controls.target.z) * smooth;
+      controls.target.x += dx; controls.target.y += dy; controls.target.z += dz;
+      camera.position.x += dx; camera.position.y += dy; camera.position.z += dz;
       prevWalkerPos.copy(props.walkerPosition); hasPrevWalker = true;
     }
 
@@ -455,6 +504,12 @@ async function initWorld() {
     }
 
     controls.update();
+    camera.matrixWorld.extractBasis(_camRight, _camUp, _camFwd);
+    const _pxPerWorld = (window.innerHeight * camera.zoom) / (2 * ISO_FRUSTUM_HALF_H);
+    gouachePass.uniforms.uPanOffset.value.set(
+      controls.target.dot(_camRight) * _pxPerWorld,
+      controls.target.dot(_camUp) * _pxPerWorld
+    );
     landmarkLabels.update(camera, atmosphere.state);
     composer.render();
   }

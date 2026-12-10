@@ -173,7 +173,7 @@ function injectWindSway(material, timeUniform, strength = 0.24) {
         `#include <color_fragment>
          {
            float aoT = smoothstep(-1.05, 0.95, vCanopyY);
-           diffuseColor.rgb *= mix(vec3(0.68, 0.79, 0.77), vec3(1.06, 1.04, 0.94), aoT);
+           diffuseColor.rgb *= mix(vec3(0.76, 0.89, 0.86), vec3(1.06, 1.04, 0.94), aoT);
          }`
       );
   };

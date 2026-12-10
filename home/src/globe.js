@@ -808,10 +808,10 @@ export function createGlobe(container, markers, { onSelect, onDragStart, cluster
   // Smooth Mobile-Ready OrbitControls
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true;
-  controls.dampingFactor = isTouch ? 0.075 : 0.065;
+  controls.dampingFactor = isTouch ? 0.085 : 0.065;
   controls.enablePan = false;
-  controls.rotateSpeed = isTouch ? 0.62 : 0.56;
-  controls.zoomSpeed = isTouch ? 0.92 : 0.68;
+  controls.rotateSpeed = isTouch ? 1.12 : 0.56;
+  controls.zoomSpeed = isTouch ? 1.45 : 0.68;
   controls.minPolarAngle = 0.22;
   controls.maxPolarAngle = Math.PI - 0.22;
   controls.touches = {

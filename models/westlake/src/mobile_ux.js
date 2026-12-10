@@ -52,10 +52,11 @@ export function setupMobileUX({
   controls.screenSpacePanning = false;
   controls.enableDamping = true;
   if (isTouch) {
-    controls.rotateSpeed = 0.72;
-    controls.panSpeed = 1.18;
-    controls.zoomSpeed = 1.15;
-    controls.dampingFactor = 0.08;
+    // Snappy, responsive 1:1 fingertip feel on narrow portrait mobile viewports!
+    controls.rotateSpeed = 1.38;
+    controls.panSpeed = 1.65;
+    controls.zoomSpeed = 1.68;
+    controls.dampingFactor = 0.095;
   }
 
   // Ensure crisp Retina quality while preventing thermal throttling on 3x mobile GPUs
@@ -114,8 +115,8 @@ export function setupMobileUX({
   document.addEventListener('gesturechange', preventGesture, { passive: false });
   document.addEventListener('gestureend', preventGesture, { passive: false });
 
-  // Prevent touch drag on bottom time slider or UI bars from bubbling into the 3D canvas
-  for (const sel of ['.bottom-controls', '.corner-controls']) {
+  // Prevent touch drag on interactive UI controls (NEVER on invisible container wrappers!) from leaking to canvas
+  for (const sel of ['.season-pill', '.time-pill', '.dropdown-panel', '.corner-bar']) {
     const el = document.querySelector(sel);
     if (!el) continue;
     el.addEventListener('touchstart', (e) => e.stopPropagation(), { passive: true });

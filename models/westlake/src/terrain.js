@@ -424,50 +424,60 @@ export function buildWestLakeTerrainAndWater(scene, gisData, spatialMask) {
            vec2 xz = vMeadowPos.xz;
            float elev = max(0.0, vMeadowPos.y - 2.2);
 
-           // 1. Domain-Warped Irregular Cloud-Like Meadow Texture across the ENTIRE green surface!
-           //    (Focus Walk style: unmistakably visible organic sunlit/shaded painterly grass patches!)
-           vec2 warp1 = vec2(_mfbm(xz * 0.048 + vec2(1.7, 9.2)), _mfbm(xz * 0.048 + vec2(8.3, 2.8))) - 0.5;
-           float macroPatch = _mfbm(xz * 0.068 + warp1 * 1.95);
-           // Secondary mid-scale irregular organic turf blotches (4-9u scale, covers all flat parks & hills!)
+           // 1. Hand-Painted Gouache Storybook Hills & Meadows (stepped dry-brush color pools!)
+           vec2 warp1 = vec2(_mfbm(xz * 0.044 + vec2(1.7, 9.2)), _mfbm(xz * 0.044 + vec2(8.3, 2.8))) - 0.5;
+           float macroPatch = _mfbm(xz * 0.062 + warp1 * 1.9);
            vec2 warp2 = vec2(_mn(xz * 0.14), _mn(xz * 0.14 + vec2(5.1, 3.4))) - 0.5;
            float midBlotch = _mfbm(xz * 0.165 + warp2 * 1.35);
+           // Dry-brush paper tooth along gouache color transitions
+           float dryTooth = (_mn(xz * 1.45) * 0.6 + _mn(xz * 3.8 + vec2(4.2, 9.1)) * 0.4) - 0.5;
 
-           // Rich, clearly readable tonal & hue swing in linear space (AgX friendly!)
-           float patchMask = smoothstep(0.24, 0.78, macroPatch * 0.65 + midBlotch * 0.35);
-           vec3 coolMoss   = vec3(0.62, 0.78, 0.72); // deeper cool shaded moss/clover glades
-           vec3 warmSunlit = vec3(1.22, 1.18, 0.84); // warm sunlit olive-yellow grass patches
-           vec3 meadowTex  = mix(coolMoss, warmSunlit, patchMask);
+           // Posterized 3-band warm sunlit gouache meadow pools with frayed chalky brush edges!
+           float rawPatch = macroPatch * 0.65 + midBlotch * 0.35 + dryTooth * 0.14;
+           float bandLo = smoothstep(0.28, 0.44, rawPatch);
+           float bandHi = smoothstep(0.54, 0.70, rawPatch);
+           vec3 softSageShade   = vec3(0.76, 0.90, 0.84); // airy warm-teal sunlit shade (NEVER dark!)
+           vec3 midGouacheGreen = vec3(0.98, 1.02, 0.90); // bright opaque matte gouache meadow
+           vec3 sunlitHoneySage = vec3(1.18, 1.15, 0.88); // warm butter-sunlit clover & grass
+           vec3 meadowTex = mix(softSageShade, midGouacheGreen, bandLo);
+           meadowTex = mix(meadowTex, sunlitHoneySage, bandHi);
 
-           // Soft irregular lighter meadow wisps (dry sunlit clover/grass veins)
-           float lightWisp = smoothstep(0.58, 0.86, midBlotch);
-           meadowTex = mix(meadowTex, vec3(1.26, 1.22, 0.90), lightWisp * 0.36);
+           // 2. Airy Layered Storybook Hill Silhouettes (soft luminous watercolor depth!)
+           float elevBand = elev + dryTooth * 1.5;
+           float eLow  = smoothstep(1.4, 4.5, elevBand);
+           float eMid  = smoothstep(7.2, 11.2, elevBand);
+           float eHigh = smoothstep(15.0, 21.5, elevBand);
+           vec3 demTint = mix(vec3(1.05, 1.03, 0.95), vec3(0.92, 0.98, 0.93), eLow);
+           demTint = mix(demTint, vec3(0.82, 0.92, 0.96), eMid);
+           demTint = mix(demTint, vec3(0.75, 0.87, 0.98), eHigh);
 
-           // 2. DEM Elevation Hypsometric Color Layering (湖畔暖嫩绿 -> 山麓浓苔绿 -> 山巅苍松微冷)
-           float eLow  = smoothstep(0.2, 6.8, elev);
-           float eHigh = smoothstep(7.5, 25.0, elev);
-           vec3 demTint = mix(vec3(1.04, 1.04, 0.94), vec3(0.86, 0.94, 0.86), eLow);
-           demTint = mix(demTint, vec3(0.76, 0.87, 0.89), eHigh);
+           // 3. Charming Hand-Drawn Diagonal Grass / Snow Hatch Strokes (echoing the reference's /// dashes!)
+           vec2 hatchUv = vec2(xz.x * 0.82 + xz.y * 0.57, -xz.x * 0.57 + xz.y * 0.82);
+           vec2 hCell = floor(hatchUv * vec2(0.75, 0.24));
+           vec2 hLoc  = fract(hatchUv * vec2(0.75, 0.24));
+           float hRnd = _mh(hCell);
+           float hCluster = smoothstep(0.54, 0.78, _mn(xz * 0.095 + vec2(3.1, 7.4)));
+           float dashLine = smoothstep(0.14, 0.02, abs(hLoc.x - 0.5 - (hLoc.y - 0.5) * 0.25))
+                          * smoothstep(0.08, 0.22, hLoc.y) * smoothstep(0.92, 0.72, hLoc.y)
+                          * step(0.52, hRnd) * hCluster;
+           vec3 hatchCol = mix(vec3(0.56, 0.78, 0.82), vec3(0.76, 0.88, 0.94), uGNight);
 
-           // 3. Grounded Lakeside Moss & Embankment Edge
+           // 4. Grounded Lakeside Embankment Edge (chalky gouache trim)
            vec2 suv = vec2((xz.x - uGShoreBounds.x) / uGShoreBounds.y, (xz.y - uGShoreBounds.z) / uGShoreBounds.w);
            float inlandD = texture2D(uGShoreTex, clamp(suv, 0.0, 1.0)).g * 24.0;
-           float bankRim = 1.0 - smoothstep(0.0, 2.2, inlandD);
-           float shoreLush = 1.0 - smoothstep(0.0, 8.5, inlandD);
-           vec3 shoreTint = mix(vec3(1.0), vec3(0.86, 0.94, 0.88), shoreLush * 0.45);
-           shoreTint *= mix(vec3(1.0), vec3(0.78, 0.86, 0.82), bankRim * 0.55);
+           float bankRim = 1.0 - smoothstep(0.0, 2.4, inlandD + dryTooth * 1.1);
+           float shoreLush = 1.0 - smoothstep(0.0, 9.0, inlandD);
+           vec3 shoreTint = mix(vec3(1.0), vec3(0.90, 0.97, 0.94), shoreLush * 0.40);
+           shoreTint *= mix(vec3(1.0), vec3(0.85, 0.92, 0.90), bankRim * 0.45);
 
-           // 4. Tactile Vintage Paper / Analog Photo Film Grain across the entire lawn!
-           float g1 = _mh(floor(xz * 1.9)) - 0.5;
-           float g2 = _mh(floor(xz * 4.6) + vec2(37.1, 11.7)) - 0.5;
-           float filmGrain = (g1 * 0.55 + g2 * 0.45) * 0.13;
-           vec3 grainTint = vec3(1.0 + filmGrain * 1.06, 1.0 + filmGrain * 1.0, 1.0 + filmGrain * 0.86);
-
-           vec3 finalMod = meadowTex * demTint * shoreTint * grainTint;
-           diffuseColor.rgb *= mix(finalMod, vec3(1.0), uGNight * 0.48);
+           // 5. Clean silky gouache meadow wash (removed blocky pixel-grid grain!)
+           vec3 finalMod = meadowTex * demTint * shoreTint;
+           diffuseColor.rgb *= mix(finalMod, mix(vec3(0.85, 0.94, 1.08), finalMod, 0.55), uGNight * 0.55);
+           diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * hatchCol, dashLine * 0.46);
          }`
       );
   };
-  baseGroundMat.customProgramCacheKey = () => 'westlake-organic-meadow-v5';
+  baseGroundMat.customProgramCacheKey = () => 'westlake-gouache-meadow-v1';
 
   const groundMat = applySnowCoating(baseGroundMat, { pattern: 'pavement', coverage: 0.92, threshold: 0.44 });
   const groundMesh = new THREE.Mesh(nonIdxGround, groundMat);
@@ -505,7 +515,7 @@ export function buildWestLakeTerrainAndWater(scene, gisData, spatialMask) {
   const waterGeo = buildWaterGeometry(gisData.waters, bnds);
   if (waterGeo) {
     const rawWaterMat = new THREE.MeshStandardMaterial({
-      color: '#5c8ca3', roughness: 0.44, metalness: 0.02, flatShading: false,
+      color: '#346ea3', roughness: 0.84, metalness: 0.0, flatShading: false,
     });
     rawWaterMat.onBeforeCompile = (shader) => {
       shader.uniforms.uWaterTime = waterUniforms.uTime;
@@ -563,69 +573,68 @@ export function buildWestLakeTerrainAndWater(scene, gisData, spatialMask) {
              vec2 wuv = vec2((wp.x - uWShoreBounds.x) / uWShoreBounds.y, (wp.y - uWShoreBounds.z) / uWShoreBounds.w);
              float rawShore = texture2D(uWShoreTex, clamp(wuv, 0.0, 1.0)).r * 48.0;
 
-             // 1. Soft breathing shoreline depth gradient halo + serene low-saturation misty slate-blue lake!
+             // 1. Stepped Gouache Watercolor Bathymetry (chalky dry-brush transition bands!)
+             float dryGrain = (_wn(wp * 0.85) * 0.55 + _wn(wp * 2.4 + vec2(7.3, 3.1)) * 0.45) - 0.5;
              float wobble = sin(wp.x * 0.08 + uWaterTime * 0.82) * 0.52
                           + cos(wp.y * 0.075 - uWaterTime * 0.74) * 0.52
-                          + (_wn(wp * 0.10 + vec2(uWaterTime * 0.11, -uWaterTime * 0.08)) - 0.5) * 1.35;
+                          + (_wn(wp * 0.10 + vec2(uWaterTime * 0.11, -uWaterTime * 0.08)) - 0.5) * 1.55
+                          + dryGrain * 2.1;
              float animShore = max(0.0, rawShore + wobble);
 
-             float tMid  = smoothstep(0.0, 8.5, animShore);
-             float tDeep = smoothstep(6.0, 26.0, animShore);
+             // Posterized 3-step gouache water shelves frayed by dry-brush paper tooth!
+             float tMid  = smoothstep(2.8, 7.8, animShore);
+             float tDeep = smoothstep(11.5, 18.5, animShore);
              vec3 wCol = mix(uShoreCol, uShallow, tMid);
              wCol = mix(wCol, uDeep, tDeep);
 
-             // Subtle drifting watercolor wash depth undulation across the open lake (深浅柔和流动变化!)
-             float wash = _wfbm(wp * 0.022 + vec2(uWaterTime * 0.015, -uWaterTime * 0.010));
-             wCol *= mix(0.92, 1.07, smoothstep(0.25, 0.78, wash));
+             // Broad drifting gouache pigment wash across the lake
+             float wash = _wfbm(wp * 0.024 + vec2(uWaterTime * 0.015, -uWaterTime * 0.010));
+             float steppedWash = smoothstep(0.32, 0.68, wash + dryGrain * 0.14);
+             wCol *= mix(0.88, 1.09, steppedWash);
 
-             // 2. Intermittent Hand-Sketched Dry-Brush / Pencil Water Ripples (素描感 + 1.5倍覆盖比例 + 深浅变化且会动!)
-             // Rotate along gentle lake breeze direction
+             // 2. Expressive Dry-Brush Horizontal Gouache Water Strokes (matching the reference's chalky brush streaks!)
              vec2 bUv = vec2(wp.x * 0.96 + wp.y * 0.28, -wp.x * 0.28 + wp.y * 0.96);
-             // Organic wavy warp so strokes look hand-drawn, NEVER rigid parallel bars or polygons!
-             float wWarp = (_wfbm(bUv * 0.055 + vec2(uWaterTime * 0.05, -uWaterTime * 0.03)) - 0.5) * 3.2;
+             float wWarp = (_wfbm(bUv * 0.055 + vec2(uWaterTime * 0.05, -uWaterTime * 0.03)) - 0.5) * 3.0;
 
-             // Slowly drifting & breathing breeze envelopes (~1.5x broader active coverage while preserving calm mirror pockets!)
-             float envLight = smoothstep(0.27, 0.72,
-               _wfbm(wp * 0.021 + vec2(uWaterTime * 0.032, -uWaterTime * 0.018))
+             float envLight = smoothstep(0.24, 0.68,
+               _wfbm(wp * 0.022 + vec2(uWaterTime * 0.032, -uWaterTime * 0.018))
                + sin(uWaterTime * 0.45 + wp.x * 0.014 - wp.y * 0.011) * 0.16);
-             float envDark = smoothstep(0.24, 0.70,
+             float envDark = smoothstep(0.22, 0.68,
                _wfbm(wp * 0.026 + vec2(-uWaterTime * 0.024, uWaterTime * 0.022) + vec2(17.3, 4.8))
                + cos(uWaterTime * 0.38 + wp.y * 0.016 + wp.x * 0.009) * 0.16);
 
-             // Fine graphite / dry watercolor-paper tooth grain for authentic hand-sketched feel!
-             float tooth = 0.65 + 0.55 * _wn(bUv * vec2(0.85, 2.6) + vec2(uWaterTime * 0.12, 0.0));
-             float openMask = smoothstep(1.8, 7.5, rawShore);
+             // Coarse chalky dry-brush bristle tooth!
+             float tooth = smoothstep(0.22, 0.78, _wn(bUv * vec2(0.75, 2.5) + vec2(uWaterTime * 0.10, 0.0)));
+             float openMask = smoothstep(1.8, 7.2, rawShore);
 
-             // Layer A: Delicate tapered sunlit pencil highlight strokes (浅色素描水波笔触)
-             vec2 sUv1 = vec2(bUv.x * 0.105 + uWaterTime * 0.065, bUv.y * 0.52 + wWarp);
-             float dash1 = smoothstep(0.24, 0.68, _wn(vec2(sUv1.x * 0.85, floor(sUv1.y * 0.75) * 1.9 + sUv1.y * 0.25)));
-             float stroke1 = smoothstep(0.68, 0.95, sin(sUv1.y * 3.14159 + _wn(sUv1 * 1.3) * 2.4)) * dash1;
-             // Secondary finer overlapping cross-sketch wisps
-             vec2 sUv2 = vec2(bUv.x * 0.16 - uWaterTime * 0.045, bUv.y * 0.78 - wWarp * 0.7);
-             float dash2 = smoothstep(0.28, 0.74, _wn(sUv2 * vec2(0.9, 0.45) + vec2(5.2, 8.7)));
-             float stroke2 = smoothstep(0.72, 0.96, cos(sUv2.y * 3.14159 + _wn(sUv2 * 1.5) * 2.0)) * dash2;
+             vec2 sUv1 = vec2(bUv.x * 0.095 + uWaterTime * 0.062, bUv.y * 0.48 + wWarp);
+             float dash1 = smoothstep(0.22, 0.64, _wn(vec2(sUv1.x * 0.82, floor(sUv1.y * 0.72) * 1.9 + sUv1.y * 0.25)));
+             float stroke1 = smoothstep(0.60, 0.92, sin(sUv1.y * 3.14159 + _wn(sUv1 * 1.3) * 2.4)) * dash1;
 
-             // Layer B: Deeper slate-indigo shadow strokes (深色水影素描笔触, creates genuine light/dark depth!)
-             vec2 sUvD = vec2(bUv.x * 0.092 + uWaterTime * 0.042 + 7.4, bUv.y * 0.46 + wWarp * 0.85 + 1.3);
-             float dashD = smoothstep(0.24, 0.68, _wn(sUvD * vec2(0.75, 0.55)));
-             float strokeDark = smoothstep(0.62, 0.94, sin(sUvD.y * 3.14159 + _wn(sUvD * 1.2) * 2.6)) * dashD;
+             vec2 sUv2 = vec2(bUv.x * 0.15 - uWaterTime * 0.045, bUv.y * 0.72 - wWarp * 0.7);
+             float dash2 = smoothstep(0.26, 0.70, _wn(sUv2 * vec2(0.9, 0.45) + vec2(5.2, 8.7)));
+             float stroke2 = smoothstep(0.66, 0.94, cos(sUv2.y * 3.14159 + _wn(sUv2 * 1.5) * 2.0)) * dash2;
 
-             float lightAmt = clamp((stroke1 * 0.68 + stroke2 * 0.48) * envLight * tooth, 0.0, 1.0) * openMask;
+             vec2 sUvD = vec2(bUv.x * 0.088 + uWaterTime * 0.042 + 7.4, bUv.y * 0.42 + wWarp * 0.85 + 1.3);
+             float dashD = smoothstep(0.22, 0.66, _wn(sUvD * vec2(0.75, 0.55)));
+             float strokeDark = smoothstep(0.56, 0.90, sin(sUvD.y * 3.14159 + _wn(sUvD * 1.2) * 2.6)) * dashD;
+
+             float lightAmt = clamp((stroke1 * 0.74 + stroke2 * 0.52) * envLight * tooth, 0.0, 1.0) * openMask;
              float darkAmt  = clamp(strokeDark * envDark * tooth, 0.0, 1.0) * openMask;
 
-             vec3 deepInkCol = uDeep * vec3(0.66, 0.74, 0.84);
-             wCol = mix(wCol, deepInkCol, darkAmt * 0.42 * (1.0 - uWaterNight * 0.35));
-             wCol = mix(wCol, uFoam, lightAmt * 0.33 * (1.0 - uWaterNight * 0.58));
+             vec3 deepInkCol = uDeep * vec3(0.76, 0.84, 0.92);
+             wCol = mix(wCol, deepInkCol, darkAmt * 0.36);
+             wCol = mix(wCol, uFoam, lightAmt * 0.44 * (1.0 - uWaterNight * 0.35));
 
-             // 3. Crisp, clean narrow pale shoreline edge + 1.5x wider gentle fading shore micro-waves!
-             float nFlow1 = _wn(wp * 0.38 + vec2(uWaterTime * 0.20, uWaterTime * 0.13));
-             float nFlow2 = _wn(wp * 0.68 + vec2(-uWaterTime * 0.15, uWaterTime * 0.22));
-             float crispBankRim = smoothstep(2.15, 0.0, rawShore + (nFlow2 - 0.5) * 0.45);
+             // 3. Chalky Dry-Brush Shoreline Rim + Soft Gouache Lapping Bands!
+             float nFlow1 = _wn(wp * 0.36 + vec2(uWaterTime * 0.20, uWaterTime * 0.13));
+             float nFlow2 = _wn(wp * 0.75 + vec2(-uWaterTime * 0.15, uWaterTime * 0.22));
+             float crispBankRim = smoothstep(2.45, 0.0, rawShore + (nFlow2 - 0.5) * 1.15) * smoothstep(0.18, 0.76, nFlow2);
 
-             float lap = sin(animShore * 1.60 - uWaterTime * 1.9 + nFlow1 * 1.4);
-             float lapBand = smoothstep(0.60, 0.95, lap) * (1.0 - smoothstep(1.2, 14.25, animShore)) * smoothstep(0.30, 1.2, animShore);
+             float lap = sin(animShore * 1.55 - uWaterTime * 1.85 + nFlow1 * 1.5);
+             float lapBand = smoothstep(0.54, 0.90, lap) * (1.0 - smoothstep(1.2, 14.5, animShore)) * smoothstep(0.35, 1.3, animShore) * (0.45 + 0.55 * tooth);
 
-             float foamAlpha = clamp(crispBankRim * 0.44 + lapBand * 0.26, 0.0, 0.56) * (1.0 - uWaterNight * 0.60);
+             float foamAlpha = clamp(crispBankRim * 0.56 + lapBand * 0.32, 0.0, 0.66) * (1.0 - uWaterNight * 0.42);
              wCol = mix(wCol, uFoam, foamAlpha);
 
              diffuseColor.rgb = wCol;

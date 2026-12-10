@@ -138,13 +138,14 @@ export function buildWestLakeArchitecture(scene, gisData, spatialMask, anchors) 
             '#include <color_fragment>',
             `#include <color_fragment>
              {
-               // Subtle per-building handmade plaster tint variation (+-3.5%)
+               // Warm storybook per-building hand-tinted pastel plaster variation (cream / peach / butter / linen!)
                float blk = _ah(floor(vArchPos.xz * 0.085)) - 0.5;
-               vec3 varTint = vec3(1.0 + blk * 0.07, 1.0 + blk * 0.055, 1.0 + blk * 0.03);
-               // Soft ground-foot & under-eave contact AO (grounds buildings into earth without heavy SSAO!)
-               float baseAO = mix(0.84, 1.0, smoothstep(2.2, 4.6, vArchPos.y));
+               float blk2 = _ah(floor(vArchPos.xz * 0.085) + vec2(17.3, 9.1)) - 0.5;
+               vec3 varTint = vec3(1.0 + blk * 0.10 + blk2 * 0.04, 1.0 + blk * 0.07 - blk2 * 0.02, 1.0 + blk * 0.03 - blk2 * 0.05);
+               // Gentle airy ground-foot contact shading (warm & luminous, never dark!)
+               float baseAO = mix(0.90, 1.0, smoothstep(2.2, 4.6, vArchPos.y));
                float wallWeight = 1.0 - smoothstep(0.65, 0.92, abs(vArchNorm.y));
-               diffuseColor.rgb *= varTint * mix(1.0, baseAO, wallWeight * 0.85);
+               diffuseColor.rgb *= varTint * mix(1.0, baseAO, wallWeight * 0.80);
              }`
           );
       };
@@ -157,15 +158,15 @@ export function buildWestLakeArchitecture(scene, gisData, spatialMask, anchors) 
     });
   };
 
-  // Strictly Velvety-Matte West Lake Material Palette (soft paper/plaster tones, zero pure white/black!)
-  const bronzeRoofMat = makeMatte('#96734e', { roughness: 0.90, threshold: 0.26 });   // 雷峰塔温润古铜哑光檐瓦
-  const baochuStoneMat = makeMatte('#c8bda8', { roughness: 0.93, threshold: 0.42 }); // 保俶塔古砖石色
-  const jiangnanWallMat = makeMatte('#e2dcd0', { roughness: 0.94, threshold: 0.48, groundAO: true, aoKey: 'jn' });
-  const limestoneMat = makeMatte('#dfd8cb', { roughness: 0.93, threshold: 0.42, groundAO: true, aoKey: 'lm' });
-  const buffStoneMat = makeMatte('#d1c7b6', { roughness: 0.93, threshold: 0.42, groundAO: true, aoKey: 'bf' });
-  const modernSlateMat = makeMatte('#a2a9b2', { roughness: 0.93, threshold: 0.42, groundAO: true, aoKey: 'sl' });
-  const gravelRoofMat = makeMatte('#888d92', { roughness: 0.94, threshold: 0.34 });
-  const skylightMat = makeMatte('#89a1b5', { roughness: 0.88, threshold: 0.30 });
+  // Warm Healing Storybook West Lake Material Palette (sunlit cream, biscuit, terracotta & pastel slate!)
+  const bronzeRoofMat = makeMatte('#ba8856', { roughness: 0.90, threshold: 0.26 });   // 雷峰塔暖阳蜂蜜古铜檐瓦
+  const baochuStoneMat = makeMatte('#e2d4bc', { roughness: 0.93, threshold: 0.42 }); // 保俶塔暖砂岩色
+  const jiangnanWallMat = makeMatte('#f6eddc', { roughness: 0.94, threshold: 0.48, groundAO: true, aoKey: 'jn' });
+  const limestoneMat = makeMatte('#f2e6d2', { roughness: 0.93, threshold: 0.42, groundAO: true, aoKey: 'lm' });
+  const buffStoneMat = makeMatte('#e8d8bf', { roughness: 0.93, threshold: 0.42, groundAO: true, aoKey: 'bf' });
+  const modernSlateMat = makeMatte('#bcc8d2', { roughness: 0.93, threshold: 0.42, groundAO: true, aoKey: 'sl' });
+  const gravelRoofMat = makeMatte('#b4a292', { roughness: 0.94, threshold: 0.34 });
+  const skylightMat = makeMatte('#a2c7dc', { roughness: 0.88, threshold: 0.30 });
   const heroNightLights = [pal.glow];
 
   // =========================================================================

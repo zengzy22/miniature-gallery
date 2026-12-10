@@ -66,6 +66,7 @@ for (const location of locations) {
   pinBtn.setAttribute('aria-label', location.name);
   pinBtn.setAttribute('aria-pressed', 'false');
   pinBtn.tabIndex = -1;
+  pinBtn.innerHTML = location.iconSvg || '';
   markerEl.append(pinBtn);
   markerLayerEl.append(markerEl);
 
@@ -226,7 +227,7 @@ function openClusterPopover(cluster, width, height) {
     btn.type = 'button';
     btn.className = 'cluster-item';
     btn.setAttribute('aria-pressed', String(active?.slug === item.slug));
-    btn.innerHTML = `<span class="cluster-item-dot" style="background:${item.color}"></span><span>${item.name}</span>`;
+    btn.innerHTML = `<span class="cluster-item-icon" style="color:var(--marker-red)">${item.iconSvg || ''}</span><span>${item.name}</span>`;
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
       closeClusterPopover();

@@ -39,15 +39,18 @@ function createWindFoliageMat(windUniforms) {
     shader.uniforms.uWindTime = windUniforms.time;
     shader.uniforms.uWindStrength = windUniforms.strength;
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', `#include <common>\nuniform float uWindTime;\nuniform float uWindStrength;\nvarying float vCanopyY;`)
+      .replace('#include <common>', `#include <common>\nuniform float uWindTime;\nuniform float uWindStrength;\nvarying float vCanopyY;\nvarying vec3 vCanopyWPos;`)
       .replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
          vCanopyY = position.y;
+         vec4 _cwp = vec4(transformed, 1.0);
          vec3 instW = vec3(0.0);
          #ifdef USE_INSTANCING
+           _cwp = instanceMatrix * _cwp;
            instW = vec3(instanceMatrix[3][0], instanceMatrix[3][1], instanceMatrix[3][2]);
          #endif
+         vCanopyWPos = (modelMatrix * _cwp).xyz;
          // Rolling lakeside wind gusts + lively visible canopy sway (readable from overview & close-up!)
          float gust = 0.55 + 0.55 * sin(uWindTime * 0.72 + instW.x * 0.022 + instW.z * 0.018);
          float tipW = smoothstep(-0.95, 0.85, position.y);
@@ -59,19 +62,36 @@ function createWindFoliageMat(windUniforms) {
          transformed.y -= abs(sw) * 0.14;`
       );
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying float vCanopyY;`)
+      .replace(
+        '#include <common>',
+        `#include <common>
+         varying float vCanopyY;
+         varying vec3 vCanopyWPos;
+         float _fgh(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+         float _fgn(vec2 p) {
+           vec2 i = floor(p), f = fract(p);
+           f = f * f * (3.0 - 2.0 * f);
+           return mix(mix(_fgh(i), _fgh(i + vec2(1.0, 0.0)), f.x),
+                      mix(_fgh(i + vec2(0.0, 1.0)), _fgh(i + vec2(1.0, 1.0)), f.x), f.y);
+         }`
+      )
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
          {
-           // Zero-cost vertical canopy AO: cool deep moss underside -> warm sunlit paper-matte top!
-           float aoT = smoothstep(-1.05, 0.95, vCanopyY);
-           vec3 canopyAO = mix(vec3(0.68, 0.79, 0.77), vec3(1.06, 1.04, 0.94), aoT);
-           diffuseColor.rgb *= canopyAO;
+           // World-locked warm healing gouache canopy brushwork (ZERO screen-space overlay!)
+           float dab = _fgn(vCanopyWPos.xz * 1.15 + vec2(vCanopyWPos.y * 0.9, 2.3));
+           float bristle = _fgn(vec2(vCanopyWPos.x * 2.8 + vCanopyWPos.z * 1.4, vCanopyWPos.y * 3.2));
+           float tooth = (dab * 0.55 + bristle * 0.45 - 0.5) * 0.48;
+           float stepCrown = smoothstep(-0.28, 0.24, vCanopyY + tooth);
+           float hiCap = smoothstep(0.38, 0.86, vCanopyY + tooth * 0.72);
+           vec3 gouacheShade = mix(vec3(0.76, 0.89, 0.86), vec3(1.06, 1.05, 0.94), stepCrown);
+           gouacheShade = mix(gouacheShade, vec3(1.18, 1.15, 0.95), hiCap * 0.42);
+           diffuseColor.rgb *= gouacheShade;
          }`
       );
   };
-  baseMat.customProgramCacheKey = () => 'westlake-ao-wind-foliage-v2';
+  baseMat.customProgramCacheKey = () => 'westlake-gouache-wind-foliage-v1';
 
   return applySnowCoating(baseMat, { pattern: 'foliage', coverage: 0.85, threshold: 0.28 });
 }
@@ -81,10 +101,10 @@ function createContactShadowTexture() {
   c.width = 64; c.height = 64;
   const ctx = c.getContext('2d');
   const g = ctx.createRadialGradient(32, 32, 2, 32, 32, 31);
-  g.addColorStop(0.0, 'rgba(26, 52, 36, 0.44)');
-  g.addColorStop(0.48, 'rgba(30, 58, 38, 0.24)');
-  g.addColorStop(0.82, 'rgba(34, 62, 42, 0.06)');
-  g.addColorStop(1.0, 'rgba(34, 62, 42, 0.0)');
+  g.addColorStop(0.0, 'rgba(54, 86, 74, 0.32)');
+  g.addColorStop(0.48, 'rgba(58, 92, 78, 0.17)');
+  g.addColorStop(0.82, 'rgba(64, 96, 82, 0.05)');
+  g.addColorStop(1.0, 'rgba(64, 96, 82, 0.0)');
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, 64, 64);
   const tex = new THREE.CanvasTexture(c);
