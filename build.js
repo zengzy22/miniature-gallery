@@ -1,9 +1,10 @@
 import { execFileSync } from 'node:child_process';
-import { rmSync } from 'node:fs';
+import { cpSync, existsSync, rmSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 const vite = resolve('node_modules/vite/bin/vite.js');
 const output = resolve('dist');
+const sharedAudio = resolve('models/westlake/public/audio');
 const models = [
   'washington',
   'badaling',
@@ -27,5 +28,9 @@ function build(root, base, outDir) {
 rmSync(output, { recursive: true, force: true });
 build('home', '/', output);
 for (const model of models) {
-  build(`models/${model}`, `/${model}/`, resolve(output, model));
+  const outDir = resolve(output, model);
+  build(`models/${model}`, `/${model}/`, outDir);
+  if (existsSync(sharedAudio)) {
+    cpSync(sharedAudio, resolve(outDir, 'audio'), { recursive: true });
+  }
 }

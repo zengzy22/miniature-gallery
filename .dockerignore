@@ -2,3 +2,16 @@ node_modules
 dist
 .git
 .DS_Store
+design-demos
+HANDOFF.md
+models/badaling/public/audio
+models/hallstatt/public/audio
+models/ine/public/audio
+models/reine/public/audio
+models/santorini/public/audio
+models/shirakawago/public/audio
+models/tiantan/public/audio
+models/tsinghua/public/audio
+models/washington/public/audio
+models/xingping/public/audio
+models/*/scripts
