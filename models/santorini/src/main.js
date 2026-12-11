@@ -7,7 +7,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
 import { STYLE_META, createAtmosphereController, formatClock } from './seasons.js';
-import { SNOW_UNIFORMS, BOUNDARY_UNIFORMS } from './snow.js';
+import { SNOW_UNIFORMS, BOUNDARY_UNIFORMS, ensureSceneBoundaryFade } from './snow.js';
 import { buildSantoriniTerrainAndWater, buildSpatialMask, getGroundHeight, SEA_WATER_Y } from './terrain.js';
 import { buildSantoriniArchitecture } from './santorini_architecture.js';
 import { buildSantoriniVegetation } from './vegetation.js';
@@ -64,7 +64,7 @@ controls.dampingFactor = 0.065;
 controls.minZoom = 0.28;
 controls.maxZoom = 4.6;
 controls.minPolarAngle = 0.14;
-controls.maxPolarAngle = Math.PI * 0.46;
+controls.maxPolarAngle = Math.PI * 0.42;
 controls.screenSpacePanning = false;
 
 // ============================================================================
@@ -165,6 +165,7 @@ async function initWorld() {
     ? (gisData.meta.elevation.maxElevM - gisData.meta.elevation.minElevM) / 6.0
     : 55;
   const clouds = buildDriftingClouds(scene, mapBounds, elevReliefUnits + 18);
+  ensureSceneBoundaryFade(scene);
   const landmarkLayerEl = document.getElementById('landmark-layer');
   const landmarkLabels = createLandmarkLabels(landmarkLayerEl, spatialMask, gisData);
 

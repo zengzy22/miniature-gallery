@@ -7,7 +7,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
 import { SEASON_META, STYLE_META, createAtmosphereController, formatClock } from './seasons.js';
-import { SNOW_UNIFORMS, BOUNDARY_UNIFORMS } from './snow.js';
+import { SNOW_UNIFORMS, BOUNDARY_UNIFORMS, ensureSceneBoundaryFade } from './snow.js';
 import { buildBadalingTerrain, buildSpatialMask, getGroundHeight } from './terrain.js';
 import { buildGreatWallAndBuildings } from './great_wall.js';
 import { buildVegetation } from './vegetation.js';
@@ -60,7 +60,7 @@ controls.minZoom = 0.34;
 controls.maxZoom = 4.6;
 // Default starts at true mathematical isometric pitch (35.264°), while pitch & 360° orbit are fully controllable!
 controls.minPolarAngle = 0.14;
-controls.maxPolarAngle = Math.PI * 0.46;
+controls.maxPolarAngle = Math.PI * 0.42;
 controls.screenSpacePanning = false;
 
 // ============================================================================
@@ -151,6 +151,7 @@ async function initWorld() {
     ? (gisData.meta.elevation.maxElevM - gisData.meta.elevation.minElevM) / 6.0
     : 75;
   const clouds = buildDriftingClouds(scene, mapBounds, elevReliefUnits + 14);
+  ensureSceneBoundaryFade(scene);
   const landmarkLayerEl = document.getElementById('landmark-layer');
   const landmarkLabels = createLandmarkLabels(landmarkLayerEl, spatialMask, gisData);
 

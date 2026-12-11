@@ -159,7 +159,7 @@ export function buildVegetation(scene, gisData, spatialMask, anchors) {
   const rand = mulberry32(19950923);
   const group = new THREE.Group();
   group.name = 'ShirakawagoVegetation';
-  const bnds = gisData.meta?.bounds || { minX: -217, maxX: 217, minZ: -183, maxZ: 183 };
+  const bnds = gisData.meta?.bounds || { minX: -434, maxX: 434, minZ: -366, maxZ: 366 };
 
   const windUniforms = { time: { value: 0 }, strength: { value: 0.22 } };
   const foliageMat = createWindFoliageMat(windUniforms, 'shirakawago-wind-foliage-v1');
@@ -277,8 +277,8 @@ export function buildVegetation(scene, gisData, spatialMask, anchors) {
   }
 
   // 4. Dense Mountain Valley Cedar (Sugi) & Mountain Beech Forests blanketing all surrounding hills!
-  const targetForest = 9200;
-  for (let tries = 0; tries < 85000 && cedarTrees.length + beechTrees.length + cherryTrees.length < targetForest; tries++) {
+  const targetForest = 16500;
+  for (let tries = 0; tries < 165000 && cedarTrees.length + beechTrees.length + cherryTrees.length < targetForest; tries++) {
     const x = bnds.minX + 8 + rand() * (bnds.maxX - bnds.minX - 16);
     const z = bnds.minZ + 8 + rand() * (bnds.maxZ - bnds.minZ - 16);
     const f = spatialMask.getFlags(x, z);

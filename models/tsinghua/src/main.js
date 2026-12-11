@@ -18,7 +18,7 @@ import { GOUACHE_UNIFORMS, buildBuildingContactAO } from './gouache_shader.js';
 import { createDioramaSoundscape } from './soundscape.js';
 import { setupMobileUX } from './mobile_ux.js';
 import { createAtmosphereController, STYLE_META, SEASON_META, formatClock } from './seasons.js';
-import { SNOW_UNIFORMS, BOUNDARY_UNIFORMS } from './snow.js';
+import { SNOW_UNIFORMS, BOUNDARY_UNIFORMS, ensureSceneBoundaryFade } from './snow.js';
 
 const container = document.getElementById('canvas-wrap');
 
@@ -61,7 +61,7 @@ controls.dampingFactor = 0.065;
 controls.minZoom = 0.28;
 controls.maxZoom = 4.8;
 controls.minPolarAngle = 0.14;
-controls.maxPolarAngle = Math.PI * 0.46;
+controls.maxPolarAngle = Math.PI * 0.42;
 controls.screenSpacePanning = false;
 
 // 4096px Dynamic Texel-Snapped Architectural Lighting Rig
@@ -141,6 +141,7 @@ async function initWorld() {
   const vegetation = buildVegetation(scene, gisData, spatialMask, anchors);
   const props = buildPropsAndCampusWalker(scene, gisData, spatialMask, anchors);
   const clouds = buildDriftingClouds(scene, mapBounds, 34);
+  ensureSceneBoundaryFade(scene);
   const landmarkLayerEl = document.getElementById('landmark-layer');
   const landmarkLabels = createLandmarkLabels(landmarkLayerEl, spatialMask, gisData, anchors);
 

@@ -992,9 +992,7 @@ export function buildTiantanArchitecture(scene, gisData, spatialMask, anchors) {
   // Airy daytime + glowing night windows InstancedMesh
   const nightGlowUniform = { value: 0.0 };
   const duskTintUniform = { value: 0.0 };
-  const winMat = applyBoundaryFade(
-    new THREE.MeshStandardMaterial({ color: '#788b9d', roughness: 0.82, metalness: 0.0, emissive: '#000000' })
-  );
+  const winMat = new THREE.MeshStandardMaterial({ color: '#788b9d', roughness: 0.82, metalness: 0.0, emissive: '#000000' });
   winMat.onBeforeCompile = (shader) => {
     shader.uniforms.uNightGlow = nightGlowUniform;
     shader.uniforms.uDuskTint = duskTintUniform;
@@ -1015,6 +1013,7 @@ export function buildTiantanArchitecture(scene, gisData, spatialMask, anchors) {
       );
   };
   winMat.customProgramCacheKey = () => 'tiantan-windows-v2';
+  applyBoundaryFade(winMat);
 
   const dummy = new THREE.Object3D();
   if (windows.length > 0) {

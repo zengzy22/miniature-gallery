@@ -85,7 +85,7 @@ export function buildVegetation(scene, gisData, spatialMask, anchors) {
   const rand = mulberry32(47560921);
   const group = new THREE.Group();
   group.name = 'HallstattAlpineVegetation';
-  const bnds = gisData.meta?.bounds || { minX: -217, maxX: 217, minZ: -183, maxZ: 183 };
+  const bnds = gisData.meta?.bounds || { minX: -434, maxX: 434, minZ: -366, maxZ: 366 };
 
   const windUniforms = { time: { value: 0 }, strength: { value: 0.20 } };
   const foliageMat = createWindFoliageMat(windUniforms, applySnowCoating);
@@ -108,7 +108,7 @@ export function buildVegetation(scene, gisData, spatialMask, anchors) {
   const deciduous = [];  // lakeside deciduous / spring blossom trees
 
   // 1. Dense Alpine Mountain Conifer Forest (West Salzberg slopes + East Obertraun hills)
-  const gridStep = 4.6;
+  const gridStep = 6.2;
   for (let z = bnds.minZ + 8; z <= bnds.maxZ - 8; z += gridStep) {
     for (let x = bnds.minX + 8; x <= bnds.maxX - 8; x += gridStep) {
       const px = x + (rand() - 0.5) * gridStep * 0.85;

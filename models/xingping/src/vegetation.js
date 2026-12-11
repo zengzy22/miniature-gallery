@@ -203,7 +203,7 @@ export function buildVegetation(scene, gisData, spatialMask, anchors) {
   const rand = mulberry32(20260722);
   const group = new THREE.Group();
   group.name = 'XingpingBambooAndKarstVegetation';
-  const bnds = gisData.meta?.bounds || { minX: -250, maxX: 250, minZ: -200, maxZ: 200 };
+  const bnds = gisData.meta?.bounds || { minX: -500, maxX: 500, minZ: -400, maxZ: 400 };
 
   const windUniforms = { time: { value: 0 }, strength: { value: 0.24 } };
   const foliageMat = createWindFoliageMat(windUniforms, 'xingping-karst-foliage-v1', 1.0);
@@ -264,7 +264,7 @@ export function buildVegetation(scene, gisData, spatialMask, anchors) {
 
   // Layer 1: Iconic Riverside Phoenix-Tail Bamboo Groves (漓江两岸凤尾竹林!)
   const bambooClumps = [];
-  for (let tries = 0; tries < 28000 && bambooClumps.length < 1350; tries++) {
+  for (let tries = 0; tries < 56000 && bambooClumps.length < 2800; tries++) {
     const x = bnds.minX + 12 + rand() * (bnds.maxX - bnds.minX - 24);
     const z = bnds.minZ + 12 + rand() * (bnds.maxZ - bnds.minZ - 24);
     const f = spatialMask.getFlags(x, z);
@@ -320,7 +320,7 @@ export function buildVegetation(scene, gisData, spatialMask, anchors) {
 
   // Layer 3: Lush Subtropical Karst Peak Forest (skipping ultra-steep pale limestone cliffs!)
   const karstTrees = [];
-  for (let tries = 0; tries < 78000 && karstTrees.length < 7800; tries++) {
+  for (let tries = 0; tries < 145000 && karstTrees.length < 14500; tries++) {
     const x = bnds.minX + 10 + rand() * (bnds.maxX - bnds.minX - 20);
     const z = bnds.minZ + 10 + rand() * (bnds.maxZ - bnds.minZ - 20);
     const f = spatialMask.getFlags(x, z);

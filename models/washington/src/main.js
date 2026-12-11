@@ -7,7 +7,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
 import { SEASON_META, STYLE_META, createAtmosphereController, formatClock } from './seasons.js';
-import { SNOW_UNIFORMS, BOUNDARY_UNIFORMS } from './snow.js';
+import { SNOW_UNIFORMS, BOUNDARY_UNIFORMS, ensureSceneBoundaryFade } from './snow.js';
 import { buildGisTerrainAndWater, buildSpatialMask, getGroundHeight } from './gis_terrain.js';
 import { buildGisBuildings } from './gis_buildings.js';
 import { buildHeroMonument } from './monument.js';
@@ -72,7 +72,7 @@ controls.minZoom = 0.22;
 controls.maxZoom = 4.6;
 // Default starts at true isometric 35.264° pitch, while allowing full user control of tilt & 360° orbit!
 controls.minPolarAngle = 0.14;
-controls.maxPolarAngle = Math.PI * 0.46;
+controls.maxPolarAngle = Math.PI * 0.42;
 controls.screenSpacePanning = false;
 controls.update();
 
@@ -164,6 +164,7 @@ async function initWorld() {
   const vegetation = buildVegetation(scene, gisData, spatialMask);
   const props = buildPropsAndWalkers(scene, gisData, spatialMask);
   const clouds = buildDriftingClouds(scene, mapBounds);
+  ensureSceneBoundaryFade(scene);
   const landmarkLayerEl = document.getElementById('landmark-layer');
   const landmarkLabels = createLandmarkLabels(landmarkLayerEl, spatialMask, mapBounds);
 

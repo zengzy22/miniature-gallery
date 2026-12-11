@@ -42,7 +42,7 @@ export const GOUACHE_UNIFORMS = {
 export function buildBuildingContactAO(gisData, getGroundHeightFn) {
   if (!gisData) return null;
   const bnds = gisData.meta?.bounds || { minX: -450, maxX: 450, minZ: -400, maxZ: 400 };
-  const N = 768;
+  const N = 512;
   const minX = bnds.minX;
   const minZ = bnds.minZ;
   const spanX = Math.max(1e-4, bnds.maxX - bnds.minX);

@@ -285,7 +285,7 @@ export function buildVegetation(scene, gisData, spatialMask, anchors) {
   const rand = mulberry32(67932501);
   const group = new THREE.Group();
   group.name = 'ReineSubArcticVegetation';
-  const bnds = gisData.meta?.bounds || { minX: -283, maxX: 283, minZ: -233, maxZ: 233 };
+  const bnds = gisData.meta?.bounds || { minX: -566, maxX: 566, minZ: -466, maxZ: 466 };
 
   const windUniforms = { time: { value: 0 }, strength: { value: 0.22 } };
   const foliageMat = createSubArcticFoliageMat(windUniforms);
@@ -299,7 +299,7 @@ export function buildVegetation(scene, gisData, spatialMask, anchors) {
   const heatherSpots = [];
   const evergreenSpots = [];
 
-  for (let tries = 0; tries < 9500 && birchSpots.length < 340; tries++) {
+  for (let tries = 0; tries < 24000 && birchSpots.length < 850; tries++) {
     const x = bnds.minX + 12 + rand() * (bnds.maxX - bnds.minX - 24);
     const z = bnds.minZ + 12 + rand() * (bnds.maxZ - bnds.minZ - 24);
     const f = spatialMask.getFlags(x, z);
@@ -318,15 +318,15 @@ export function buildVegetation(scene, gisData, spatialMask, anchors) {
     const r = rand();
     if (r < 0.56) {
       birchSpots.push({ x, y: gy, z, scale: 0.62 + rand() * 0.55, yaw: rand() * Math.PI * 2, shade: rand() });
-    } else if (r < 0.88 && heatherSpots.length < 480) {
+    } else if (r < 0.88 && heatherSpots.length < 1150) {
       heatherSpots.push({ x, y: gy, z, scale: 0.55 + rand() * 0.65, yaw: rand() * Math.PI * 2, shade: rand() });
-    } else if (evergreenSpots.length < 95 && gy > 2.0 && gy < 15.0) {
+    } else if (evergreenSpots.length < 240 && gy > 2.0 && gy < 15.0) {
       evergreenSpots.push({ x, y: gy, z, scale: 0.65 + rand() * 0.48, yaw: rand() * Math.PI * 2, shade: rand() });
     }
   }
 
   // Extra low heather & tundra moss shrubs on lower alpine benches up to 24u
-  for (let tries = 0; tries < 4200 && heatherSpots.length < 620; tries++) {
+  for (let tries = 0; tries < 11000 && heatherSpots.length < 1500; tries++) {
     const x = bnds.minX + 14 + rand() * (bnds.maxX - bnds.minX - 28);
     const z = bnds.minZ + 14 + rand() * (bnds.maxZ - bnds.minZ - 28);
     const f = spatialMask.getFlags(x, z);

@@ -3,7 +3,7 @@ import * as BufferGeometryUtils from 'three/addons/utils/BufferGeometryUtils.js'
 import { applySnowCoating, applyBoundaryFade } from './snow.js';
 
 let activeDEM = null;
-let activeBounds = { minX: -283, maxX: 283, minZ: -233, maxZ: 233 };
+let activeBounds = { minX: -566, maxX: 566, minZ: -466, maxZ: 466 };
 export const SEA_WATER_Y = 0.0;
 export const WATER_THRESHOLD_M = 0.36;
 
@@ -354,7 +354,7 @@ function applyNordicRoadShader(material, cacheKey) {
 export function buildSpatialMask(gisData, clearZones = []) {
   setDEMData(gisData.meta?.elevation, gisData.meta?.bounds);
 
-  const bnds = gisData.meta?.bounds || { minX: -283, maxX: 283, minZ: -233, maxZ: 233 };
+  const bnds = gisData.meta?.bounds || { minX: -566, maxX: 566, minZ: -466, maxZ: 466 };
   const minX = Math.floor(bnds.minX), maxX = Math.ceil(bnds.maxX);
   const minZ = Math.floor(bnds.minZ), maxZ = Math.ceil(bnds.maxZ);
   const w = maxX - minX + 1, h = maxZ - minZ + 1;
@@ -432,7 +432,7 @@ export function buildSpatialMask(gisData, clearZones = []) {
 export function buildReineTerrainAndWater(scene, gisData, spatialMask) {
   setDEMData(gisData.meta?.elevation, gisData.meta?.bounds);
 
-  const bnds = gisData.meta?.bounds || { minX: -283, maxX: 283, minZ: -233, maxZ: 233 };
+  const bnds = gisData.meta?.bounds || { minX: -566, maxX: 566, minZ: -466, maxZ: 466 };
   const mapW = bnds.maxX - bnds.minX;
   const mapD = bnds.maxZ - bnds.minZ;
   const centerX = (bnds.minX + bnds.maxX) * 0.5;
@@ -442,7 +442,7 @@ export function buildReineTerrainAndWater(scene, gisData, spatialMask) {
   group.name = 'ReineFjordTerrainAndWater';
 
   // High-resolution 380x312 mesh so razor-sharp shark-fin peaks & islet coastlines read crisply!
-  const columns = 380, rows = 312;
+  const columns = 420, rows = 350;
   const groundGeo = new THREE.PlaneGeometry(mapW, mapD, columns, rows);
   groundGeo.rotateX(-Math.PI / 2);
   groundGeo.translate(centerX, 0, centerZ);
@@ -644,7 +644,7 @@ export function buildReineTerrainAndWater(scene, gisData, spatialMask) {
     uShoreBounds: { value: shoreBoundsVec },
   };
 
-  const seaGeo = new THREE.PlaneGeometry(mapW, mapD, 64, 48);
+  const seaGeo = new THREE.PlaneGeometry(mapW, mapD, 96, 78);
   seaGeo.rotateX(-Math.PI / 2);
   seaGeo.translate(centerX, SEA_WATER_Y, centerZ);
 

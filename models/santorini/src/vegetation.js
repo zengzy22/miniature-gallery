@@ -1011,8 +1011,10 @@ export function buildSantoriniVegetation(scene, gisData, spatialMask) {
 
   function updateInstColors(inst, list, species, state) {
     if (!inst || list.length === 0) return;
-    const palFrom = PARSED_MED[state.fromStyleKey][species];
-    const palTo = PARSED_MED[state.toStyleKey][species];
+    const medFrom = PARSED_MED[state.fromStyleKey] || PARSED_MED.storybook || PARSED_MED.painterly;
+    const medTo = PARSED_MED[state.toStyleKey] || PARSED_MED.storybook || PARSED_MED.painterly;
+    const palFrom = medFrom[species];
+    const palTo = medTo[species];
     const st = state.styleT;
     for (let i = 0; i < list.length; i++) {
       if (st >= 0.999) {

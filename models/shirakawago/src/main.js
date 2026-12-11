@@ -22,7 +22,7 @@ import { GOUACHE_UNIFORMS, buildBuildingContactAO } from './gouache_shader.js';
 import { createDioramaSoundscape } from './soundscape.js';
 import { setupMobileUX } from './mobile_ux.js';
 import { createAtmosphereController, STYLE_META, SEASON_META, formatClock } from './seasons.js';
-import { SNOW_UNIFORMS, BOUNDARY_UNIFORMS } from './snow.js';
+import { SNOW_UNIFORMS, BOUNDARY_UNIFORMS, ensureSceneBoundaryFade } from './snow.js';
 
 const container = document.getElementById('canvas-wrap');
 
@@ -42,7 +42,7 @@ scene.fog = null;
 
 // Isometric-Default Free-Tilt Orthographic Camera (sized for 2.6km x 2.2km Shogawa River Valley!)
 const ISO_FRUSTUM_HALF_H = 52;
-const ISO_DIST = 640;
+const ISO_DIST = 920;
 const ISO_DIR = new THREE.Vector3(1, 0.94, 1).normalize();
 const ISO_OFFSET = ISO_DIR.clone().multiplyScalar(ISO_DIST);
 
@@ -52,8 +52,8 @@ const camera = new THREE.OrthographicCamera(
   ISO_FRUSTUM_HALF_H * initAspect,
   ISO_FRUSTUM_HALF_H,
   -ISO_FRUSTUM_HALF_H,
-  -800,
-  2800
+  -1400,
+  3600
 );
 camera.position.copy(ISO_OFFSET);
 camera.zoom = 0.72;
@@ -62,10 +62,10 @@ camera.updateProjectionMatrix();
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
 controls.dampingFactor = 0.065;
-controls.minZoom = 0.34;
+controls.minZoom = 0.18;
 controls.maxZoom = 5.2;
 controls.minPolarAngle = 0.14;
-controls.maxPolarAngle = Math.PI * 0.46;
+controls.maxPolarAngle = Math.PI * 0.42;
 controls.screenSpacePanning = false;
 
 // Texel-Snapped Architectural Lighting Rig
@@ -74,8 +74,8 @@ sunLight.position.set(140, 195, 100);
 sunLight.castShadow = true;
 sunLight.shadow.mapSize.set(2048, 2048);
 sunLight.shadow.camera.near = 20;
-sunLight.shadow.camera.far = 960;
-const shadowBound = 165;
+sunLight.shadow.camera.far = 1400;
+const shadowBound = 225;
 sunLight.shadow.camera.left = -shadowBound;
 sunLight.shadow.camera.right = shadowBound;
 sunLight.shadow.camera.top = shadowBound;
@@ -133,9 +133,9 @@ async function initWorld() {
   const res = await fetch(`${import.meta.env.BASE_URL}shirakawago_gis.json`);
   const gisData = await res.json();
 
-  const mapBounds = gisData.meta?.bounds || { minX: -217, maxX: 217, minZ: -183, maxZ: 183 };
+  const mapBounds = gisData.meta?.bounds || { minX: -434, maxX: 434, minZ: -366, maxZ: 366 };
   BOUNDARY_UNIFORMS.uMapBounds.value.set(mapBounds.minX, mapBounds.maxX, mapBounds.minZ, mapBounds.maxZ);
-  BOUNDARY_UNIFORMS.uEdgeFadeWidth.value = 78.0;
+  BOUNDARY_UNIFORMS.uEdgeFadeWidth.value = 48.0;
 
   // Initialize DEM early so southern village synthesis & Contact AO use exact 3D valley heights!
   setDEMData(gisData);
@@ -147,7 +147,8 @@ async function initWorld() {
   const architecture = buildShirakawagoArchitecture(scene, gisData, spatialMask, anchors);
   const vegetation = buildVegetation(scene, gisData, spatialMask, anchors);
   const props = buildShirakawagoPropsAndMascots(scene, gisData, spatialMask, anchors);
-  const clouds = buildDriftingClouds(scene, mapBounds, 28);
+  const clouds = buildDriftingClouds(scene, mapBounds, 44);
+  ensureSceneBoundaryFade(scene);
   // Keep clouds drifting cleanly high above Shirakawa-go's 62u alpine ridges!
   clouds.group.position.y = 58;
   const landmarkLayerEl = document.getElementById('landmark-layer');
@@ -529,8 +530,8 @@ async function initWorld() {
         camTransition = null; prevWalkerPos.copy(props.walkerPosition); hasPrevWalker = true;
       }
     } else if (activeCamMode === 'walker') {
-      const desiredX = THREE.MathUtils.clamp(props.walkerPosition.x, mapBounds.minX + 68, mapBounds.maxX - 68);
-      const desiredZ = THREE.MathUtils.clamp(props.walkerPosition.z, mapBounds.minZ + 62, mapBounds.maxZ - 62);
+      const desiredX = THREE.MathUtils.clamp(props.walkerPosition.x, mapBounds.minX + 44, mapBounds.maxX - 44);
+      const desiredZ = THREE.MathUtils.clamp(props.walkerPosition.z, mapBounds.minZ + 40, mapBounds.maxZ - 40);
       const desiredY = THREE.MathUtils.clamp(props.walkerPosition.y + 2.2, 2.0, 48);
       const smooth = Math.min(1, dt * 7.5);
       const dx = (desiredX - controls.target.x) * smooth;
@@ -541,8 +542,8 @@ async function initWorld() {
       prevWalkerPos.copy(props.walkerPosition); hasPrevWalker = true;
     }
 
-    controls.target.x = THREE.MathUtils.clamp(controls.target.x, mapBounds.minX + 68, mapBounds.maxX - 68);
-    controls.target.z = THREE.MathUtils.clamp(controls.target.z, mapBounds.minZ + 62, mapBounds.maxZ - 62);
+    controls.target.x = THREE.MathUtils.clamp(controls.target.x, mapBounds.minX + 44, mapBounds.maxX - 44);
+    controls.target.z = THREE.MathUtils.clamp(controls.target.z, mapBounds.minZ + 40, mapBounds.maxZ - 40);
     controls.target.y = THREE.MathUtils.clamp(controls.target.y, 2.0, 48);
 
     const snapX = Math.round(controls.target.x / 5) * 5;

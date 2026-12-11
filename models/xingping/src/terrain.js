@@ -3,13 +3,13 @@ import * as BufferGeometryUtils from 'three/addons/utils/BufferGeometryUtils.js'
 import { applySnowCoating, applyBoundaryFade } from './snow.js';
 
 let activeElev = null;
-let activeBounds = { minX: -250, maxX: 250, minZ: -200, maxZ: 200 };
+let activeBounds = { minX: -500, maxX: 500, minZ: -400, maxZ: 400 };
 export const RIVER_WATER_Y = 2.2;
 // Real Li River surface at Xingping sits around ~117.5m ASL
 const RIVER_BASE_M = 117.5;
 
 export function setDEMData(gisData) {
-  activeBounds = gisData?.meta?.bounds || { minX: -250, maxX: 250, minZ: -200, maxZ: 200 };
+  activeBounds = gisData?.meta?.bounds || { minX: -500, maxX: 500, minZ: -400, maxZ: 400 };
   const el = gisData?.meta?.elevation || gisData?.dem || null;
   if (el && (el.grid || el.heights) && el.cols && el.rows) {
     activeElev = {
@@ -307,7 +307,7 @@ function buildWaterGeometry(waters, bounds) {
 }
 
 export function buildSpatialMask(gisData, clearZones = []) {
-  const bnds = gisData.meta?.bounds || { minX: -250, maxX: 250, minZ: -200, maxZ: 200 };
+  const bnds = gisData.meta?.bounds || { minX: -500, maxX: 500, minZ: -400, maxZ: 400 };
   const minX = Math.floor(bnds.minX), maxX = Math.ceil(bnds.maxX);
   const minZ = Math.floor(bnds.minZ), maxZ = Math.ceil(bnds.maxZ);
   const w = maxX - minX + 1, h = maxZ - minZ + 1;
@@ -382,7 +382,7 @@ export function buildSpatialMask(gisData, clearZones = []) {
 
 export function buildXingpingTerrainAndWater(scene, gisData, spatialMask) {
   setDEMData(gisData);
-  const bnds = gisData.meta?.bounds || { minX: -250, maxX: 250, minZ: -200, maxZ: 200 };
+  const bnds = gisData.meta?.bounds || { minX: -500, maxX: 500, minZ: -400, maxZ: 400 };
   const mapW = bnds.maxX - bnds.minX;
   const mapD = bnds.maxZ - bnds.minZ;
   const centerX = (bnds.minX + bnds.maxX) * 0.5;
@@ -392,7 +392,7 @@ export function buildXingpingTerrainAndWater(scene, gisData, spatialMask) {
   group.name = 'XingpingKarstTerrainAndLiRiver';
 
   // High-resolution 260x210 DEM mesh to sculpt crisp Guilin Karst tower peaks & riverbanks!
-  const groundGeo = new THREE.PlaneGeometry(mapW, mapD, 260, 210);
+  const groundGeo = new THREE.PlaneGeometry(mapW, mapD, 380, 310);
   groundGeo.rotateX(-Math.PI / 2);
   groundGeo.translate(centerX, 0, centerZ);
   const pos = groundGeo.attributes.position;

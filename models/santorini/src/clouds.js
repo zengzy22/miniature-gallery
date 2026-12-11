@@ -23,6 +23,7 @@ export function buildDriftingClouds(scene, bounds = null, baseAlt = 88) {
   const safeMinZ = b.minZ + 80;
   const safeMaxZ = b.maxZ - 80;
   const group = new THREE.Group();
+  group.userData.skipBoundaryFade = true;
   group.name = 'DriftingClouds';
 
   const rand = mulberry32(19840704);

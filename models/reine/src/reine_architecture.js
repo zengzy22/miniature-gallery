@@ -808,9 +808,18 @@ export function buildReineArchitecture(scene, gisData, spatialMask, anchors) {
   }
 
   // Instanced Warm Glowing Arctic Cabin Windows (1 draw call!)
-  const { mat: winMat, update: updateWindows } = createAiryNightWindowMaterial('#ffd284', '#26384a');
+  const winNightGlow = { value: 0.0 };
+  const winDuskTint = { value: 0.0 };
+  const winMat = createAiryNightWindowMaterial(winNightGlow, winDuskTint, 'reine-windows-v1');
   const winGeo = new THREE.PlaneGeometry(1, 1);
-  const winInst = new THREE.InstancedMesh(winGeo, winMat, Math.max(1, windowMatrices.length));
+  const winCount = Math.max(1, windowMatrices.length);
+  const roomDataArr = new Float32Array(winCount * 2);
+  for (let i = 0; i < winCount; i++) {
+    roomDataArr[i * 2] = rand() < 0.72 ? (0.45 + rand() * 0.55) : 0.0;
+    roomDataArr[i * 2 + 1] = rand();
+  }
+  winGeo.setAttribute('aRoomData', new THREE.InstancedBufferAttribute(roomDataArr, 2));
+  const winInst = new THREE.InstancedMesh(winGeo, winMat, winCount);
   for (let i = 0; i < windowMatrices.length; i++) {
     winInst.setMatrixAt(i, windowMatrices[i]);
   }
@@ -849,7 +858,9 @@ export function buildReineArchitecture(scene, gisData, spatialMask, anchors) {
     },
     update(dt, state) {
       pulseTime += dt;
-      updateWindows(state.nightFactor);
+      const nf = state?.nightFactor ?? 0;
+      winNightGlow.value = nf;
+      winDuskTint.value = state?.duskFactor ?? Math.min(1, nf * 1.25);
 
       // Gently desaturate into warm cream plaster ONLY when user selects 'maquette' white-model mode!
       const maq =

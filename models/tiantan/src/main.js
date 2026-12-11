@@ -7,7 +7,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
 import { SEASON_META, STYLE_META, createAtmosphereController, formatClock } from './seasons.js';
-import { SNOW_UNIFORMS, BOUNDARY_UNIFORMS } from './snow.js';
+import { SNOW_UNIFORMS, BOUNDARY_UNIFORMS, ensureSceneBoundaryFade } from './snow.js';
 import { buildTiantanTerrainAndWater, buildSpatialMask, getGroundHeight } from './terrain.js';
 import { resolveTiantanAnchors, buildTiantanArchitecture } from './tiantan_architecture.js';
 import { buildVegetation } from './vegetation.js';
@@ -57,7 +57,7 @@ controls.dampingFactor = 0.065;
 controls.minZoom = 0.34;
 controls.maxZoom = 4.6;
 controls.minPolarAngle = 0.14;
-controls.maxPolarAngle = Math.PI * 0.46;
+controls.maxPolarAngle = Math.PI * 0.42;
 controls.screenSpacePanning = false;
 
 // 4096px Crisp Architectural Lighting Rig
@@ -137,6 +137,7 @@ async function initWorld() {
   const vegetation = buildVegetation(scene, gisData, spatialMask);
   const props = buildPropsAndDanbiWalker(scene, gisData, spatialMask, anchors);
   const clouds = buildDriftingClouds(scene, mapBounds, 34);
+  ensureSceneBoundaryFade(scene);
   const landmarkLayerEl = document.getElementById('landmark-layer');
   const landmarkLabels = createLandmarkLabels(landmarkLayerEl, spatialMask, gisData, anchors);
 

@@ -774,9 +774,7 @@ export function buildTsinghuaArchitecture(scene, gisData, spatialMask, anchors) 
   const bayMat = applyBoundaryFade(
     new THREE.MeshStandardMaterial({ color: '#ece5d6', roughness: 0.91, metalness: 0.0, flatShading: true })
   );
-  const winMat = applyBoundaryFade(
-    new THREE.MeshStandardMaterial({ color: '#788b9d', roughness: 0.84, metalness: 0.0, emissive: '#000000' })
-  );
+  const winMat = new THREE.MeshStandardMaterial({ color: '#788b9d', roughness: 0.84, metalness: 0.0, emissive: '#000000' });
   winMat.onBeforeCompile = (shader) => {
     shader.uniforms.uNightGlow = nightGlowUniform;
     shader.uniforms.uDuskTint = duskTintUniform;
@@ -797,6 +795,7 @@ export function buildTsinghuaArchitecture(scene, gisData, spatialMask, anchors) 
       );
   };
   winMat.customProgramCacheKey = () => 'tsinghua-windows-v2';
+  applyBoundaryFade(winMat);
 
   const dummy = new THREE.Object3D();
   if (windows.length > 0) {

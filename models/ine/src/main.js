@@ -7,7 +7,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
 import { STYLE_META, createAtmosphereController, formatClock } from './seasons.js';
-import { SNOW_UNIFORMS, BOUNDARY_UNIFORMS } from './snow.js';
+import { SNOW_UNIFORMS, BOUNDARY_UNIFORMS, ensureSceneBoundaryFade } from './snow.js';
 import { buildIneTerrainAndWater, buildSpatialMask, getGroundHeight, SEA_WATER_Y } from './terrain.js';
 import { buildIneArchitecture, resolveIneAnchors } from './ine_architecture.js';
 import { buildIneVegetation } from './vegetation.js';
@@ -43,7 +43,7 @@ scene.background = new THREE.Color('#c2e8e2');
 scene.fog = null; // Optical Tilt-Shift + world-space organic boundary dissolve!
 
 const ISO_FRUSTUM_HALF_H = 56;
-const ISO_DIST = 680;
+const ISO_DIST = 920;
 // Classic South-Southeast maritime vantage looking right into the crescent horseshoe Ine Bay & Funaya row!
 const ISO_OFFSET = new THREE.Vector3(0.32, 0.72, 1.04).normalize().multiplyScalar(ISO_DIST);
 
@@ -53,17 +53,17 @@ const camera = new THREE.OrthographicCamera(
   ISO_FRUSTUM_HALF_H * initAspect,
   ISO_FRUSTUM_HALF_H,
   -ISO_FRUSTUM_HALF_H,
-  -750,
-  2600
+  -1400,
+  3600
 );
 
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
 controls.dampingFactor = 0.065;
-controls.minZoom = 0.34;
+controls.minZoom = 0.18;
 controls.maxZoom = 4.6;
 controls.minPolarAngle = 0.14;
-controls.maxPolarAngle = Math.PI * 0.46;
+controls.maxPolarAngle = Math.PI * 0.42;
 controls.screenSpacePanning = false;
 
 // ============================================================================
@@ -74,8 +74,8 @@ sunLight.position.set(140, 210, 120);
 sunLight.castShadow = true;
 sunLight.shadow.mapSize.set(2048, 2048);
 sunLight.shadow.camera.near = 20;
-sunLight.shadow.camera.far = 1100;
-const shadowBound = 195;
+sunLight.shadow.camera.far = 1400;
+const shadowBound = 235;
 sunLight.shadow.camera.left = -shadowBound;
 sunLight.shadow.camera.right = shadowBound;
 sunLight.shadow.camera.top = shadowBound;
@@ -149,9 +149,9 @@ async function initWorld() {
   const res = await fetch(`${import.meta.env.BASE_URL}ine_gis.json`);
   const gisData = await res.json();
 
-  const mapBounds = gisData.meta?.bounds || { minX: -233, maxX: 233, minZ: -183, maxZ: 183 };
+  const mapBounds = gisData.meta?.bounds || { minX: -466, maxX: 466, minZ: -366, maxZ: 366 };
   BOUNDARY_UNIFORMS.uMapBounds.value.set(mapBounds.minX, mapBounds.maxX, mapBounds.minZ, mapBounds.maxZ);
-  BOUNDARY_UNIFORMS.uEdgeFadeWidth.value = 82.0;
+  BOUNDARY_UNIFORMS.uEdgeFadeWidth.value = 48.0;
 
   const anchors = resolveIneAnchors();
   const spatialMask = buildSpatialMask(gisData, anchors.clearZones);
@@ -164,7 +164,8 @@ async function initWorld() {
   const elevReliefUnits = gisData.meta?.elevation
     ? (gisData.meta.elevation.maxElevM - gisData.meta.elevation.minElevM) / 6.0
     : 45;
-  const clouds = buildDriftingClouds(scene, mapBounds, elevReliefUnits + 16);
+  const clouds = buildDriftingClouds(scene, mapBounds, elevReliefUnits + 18);
+  ensureSceneBoundaryFade(scene);
   const landmarkLayerEl = document.getElementById('landmark-layer');
   const landmarkLabels = createLandmarkLabels(landmarkLayerEl, spatialMask, gisData);
 
@@ -619,7 +620,7 @@ async function initWorld() {
       hasPrevWalker = true;
     }
 
-    controls.target.x = THREE.MathUtils.clamp(controls.target.x, mapBounds.minX + 55, mapBounds.maxX - 55);
+    controls.target.x = THREE.MathUtils.clamp(controls.target.x, mapBounds.minX + 42, mapBounds.maxX - 42);
     controls.target.z = THREE.MathUtils.clamp(controls.target.z, mapBounds.minZ + 45, mapBounds.maxZ - 45);
     controls.target.y = THREE.MathUtils.clamp(controls.target.y, 0, elevReliefUnits + 12);
 

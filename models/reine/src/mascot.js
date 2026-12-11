@@ -375,9 +375,10 @@ export function animateSilkyPikachuMascot(rig, elapsed, nightFactor = 0, phaseOf
 }
 
 /**
- * 3. WIDE RANDOMIZED FREE-ROAMING MASCOT FLEET CONTROLLER
- * Drives BOTH the hero Golden Pikachu AND 8-12 Cream-White Usagi companions across a
- * WIDE area with organic, randomized, non-repetitive steering (never stuck in buildings or water!).
+ * 3. TRUE GIS ROAD-NETWORK GRAPH RANDOM WALKER
+ * Extracts exact centerlines from real surveyed GIS roads & sidewalks, fuses intersections and
+ * T-junctions into a connected graph, and walks BOTH Golden Pikachu AND all Cream-White Usagi
+ * companions strictly along the real road/footpath network with natural random turns!
  */
 export function createRandomMascotFleet({
   group,
@@ -390,187 +391,391 @@ export function createRandomMascotFleet({
   heroScale = 2.75,
   usagiScaleRange = [1.85, 2.25],
   seed = 20261209,
-  customNodes = null, // Optional array of [x, z] walkable graph nodes (e.g. Great Wall ramparts + trails!)
+  customNodes = null,
   yOffset = 0.08,
   includeHero = true,
 }) {
   const rand = mulberry32(seed);
-  const bnds = roamBounds || {
-    minX: (gisData.meta?.bounds?.minX ?? -260) + 75,
-    maxX: (gisData.meta?.bounds?.maxX ?? 260) - 75,
-    minZ: (gisData.meta?.bounds?.minZ ?? -220) + 70,
-    maxZ: (gisData.meta?.bounds?.maxZ ?? 220) - 70,
+  const mapB = gisData?.meta?.bounds || { minX: -260, maxX: 260, minZ: -220, maxZ: 220 };
+  const safeMap = {
+    minX: mapB.minX + 46,
+    maxX: mapB.maxX - 46,
+    minZ: mapB.minZ + 42,
+    maxZ: mapB.maxZ - 42,
   };
+  const bnds = roamBounds
+    ? {
+        minX: Math.max(safeMap.minX, roamBounds.minX),
+        maxX: Math.min(safeMap.maxX, roamBounds.maxX),
+        minZ: Math.max(safeMap.minZ, roamBounds.minZ),
+        maxZ: Math.min(safeMap.maxZ, roamBounds.maxZ),
+      }
+    : safeMap;
 
-  // Build a wide pool of verified walkable points across sidewalks, roads, parks & open ground!
-  const walkablePool = [];
-  if (customNodes && customNodes.length >= 6) {
-    for (const pt of customNodes) walkablePool.push([pt[0], pt[1]]);
-  } else {
-    // 1. Sample points along sidewalks & scenic paths across the ENTIRE wide roamBounds
-    for (const list of [gisData.sidewalks || [], gisData.roads || []]) {
-      for (const poly of list) {
-        const ring = poly.outer;
-        if (!ring || ring.length < 3) continue;
-        for (let i = 0; i < ring.length; i += Math.max(1, Math.floor(ring.length / 4))) {
-          const [x, z] = ring[i];
-          if (x < bnds.minX || x > bnds.maxX || z < bnds.minZ || z > bnds.maxZ) continue;
-          const f = spatialMask.getFlags(x, z);
-          if ((f & (1 | 8)) === 0) walkablePool.push([x, z]);
-        }
+  // --- Step A: Extract exact centerlines from GIS road & sidewalk ribbon polygons ---
+  function extractCenterline(ring) {
+    if (!ring || ring.length < 4) return [];
+    let n = ring.length;
+    const f = ring[0], l = ring[n - 1];
+    if (n > 3 && Math.hypot(f[0] - l[0], f[1] - l[1]) < 0.05) n--;
+    if (n < 4) return [];
+
+    // Symmetric ribbon pairing (matches fetch_osm_scene left + right.reverse() construction)
+    const half = Math.floor(n / 2);
+    const pts = [];
+    let widthSum = 0, widthCnt = 0;
+    for (let i = 0; i < half; i++) {
+      const a = ring[i];
+      const b = ring[n - 1 - i];
+      const d = Math.hypot(a[0] - b[0], a[1] - b[1]);
+      widthSum += d;
+      widthCnt++;
+      if (d < 10.5) {
+        pts.push([(a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5]);
       }
     }
-    // 2. Also add wide open meadow / park spots across the whole map!
-    for (let tries = 0; tries < 1800 && walkablePool.length < 1600; tries++) {
-      const x = bnds.minX + rand() * (bnds.maxX - bnds.minX);
-      const z = bnds.minZ + rand() * (bnds.maxZ - bnds.minZ);
-      const f = spatialMask.getFlags(x, z);
-      if ((f & (1 | 8)) === 0) walkablePool.push([x, z]);
+    if (pts.length >= 2 && widthCnt > 0 && widthSum / widthCnt < 9.5) {
+      return pts;
     }
-  }
-  if (walkablePool.length === 0) walkablePool.push([heroStart?.[0] ?? 0, heroStart?.[1] ?? 0]);
 
-  const isWalkable = (x, z) => {
-    if (x < bnds.minX || x > bnds.maxX || z < bnds.minZ || z > bnds.maxZ) return false;
-    if (customNodes && customNodes.length >= 6) return true;
-    const f = spatialMask.getFlags(x, z);
-    return (f & (1 | 8)) === 0;
+    // Fallback for clipped / odd polygons: pair vertices on first half with closest on second half
+    const alt = [];
+    for (let i = 0; i < half; i++) {
+      const a = ring[i];
+      let bestD = 9.5, bestB = null;
+      for (let j = half; j < n; j++) {
+        const b = ring[j];
+        const d = Math.hypot(a[0] - b[0], a[1] - b[1]);
+        if (d < bestD) { bestD = d; bestB = b; }
+      }
+      if (bestB) alt.push([(a[0] + bestB[0]) * 0.5, (a[1] + bestB[1]) * 0.5]);
+    }
+    return alt.length >= 2 ? alt : [];
+  }
+
+  function buildRoadGraph(activeBounds) {
+    const SNAP = 2.8;
+    const CELL = 3.2;
+    const MAX_NODES = 3600;
+    const nodes = [];
+    const grid = new Map();
+
+    const cellKey = (cx, cz) => `${cx},${cz}`;
+    const inBounds = (x, z) =>
+      x >= activeBounds.minX && x <= activeBounds.maxX &&
+      z >= activeBounds.minZ && z <= activeBounds.maxZ;
+
+    const getOrAddNode = (x, z) => {
+      const cx = Math.floor(x / CELL), cz = Math.floor(z / CELL);
+      let bestId = -1, bestD2 = SNAP * SNAP;
+      for (let dz = -1; dz <= 1; dz++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          const bucket = grid.get(cellKey(cx + dx, cz + dz));
+          if (!bucket) continue;
+          for (let k = 0; k < bucket.length; k++) {
+            const id = bucket[k];
+            const nd = nodes[id];
+            const d2 = (nd.x - x) * (nd.x - x) + (nd.z - z) * (nd.z - z);
+            if (d2 < bestD2) { bestD2 = d2; bestId = id; }
+          }
+        }
+      }
+      if (bestId !== -1) return bestId;
+      if (nodes.length >= MAX_NODES) return -1;
+      const id = nodes.length;
+      nodes.push({ x, z, adj: [] });
+      const k = cellKey(cx, cz);
+      if (!grid.has(k)) grid.set(k, []);
+      grid.get(k).push(id);
+      return id;
+    };
+
+    const addEdge = (u, v) => {
+      if (u < 0 || v < 0 || u === v) return;
+      const a = nodes[u], b = nodes[v];
+      if (!a.adj.includes(v)) a.adj.push(v);
+      if (!b.adj.includes(u)) b.adj.push(u);
+    };
+
+    const addPolyline = (pts) => {
+      let prevId = -1;
+      for (let i = 0; i < pts.length; i++) {
+        const [x, z] = pts[i];
+        if (!inBounds(x, z)) { prevId = -1; continue; }
+        if (prevId !== -1) {
+          const p = nodes[prevId];
+          const segLen = Math.hypot(x - p.x, z - p.z);
+          if (segLen < 0.35) continue;
+          if (segLen > 38.0) { prevId = getOrAddNode(x, z); continue; }
+          if (segLen > 10.5) {
+            const subs = Math.min(6, Math.ceil(segLen / 8.5));
+            let cur = prevId;
+            for (let s = 1; s <= subs; s++) {
+              const t = s / subs;
+              const nid = getOrAddNode(p.x + (x - p.x) * t, p.z + (z - p.z) * t);
+              addEdge(cur, nid);
+              cur = nid;
+            }
+            prevId = cur;
+            continue;
+          }
+        }
+        const nid = getOrAddNode(x, z);
+        if (prevId !== -1) addEdge(prevId, nid);
+        prevId = nid;
+      }
+    };
+
+    if (customNodes && customNodes.length >= 6) {
+      addPolyline(customNodes);
+    }
+
+    const sources = [gisData?.sidewalks || [], gisData?.roads || []];
+    // For ultra-dense urban datasets (like DC with 17k road polygons), stride cleanly for instant boot
+    const totalPolys = sources[0].length + sources[1].length;
+    const stride = totalPolys > 4500 ? Math.ceil(totalPolys / 2800) : 1;
+    for (const list of sources) {
+      for (let idx = 0; idx < list.length; idx += stride) {
+        const poly = list[idx];
+        if (!poly?.outer) continue;
+        const cl = extractCenterline(poly.outer);
+        if (cl.length >= 2) addPolyline(cl);
+        if (nodes.length >= MAX_NODES) break;
+      }
+      if (nodes.length >= MAX_NODES) break;
+    }
+
+    // Stitch near-miss T-junctions & road-sidewalk intersections within 4.4u (never crossing buildings!)
+    const STITCH = 4.4;
+    for (let i = 0; i < nodes.length; i++) {
+      const a = nodes[i];
+      if (a.adj.length > 2) continue;
+      const cx = Math.floor(a.x / CELL), cz = Math.floor(a.z / CELL);
+      let bestJ = -1, bestD2 = STITCH * STITCH;
+      for (let dz = -2; dz <= 2; dz++) {
+        for (let dx = -2; dx <= 2; dx++) {
+          const bucket = grid.get(cellKey(cx + dx, cz + dz));
+          if (!bucket) continue;
+          for (let k = 0; k < bucket.length; k++) {
+            const j = bucket[k];
+            if (j === i || a.adj.includes(j)) continue;
+            const b = nodes[j];
+            const d2 = (b.x - a.x) * (b.x - a.x) + (b.z - a.z) * (b.z - a.z);
+            if (d2 >= bestD2) continue;
+            if (spatialMask) {
+              const mx = (a.x + b.x) * 0.5, mz = (a.z + b.z) * 0.5;
+              if ((spatialMask.getFlags(mx, mz) & 1) !== 0) continue; // never stitch through a building
+            }
+            bestD2 = d2;
+            bestJ = j;
+          }
+        }
+      }
+      if (bestJ !== -1) addEdge(i, bestJ);
+    }
+
+    // Find connected components and keep meaningful street networks (>= 4 nodes)
+    const compId = new Int32Array(nodes.length).fill(-1);
+    const comps = [];
+    for (let i = 0; i < nodes.length; i++) {
+      if (compId[i] !== -1 || nodes[i].adj.length === 0) continue;
+      const c = comps.length;
+      const members = [];
+      const q = [i];
+      compId[i] = c;
+      while (q.length) {
+        const u = q.pop();
+        members.push(u);
+        for (const v of nodes[u].adj) {
+          if (compId[v] === -1) { compId[v] = c; q.push(v); }
+        }
+      }
+      comps.push(members);
+    }
+    comps.sort((a, b) => b.length - a.length);
+    const validNodes = [];
+    const minCompSize = comps.length && comps[0].length >= 8 ? 5 : 2;
+    for (const c of comps) {
+      if (c.length >= minCompSize) {
+        for (const id of c) validNodes.push(id);
+      }
+    }
+    return { nodes, validNodes, mainComp: comps[0] || [] };
+  }
+
+  // Try roamBounds first; if too sparse (< 16 road nodes), automatically expand to full safeMap road network!
+  let graph = buildRoadGraph(bnds);
+  if (graph.validNodes.length < 16) {
+    graph = buildRoadGraph(safeMap);
+  }
+  const { nodes, validNodes, mainComp } = graph;
+
+  const pickNearestNode = (tx, tz, pool) => {
+    const src = pool && pool.length ? pool : validNodes;
+    if (!src.length) return -1;
+    let best = src[0], bestD2 = Infinity;
+    for (let i = 0; i < src.length; i++) {
+      const id = src[i];
+      const nd = nodes[id];
+      const d2 = (nd.x - tx) * (nd.x - tx) + (nd.z - tz) * (nd.z - tz);
+      if (d2 < bestD2) { bestD2 = d2; best = id; }
+    }
+    return best;
   };
 
-  const segmentClear = (ax, az, bx, bz) => {
-    const dist = Math.hypot(bx - ax, bz - az);
-    const steps = Math.max(4, Math.ceil(dist / 3.5));
-    for (let s = 1; s <= steps; s++) {
-      const t = s / steps;
-      if (!isWalkable(ax + (bx - ax) * t, az + (bz - az) * t)) return false;
+  const pickNextNeighbor = (currId, prevId) => {
+    const cur = nodes[currId];
+    if (!cur || cur.adj.length === 0) return currId;
+    if (cur.adj.length === 1) return cur.adj[0];
+
+    const cands = cur.adj.filter((id) => id !== prevId);
+    if (!cands.length) return cur.adj[0];
+    if (prevId < 0 || !nodes[prevId]) {
+      return cands[Math.floor(rand() * cands.length)];
     }
-    return true;
+
+    const prev = nodes[prevId];
+    const inX = cur.x - prev.x, inZ = cur.z - prev.z;
+    const inLen = Math.hypot(inX, inZ) || 1;
+    const ux = inX / inLen, uz = inZ / inLen;
+
+    // Weight smooth forward / gentle intersection turns higher while staying authentically random
+    let totalW = 0;
+    const weights = cands.map((id) => {
+      const nb = nodes[id];
+      const ox = nb.x - cur.x, oz = nb.z - cur.z;
+      const oLen = Math.hypot(ox, oz) || 1;
+      const dot = (ux * ox + uz * oz) / oLen;
+      const w = 0.45 + Math.max(0, dot + 0.55) * 1.15;
+      totalW += w;
+      return w;
+    });
+    let r = rand() * totalW;
+    for (let i = 0; i < cands.length; i++) {
+      r -= weights[i];
+      if (r <= 0) return cands[i];
+    }
+    return cands[cands.length - 1];
   };
-
-  function pickNextTarget(cx, cz, minDist = 28, maxDist = 115, fallbackPt = null) {
-    // Try to pick a random reachable destination far enough away for wide lively exploration!
-    for (let tries = 0; tries < 56; tries++) {
-      const [tx, tz] = walkablePool[Math.floor(rand() * walkablePool.length)];
-      const d = Math.hypot(tx - cx, tz - cz);
-      if (d < minDist || d > maxDist) continue;
-      if (segmentClear(cx, cz, tx, tz)) return [tx, tz];
-    }
-    // Fallback 1: closer reachable random step (14–48u)
-    for (let tries = 0; tries < 48; tries++) {
-      const a = rand() * Math.PI * 2;
-      const r = 14 + rand() * 34;
-      const tx = cx + Math.cos(a) * r, tz = cz + Math.sin(a) * r;
-      if (segmentClear(cx, cz, tx, tz)) return [tx, tz];
-    }
-    // Fallback 2: short reachable step (5–16u) so mascots on narrow causeways/islands NEVER cross water!
-    for (let tries = 0; tries < 36; tries++) {
-      const a = rand() * Math.PI * 2;
-      const r = 5 + rand() * 11;
-      const tx = cx + Math.cos(a) * r, tz = cz + Math.sin(a) * r;
-      if (segmentClear(cx, cz, tx, tz)) return [tx, tz];
-    }
-    if (fallbackPt) return [fallbackPt[0], fallbackPt[1]];
-    return [cx, cz];
-  }
-
-  function makeCurvedLeg(sx, sz, ex, ez) {
-    const mx = (sx + ex) * 0.5, mz = (sz + ez) * 0.5;
-    const dx = ex - sx, dz = ez - sz;
-    const len = Math.max(1, Math.hypot(dx, dz));
-    const nx = -dz / len, nz = dx / len;
-    const bend = (rand() - 0.5) * Math.min(24, len * 0.36);
-    const cx = mx + nx * bend, cz = mz + nz * bend;
-    const midOk = segmentClear(sx, sz, cx, cz) && segmentClear(cx, cz, ex, ez);
-    return { sx, sz, cx: midOk ? cx : mx, cz: midOk ? cz : mz, ex, ez, len };
-  }
 
   const furTimeUniform = { value: 0 };
   const walkPhaseUniform = { value: 0 };
-
-  // Build Hero Golden Pikachu + Fleet of Cream-White Usagi Bunnies!
   const agents = [];
-  if (includeHero) {
-    const spawnPosHero = heroStart && isWalkable(heroStart[0], heroStart[1])
-      ? [heroStart[0], heroStart[1]]
-      : walkablePool[0];
 
+  const spawnRoadAgent = (rig, isHero, startNodeId, speed) => {
+    if (startNodeId < 0 || !nodes[startNodeId]) {
+      const fx = heroStart?.[0] ?? 0, fz = heroStart?.[1] ?? 0;
+      const pos = new THREE.Vector3(fx, getGroundHeight(fx, fz) + yOffset, fz);
+      rig.root.position.copy(pos);
+      agents.push({ rig, isHero, pos, staticOnly: true, phase: rand() * Math.PI * 2, yaw: 0 });
+      return;
+    }
+    const nextId = pickNextNeighbor(startNodeId, -1);
+    const a = nodes[startNodeId], b = nodes[nextId];
+    const edgeLen = Math.max(0.5, Math.hypot(b.x - a.x, b.z - a.z));
+    const initT = isHero ? 0.0 : rand() * 0.7;
+    const px = a.x + (b.x - a.x) * initT;
+    const pz = a.z + (b.z - a.z) * initT;
+    const pos = new THREE.Vector3(px, getGroundHeight(px, pz) + yOffset, pz);
+    const yaw = Math.atan2(b.x - a.x, b.z - a.z);
+    rig.root.position.copy(pos);
+    rig.root.rotation.y = yaw;
+    agents.push({
+      rig,
+      isHero,
+      pos,
+      prevId: -1,
+      fromId: startNodeId,
+      toId: nextId,
+      edgeLen,
+      dist: initT * edgeLen,
+      speed,
+      pauseLeft: isHero ? 0 : (rand() < 0.16 ? 0.5 + rand() * 1.1 : 0),
+      phase: isHero ? 0 : rand() * Math.PI * 2,
+      yaw,
+    });
+  };
+
+  const spawnPool = mainComp.length >= 12 ? mainComp : validNodes;
+
+  if (includeHero) {
     const heroRig = createSilkyPikachuMascot(furTimeUniform, walkPhaseUniform, { scale: heroScale, seed: seed + 1 });
     group.add(heroRig.root);
-    const heroFirst = pickNextTarget(spawnPosHero[0], spawnPosHero[1], 34, 130);
-    agents.push({
-      rig: heroRig,
-      isHero: true,
-      pos: new THREE.Vector3(spawnPosHero[0], getGroundHeight(spawnPosHero[0], spawnPosHero[1]) + yOffset, spawnPosHero[1]),
-      leg: makeCurvedLeg(spawnPosHero[0], spawnPosHero[1], heroFirst[0], heroFirst[1]),
-      t: 0,
-      speed: 6.2,
-      pauseLeft: 0,
-      phase: 0,
-      yaw: 0,
-    });
+    const heroNode = pickNearestNode(heroStart?.[0] ?? 0, heroStart?.[1] ?? 0, spawnPool);
+    spawnRoadAgent(heroRig, true, heroNode, 5.8);
   }
 
+  // Spread Usagi companions across distinct road nodes so the whole road network feels alive!
+  const usedSpawns = new Set();
   for (let i = 0; i < usagiCount; i++) {
-    const sp = walkablePool[Math.floor(rand() * walkablePool.length)];
     const sc = usagiScaleRange[0] + rand() * (usagiScaleRange[1] - usagiScaleRange[0]);
     const uRig = createSilkyUsagiMascot(furTimeUniform, walkPhaseUniform, { scale: sc, seed: seed + 100 + i * 37 });
     group.add(uRig.root);
-    const nxt = pickNextTarget(sp[0], sp[1], 28, 125);
-    agents.push({
-      rig: uRig,
-      isHero: false,
-      pos: new THREE.Vector3(sp[0], getGroundHeight(sp[0], sp[1]) + yOffset, sp[1]),
-      leg: makeCurvedLeg(sp[0], sp[1], nxt[0], nxt[1]),
-      t: rand() * 0.4,
-      speed: 4.4 + rand() * 2.6,
-      pauseLeft: rand() < 0.2 ? 0.8 + rand() * 1.6 : 0,
-      phase: rand() * Math.PI * 2,
-      yaw: rand() * Math.PI * 2,
-    });
-  }
-
-  function evalQuad(leg, t) {
-    const u = 1 - t;
-    return [
-      u * u * leg.sx + 2 * u * t * leg.cx + t * t * leg.ex,
-      u * u * leg.sz + 2 * u * t * leg.cz + t * t * leg.ez,
-    ];
+    let nodeId = -1;
+    if (validNodes.length) {
+      for (let tries = 0; tries < 24; tries++) {
+        const cand = validNodes[Math.floor(rand() * validNodes.length)];
+        if (!usedSpawns.has(cand)) { nodeId = cand; break; }
+      }
+      if (nodeId === -1) nodeId = validNodes[Math.floor(rand() * validNodes.length)];
+      usedSpawns.add(nodeId);
+    }
+    spawnRoadAgent(uRig, false, nodeId, 4.3 + rand() * 2.2);
   }
 
   return {
     walkerPosition: agents[0]?.pos || new THREE.Vector3(),
     agents,
+    roadNodeCount: validNodes.length,
     update(dt, elapsed, nightFactor = 0) {
       furTimeUniform.value = elapsed;
+      const stepDt = Math.min(dt, 0.08);
       for (let i = 0; i < agents.length; i++) {
         const a = agents[i];
+        if (a.staticOnly) {
+          const ph = animateSilkyPikachuMascot(a.rig, elapsed, nightFactor, a.phase, false);
+          if (a.isHero) walkPhaseUniform.value = ph;
+          continue;
+        }
         let moving = true;
         if (a.pauseLeft > 0) {
-          a.pauseLeft -= dt;
+          a.pauseLeft -= stepDt;
           moving = false;
-          // Cute idle look-around while paused
-          a.rig.root.rotation.y = a.yaw + Math.sin(elapsed * 1.8 + a.phase) * 0.25;
+          a.rig.root.rotation.y = a.yaw + Math.sin(elapsed * 1.9 + a.phase) * 0.24;
         } else {
-          a.t += (dt * a.speed) / Math.max(8, a.leg.len);
-          if (a.t >= 1.0) {
-            const [sx, sz] = [a.leg.sx, a.leg.sz];
-            const [ex, ez] = [a.leg.ex, a.leg.ez];
-            const [nx, nz] = pickNextTarget(ex, ez, a.isHero ? 36 : 26, a.isHero ? 140 : 125, [sx, sz]);
-            a.leg = makeCurvedLeg(ex, ez, nx, nz);
-            a.t = 0;
-            if (rand() < 0.30) a.pauseLeft = 0.7 + rand() * 1.8;
+          a.dist += a.speed * stepDt;
+          let guard = 0;
+          while (a.dist >= a.edgeLen && guard < 4) {
+            guard++;
+            a.dist -= a.edgeLen;
+            const arrived = a.toId;
+            const cameFrom = a.fromId;
+            const isDeadEnd = nodes[arrived].adj.length <= 1;
+            const nextId = pickNextNeighbor(arrived, cameFrom);
+            a.prevId = cameFrom;
+            a.fromId = arrived;
+            a.toId = nextId;
+            const nA = nodes[a.fromId], nB = nodes[a.toId];
+            a.edgeLen = Math.max(0.5, Math.hypot(nB.x - nA.x, nB.z - nA.z));
+            if (isDeadEnd) {
+              a.dist = 0;
+              a.pauseLeft = 0.75 + rand() * 1.1;
+              break;
+            }
           }
-          const [px, pz] = evalQuad(a.leg, a.t);
-          const [nx, nz] = evalQuad(a.leg, Math.min(1, a.t + 0.03));
+          const nA = nodes[a.fromId], nB = nodes[a.toId];
+          const t = THREE.MathUtils.clamp(a.dist / a.edgeLen, 0, 1);
+          const px = nA.x + (nB.x - nA.x) * t;
+          const pz = nA.z + (nB.z - nA.z) * t;
           const gy = getGroundHeight(px, pz) + yOffset;
           a.pos.set(px, gy, pz);
           a.rig.root.position.copy(a.pos);
-          const targetYaw = Math.atan2(nx - px, nz - pz);
-          // Shortest-angle smooth steering turn
+
+          const targetYaw = Math.atan2(nB.x - nA.x, nB.z - nA.z);
           let dYaw = targetYaw - a.yaw;
           while (dYaw > Math.PI) dYaw -= Math.PI * 2;
           while (dYaw < -Math.PI) dYaw += Math.PI * 2;
-          a.yaw += dYaw * Math.min(1, dt * 6.5);
+          a.yaw += dYaw * Math.min(1, stepDt * 7.5);
           a.rig.root.rotation.y = a.yaw;
         }
         const ph = animateSilkyPikachuMascot(a.rig, elapsed, nightFactor, a.phase, moving);

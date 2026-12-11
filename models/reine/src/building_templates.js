@@ -235,9 +235,7 @@ export function pushHistoricDormers(obb, topY, roofH, dormerBucket, count = 3) {
  * 6. Airy Matte Daytime Glass + Per-Room Warm Night Glow Window Material!
  */
 export function createAiryNightWindowMaterial(nightGlowUniform, duskTintUniform, cacheKey = 'diorama-windows-v1') {
-  const winMat = applyBoundaryFade(
-    new THREE.MeshStandardMaterial({ color: '#788b9d', roughness: 0.84, metalness: 0.0, emissive: '#000000' })
-  );
+  const winMat = new THREE.MeshStandardMaterial({ color: '#788b9d', roughness: 0.84, metalness: 0.0, emissive: '#000000' });
   winMat.onBeforeCompile = (shader) => {
     shader.uniforms.uNightGlow = nightGlowUniform;
     shader.uniforms.uDuskTint = duskTintUniform;
@@ -258,7 +256,7 @@ export function createAiryNightWindowMaterial(nightGlowUniform, duskTintUniform,
       );
   };
   winMat.customProgramCacheKey = () => cacheKey;
-  return winMat;
+  return applyBoundaryFade(winMat);
 }
 
 /**

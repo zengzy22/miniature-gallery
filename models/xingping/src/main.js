@@ -27,7 +27,7 @@ import { GOUACHE_UNIFORMS, buildBuildingContactAO } from './gouache_shader.js';
 import { createDioramaSoundscape } from './soundscape.js';
 import { setupMobileUX } from './mobile_ux.js';
 import { createAtmosphereController, STYLE_META, SEASON_META, formatClock } from './seasons.js';
-import { SNOW_UNIFORMS, BOUNDARY_UNIFORMS } from './snow.js';
+import { SNOW_UNIFORMS, BOUNDARY_UNIFORMS, ensureSceneBoundaryFade } from './snow.js';
 
 const container = document.getElementById('canvas-wrap');
 
@@ -47,7 +47,7 @@ scene.fog = null;
 
 // Isometric-Default Free-Tilt Orthographic Camera sized for 3.0km × 2.4km Guilin Karst Peak Forest & Li River!
 const ISO_FRUSTUM_HALF_H = 64;
-const ISO_DIST = 820;
+const ISO_DIST = 1040;
 const ISO_DIR = new THREE.Vector3(1, 1, 1).normalize();
 const ISO_OFFSET = ISO_DIR.clone().multiplyScalar(ISO_DIST);
 
@@ -57,8 +57,8 @@ const camera = new THREE.OrthographicCamera(
   ISO_FRUSTUM_HALF_H * initAspect,
   ISO_FRUSTUM_HALF_H,
   -ISO_FRUSTUM_HALF_H,
-  -800,
-  3000
+  -1500,
+  3800
 );
 camera.position.copy(ISO_OFFSET);
 camera.zoom = 0.65;
@@ -67,10 +67,10 @@ camera.updateProjectionMatrix();
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
 controls.dampingFactor = 0.065;
-controls.minZoom = 0.28;
+controls.minZoom = 0.16;
 controls.maxZoom = 4.6;
 controls.minPolarAngle = 0.14;
-controls.maxPolarAngle = Math.PI * 0.46;
+controls.maxPolarAngle = Math.PI * 0.42;
 controls.screenSpacePanning = false;
 
 // Architectural Texel-Snapped Lighting Rig
@@ -79,8 +79,8 @@ sunLight.position.set(160, 210, 110);
 sunLight.castShadow = true;
 sunLight.shadow.mapSize.set(2048, 2048);
 sunLight.shadow.camera.near = 20;
-sunLight.shadow.camera.far = 1100;
-const shadowBound = 210;
+sunLight.shadow.camera.far = 1500;
+const shadowBound = 250;
 sunLight.shadow.camera.left = -shadowBound;
 sunLight.shadow.camera.right = shadowBound;
 sunLight.shadow.camera.top = shadowBound;
@@ -138,9 +138,9 @@ async function initWorld() {
   const res = await fetch(`${import.meta.env.BASE_URL}xingping_gis.json`);
   const gisData = await res.json();
 
-  const mapBounds = gisData.meta?.bounds || { minX: -250, maxX: 250, minZ: -200, maxZ: 200 };
+  const mapBounds = gisData.meta?.bounds || { minX: -500, maxX: 500, minZ: -400, maxZ: 400 };
   BOUNDARY_UNIFORMS.uMapBounds.value.set(mapBounds.minX, mapBounds.maxX, mapBounds.minZ, mapBounds.maxZ);
-  BOUNDARY_UNIFORMS.uEdgeFadeWidth.value = 108.0;
+  BOUNDARY_UNIFORMS.uEdgeFadeWidth.value = 52.0;
 
   // 1. Initialize real 1:1 AWS Terrarium DEM first so slope & height checks are exact!
   setDEMData(gisData);
@@ -160,7 +160,8 @@ async function initWorld() {
   const architecture = buildXingpingArchitecture(scene, gisData, spatialMask, anchors);
   const vegetation = buildVegetation(scene, gisData, spatialMask, anchors);
   const props = buildPropsBoatsAndWalker(scene, gisData, spatialMask, anchors);
-  const clouds = buildDriftingClouds(scene, mapBounds, 58);
+  const clouds = buildDriftingClouds(scene, mapBounds, 74);
+  ensureSceneBoundaryFade(scene);
   clouds.group.position.y = 14;
 
   const landmarkLayerEl = document.getElementById('landmark-layer');
@@ -537,8 +538,8 @@ async function initWorld() {
         camTransition = null; prevWalkerPos.copy(props.walkerPosition);
       }
     } else if (activeCamMode === 'walker') {
-      const desiredX = THREE.MathUtils.clamp(props.walkerPosition.x, mapBounds.minX + 65, mapBounds.maxX - 65);
-      const desiredZ = THREE.MathUtils.clamp(props.walkerPosition.z, mapBounds.minZ + 55, mapBounds.maxZ - 55);
+      const desiredX = THREE.MathUtils.clamp(props.walkerPosition.x, mapBounds.minX + 46, mapBounds.maxX - 46);
+      const desiredZ = THREE.MathUtils.clamp(props.walkerPosition.z, mapBounds.minZ + 42, mapBounds.maxZ - 42);
       const desiredY = THREE.MathUtils.clamp(props.walkerPosition.y + 2.4, 1.5, 48);
       const smooth = Math.min(1, dt * 7.5);
       const dx = (desiredX - controls.target.x) * smooth;
@@ -549,8 +550,8 @@ async function initWorld() {
       prevWalkerPos.copy(props.walkerPosition);
     }
 
-    controls.target.x = THREE.MathUtils.clamp(controls.target.x, mapBounds.minX + 65, mapBounds.maxX - 65);
-    controls.target.z = THREE.MathUtils.clamp(controls.target.z, mapBounds.minZ + 55, mapBounds.maxZ - 55);
+    controls.target.x = THREE.MathUtils.clamp(controls.target.x, mapBounds.minX + 46, mapBounds.maxX - 46);
+    controls.target.z = THREE.MathUtils.clamp(controls.target.z, mapBounds.minZ + 42, mapBounds.maxZ - 42);
     controls.target.y = THREE.MathUtils.clamp(controls.target.y, 1.5, 48);
 
     const snapX = Math.round(controls.target.x / 6) * 6;

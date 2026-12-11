@@ -4,7 +4,7 @@ import { applySnowCoating, applyBoundaryFade } from './snow.js';
 
 let activeDEM = null;
 let activeMinM = 507.7;
-let activeBounds = { minX: -217, maxX: 217, minZ: -183, maxZ: 183 };
+let activeBounds = { minX: -434, maxX: 434, minZ: -366, maxZ: 366 };
 export const LAKE_WATER_Y = 2.0;
 
 export function setDEMData(dem, bounds) {
@@ -260,7 +260,7 @@ function applyCobbleRoadShader(material, cacheKey) {
 export function buildSpatialMask(gisData, clearZones = []) {
   setDEMData(gisData.meta?.elevation, gisData.meta?.bounds);
 
-  const bnds = gisData.meta?.bounds || { minX: -217, maxX: 217, minZ: -183, maxZ: 183 };
+  const bnds = gisData.meta?.bounds || { minX: -434, maxX: 434, minZ: -366, maxZ: 366 };
   const minX = Math.floor(bnds.minX), maxX = Math.ceil(bnds.maxX);
   const minZ = Math.floor(bnds.minZ), maxZ = Math.ceil(bnds.maxZ);
   const w = maxX - minX + 1, h = maxZ - minZ + 1;
@@ -443,7 +443,7 @@ function createShoreDistanceTexture(bnds, surfaceHeight) {
 export function buildHallstattTerrainAndWater(scene, gisData, spatialMask) {
   setDEMData(gisData.meta?.elevation, gisData.meta?.bounds);
 
-  const bnds = gisData.meta?.bounds || { minX: -217, maxX: 217, minZ: -183, maxZ: 183 };
+  const bnds = gisData.meta?.bounds || { minX: -434, maxX: 434, minZ: -366, maxZ: 366 };
   const mapW = bnds.maxX - bnds.minX;
   const mapD = bnds.maxZ - bnds.minZ;
   const centerX = (bnds.minX + bnds.maxX) * 0.5;
@@ -453,7 +453,7 @@ export function buildHallstattTerrainAndWater(scene, gisData, spatialMask) {
   group.name = 'HallstattAlpineTerrainAndWater';
 
   // High-resolution 360x300 Alpine Terrain Mesh for crisp lakeshore curves & steep Salzberg cliffs!
-  const columns = 360, rows = 300;
+  const columns = 420, rows = 350;
   const groundGeo = new THREE.PlaneGeometry(mapW, mapD, columns, rows);
   groundGeo.rotateX(-Math.PI / 2);
   groundGeo.translate(centerX, 0, centerZ);
@@ -697,7 +697,7 @@ export function buildHallstattTerrainAndWater(scene, gisData, spatialMask) {
     uShoreBounds: { value: shoreBoundsVec },
   };
 
-  const waterGeo = new THREE.PlaneGeometry(mapW, mapD, 64, 52);
+  const waterGeo = new THREE.PlaneGeometry(mapW, mapD, 96, 80);
   waterGeo.rotateX(-Math.PI / 2);
   waterGeo.translate(centerX, LAKE_WATER_Y, centerZ);
 

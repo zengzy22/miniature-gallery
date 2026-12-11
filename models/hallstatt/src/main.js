@@ -18,7 +18,7 @@ import { GOUACHE_UNIFORMS, buildBuildingContactAO } from './gouache_shader.js';
 import { createDioramaSoundscape } from './soundscape.js';
 import { setupMobileUX } from './mobile_ux.js';
 import { createAtmosphereController, STYLE_META, SEASON_META, formatClock } from './seasons.js';
-import { SNOW_UNIFORMS, BOUNDARY_UNIFORMS } from './snow.js';
+import { SNOW_UNIFORMS, BOUNDARY_UNIFORMS, ensureSceneBoundaryFade } from './snow.js';
 
 const container = document.getElementById('canvas-wrap');
 
@@ -39,7 +39,7 @@ scene.fog = null;
 // Isometric Orthographic Camera viewing FROM Northeast over Hallstätter See (+X, +Y, -Z)
 // looking Southwest toward the terraced Hallstatt village, Christuskirche spire & towering Alps!
 const ISO_FRUSTUM_HALF_H = 54;
-const ISO_DIST = 620;
+const ISO_DIST = 900;
 const ISO_DIR = new THREE.Vector3(1.0, 0.92, -0.74).normalize();
 const ISO_OFFSET = ISO_DIR.clone().multiplyScalar(ISO_DIST);
 
@@ -49,8 +49,8 @@ const camera = new THREE.OrthographicCamera(
   ISO_FRUSTUM_HALF_H * initAspect,
   ISO_FRUSTUM_HALF_H,
   -ISO_FRUSTUM_HALF_H,
-  -650,
-  2400
+  -1400,
+  3600
 );
 camera.position.copy(ISO_OFFSET);
 camera.zoom = 0.85;
@@ -59,10 +59,10 @@ camera.updateProjectionMatrix();
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
 controls.dampingFactor = 0.065;
-controls.minZoom = 0.34;
+controls.minZoom = 0.18;
 controls.maxZoom = 5.2;
 controls.minPolarAngle = 0.14;
-controls.maxPolarAngle = Math.PI * 0.46;
+controls.maxPolarAngle = Math.PI * 0.42;
 controls.screenSpacePanning = false;
 
 // Architectural Shadow Light Rig
@@ -71,8 +71,8 @@ sunLight.position.set(160, 210, 80);
 sunLight.castShadow = true;
 sunLight.shadow.mapSize.set(2048, 2048);
 sunLight.shadow.camera.near = 20;
-sunLight.shadow.camera.far = 960;
-const shadowBound = 185;
+sunLight.shadow.camera.far = 1350;
+const shadowBound = 225;
 sunLight.shadow.camera.left = -shadowBound;
 sunLight.shadow.camera.right = shadowBound;
 sunLight.shadow.camera.top = shadowBound;
@@ -130,9 +130,9 @@ async function initWorld() {
   const res = await fetch(`${import.meta.env.BASE_URL}hallstatt_gis.json`);
   const gisData = await res.json();
 
-  const mapBounds = gisData.meta?.bounds || { minX: -217, maxX: 217, minZ: -183, maxZ: 183 };
+  const mapBounds = gisData.meta?.bounds || { minX: -434, maxX: 434, minZ: -366, maxZ: 366 };
   BOUNDARY_UNIFORMS.uMapBounds.value.set(mapBounds.minX, mapBounds.maxX, mapBounds.minZ, mapBounds.maxZ);
-  BOUNDARY_UNIFORMS.uEdgeFadeWidth.value = 82.0;
+  BOUNDARY_UNIFORMS.uEdgeFadeWidth.value = 48.0;
 
   const anchors = resolveHallstattAnchors(gisData);
   const spatialMask = buildSpatialMask(gisData, anchors.clearZones);
@@ -141,8 +141,9 @@ async function initWorld() {
   const architecture = buildHallstattArchitecture(scene, gisData, spatialMask, anchors);
   const vegetation = buildVegetation(scene, gisData, spatialMask, anchors);
   const props = buildPropsBoatsAndWalker(scene, gisData, spatialMask, anchors);
-  const clouds = buildDriftingClouds(scene, mapBounds, 74);
+  const clouds = buildDriftingClouds(scene, mapBounds, 88);
   clouds.group.position.y = 14;
+  ensureSceneBoundaryFade(scene);
   const landmarkLayerEl = document.getElementById('landmark-layer');
   const landmarkLabels = createLandmarkLabels(landmarkLayerEl, spatialMask, gisData, anchors);
 
@@ -528,8 +529,8 @@ async function initWorld() {
         camTransition = null; prevWalkerPos.copy(props.walkerPosition);
       }
     } else if (activeCamMode === 'walker') {
-      const desiredX = THREE.MathUtils.clamp(props.walkerPosition.x, mapBounds.minX + 68, mapBounds.maxX - 68);
-      const desiredZ = THREE.MathUtils.clamp(props.walkerPosition.z, mapBounds.minZ + 62, mapBounds.maxZ - 62);
+      const desiredX = THREE.MathUtils.clamp(props.walkerPosition.x, mapBounds.minX + 44, mapBounds.maxX - 44);
+      const desiredZ = THREE.MathUtils.clamp(props.walkerPosition.z, mapBounds.minZ + 40, mapBounds.maxZ - 40);
       const desiredY = THREE.MathUtils.clamp(props.walkerPosition.y + 2.2, 2.0, 56);
       const smooth = Math.min(1, dt * 7.5);
       const dx = (desiredX - controls.target.x) * smooth;
@@ -540,8 +541,8 @@ async function initWorld() {
       prevWalkerPos.copy(props.walkerPosition);
     }
 
-    controls.target.x = THREE.MathUtils.clamp(controls.target.x, mapBounds.minX + 68, mapBounds.maxX - 68);
-    controls.target.z = THREE.MathUtils.clamp(controls.target.z, mapBounds.minZ + 62, mapBounds.maxZ - 62);
+    controls.target.x = THREE.MathUtils.clamp(controls.target.x, mapBounds.minX + 44, mapBounds.maxX - 44);
+    controls.target.z = THREE.MathUtils.clamp(controls.target.z, mapBounds.minZ + 40, mapBounds.maxZ - 40);
     controls.target.y = THREE.MathUtils.clamp(controls.target.y, 2.0, 58);
 
     const snapX = Math.round(controls.target.x / 6) * 6;

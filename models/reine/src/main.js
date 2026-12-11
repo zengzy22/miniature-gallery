@@ -18,7 +18,7 @@ import { GOUACHE_UNIFORMS, buildBuildingContactAO } from './gouache_shader.js';
 import { createDioramaSoundscape } from './soundscape.js';
 import { setupMobileUX } from './mobile_ux.js';
 import { createAtmosphereController, STYLE_META, SEASON_META, formatClock } from './seasons.js';
-import { SNOW_UNIFORMS, BOUNDARY_UNIFORMS } from './snow.js';
+import { SNOW_UNIFORMS, BOUNDARY_UNIFORMS, ensureSceneBoundaryFade } from './snow.js';
 
 const container = document.getElementById('canvas-wrap');
 
@@ -38,7 +38,7 @@ scene.fog = null;
 
 // Isometric-Default Free-Tilt Orthographic Camera (sized for Reine, Lofoten Fjord & 633m Peaks!)
 const ISO_FRUSTUM_HALF_H = 66;
-const ISO_DIST = 920;
+const ISO_DIST = 1120;
 const ISO_DIR = new THREE.Vector3(1, 0.92, 1).normalize();
 const ISO_OFFSET = ISO_DIR.clone().multiplyScalar(ISO_DIST);
 
@@ -48,8 +48,8 @@ const camera = new THREE.OrthographicCamera(
   ISO_FRUSTUM_HALF_H * initAspect,
   ISO_FRUSTUM_HALF_H,
   -ISO_FRUSTUM_HALF_H,
-  -900,
-  3400
+  -1600,
+  4000
 );
 camera.position.copy(ISO_OFFSET);
 camera.zoom = 0.62;
@@ -58,10 +58,10 @@ camera.updateProjectionMatrix();
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
 controls.dampingFactor = 0.065;
-controls.minZoom = 0.24;
+controls.minZoom = 0.16;
 controls.maxZoom = 4.8;
 controls.minPolarAngle = 0.14;
-controls.maxPolarAngle = Math.PI * 0.46;
+controls.maxPolarAngle = Math.PI * 0.42;
 controls.screenSpacePanning = false;
 
 // Architectural Lighting Rig
@@ -70,8 +70,8 @@ sunLight.position.set(160, 210, 110);
 sunLight.castShadow = true;
 sunLight.shadow.mapSize.set(2048, 2048);
 sunLight.shadow.camera.near = 20;
-sunLight.shadow.camera.far = 1250;
-const shadowBound = 240;
+sunLight.shadow.camera.far = 1600;
+const shadowBound = 275;
 sunLight.shadow.camera.left = -shadowBound;
 sunLight.shadow.camera.right = shadowBound;
 sunLight.shadow.camera.top = shadowBound;
@@ -129,9 +129,9 @@ async function initWorld() {
   const res = await fetch(`${import.meta.env.BASE_URL}reine_gis.json`);
   const gisData = await res.json();
 
-  const mapBounds = gisData.meta?.bounds || { minX: -283, maxX: 283, minZ: -233, maxZ: 233 };
+  const mapBounds = gisData.meta?.bounds || { minX: -566, maxX: 566, minZ: -466, maxZ: 466 };
   BOUNDARY_UNIFORMS.uMapBounds.value.set(mapBounds.minX, mapBounds.maxX, mapBounds.minZ, mapBounds.maxZ);
-  BOUNDARY_UNIFORMS.uEdgeFadeWidth.value = 88.0;
+  BOUNDARY_UNIFORMS.uEdgeFadeWidth.value = 56.0;
 
   const anchors = resolveReineAnchors(gisData);
   const spatialMask = buildSpatialMask(gisData, anchors.clearZones);
@@ -140,7 +140,8 @@ async function initWorld() {
   const architecture = buildReineArchitecture(scene, gisData, spatialMask, anchors);
   const vegetation = buildVegetation(scene, gisData, spatialMask, anchors);
   const props = buildPropsBoatsAndWalker(scene, gisData, spatialMask, anchors);
-  const clouds = buildDriftingClouds(scene, mapBounds, 28);
+  const clouds = buildDriftingClouds(scene, mapBounds, 44);
+  ensureSceneBoundaryFade(scene);
   // Keep Arctic clouds gliding majestically above Olstinden & Reinebringen peaks!
   clouds.group.position.y = 74;
 

@@ -3,7 +3,7 @@ import * as BufferGeometryUtils from 'three/addons/utils/BufferGeometryUtils.js'
 import { applySnowCoating, applyBoundaryFade } from './snow.js';
 
 let activeDEM = null;
-let activeBounds = { minX: -233, maxX: 233, minZ: -183, maxZ: 183 };
+let activeBounds = { minX: -466, maxX: 466, minZ: -366, maxZ: 366 };
 let activeSpatialMask = null;
 let activeWaterDistGrid = null;
 let activeWaterGridN = 512;
@@ -349,7 +349,7 @@ function applyCoastalRoadShader(material, cacheKey) {
 export function buildSpatialMask(gisData, clearZones = []) {
   setDEMData(gisData.meta?.elevation, gisData.meta?.bounds);
 
-  const bnds = gisData.meta?.bounds || { minX: -233, maxX: 233, minZ: -183, maxZ: 183 };
+  const bnds = gisData.meta?.bounds || { minX: -466, maxX: 466, minZ: -366, maxZ: 366 };
   const minX = Math.floor(bnds.minX), maxX = Math.ceil(bnds.maxX);
   const minZ = Math.floor(bnds.minZ), maxZ = Math.ceil(bnds.maxZ);
   const w = maxX - minX + 1, h = maxZ - minZ + 1;
@@ -575,7 +575,7 @@ export function buildIneTerrainAndWater(scene, gisData, spatialMask) {
   setDEMData(gisData.meta?.elevation, gisData.meta?.bounds);
   activeSpatialMask = spatialMask;
 
-  const bnds = gisData.meta?.bounds || { minX: -233, maxX: 233, minZ: -183, maxZ: 183 };
+  const bnds = gisData.meta?.bounds || { minX: -466, maxX: 466, minZ: -366, maxZ: 366 };
   const mapW = bnds.maxX - bnds.minX;
   const mapD = bnds.maxZ - bnds.minZ;
   const centerX = (bnds.minX + bnds.maxX) * 0.5;
@@ -585,7 +585,7 @@ export function buildIneTerrainAndWater(scene, gisData, spatialMask) {
   group.name = 'IneBayTerrainAndWater';
 
   // High-resolution 340x270 terrain mesh for silky horseshoe coastline curves
-  const columns = 340, rows = 270;
+  const columns = 400, rows = 320;
   const groundGeo = new THREE.PlaneGeometry(mapW, mapD, columns, rows);
   groundGeo.rotateX(-Math.PI / 2);
   groundGeo.translate(centerX, 0, centerZ);
@@ -768,7 +768,7 @@ export function buildIneTerrainAndWater(scene, gisData, spatialMask) {
     uShoreBounds: { value: shoreBoundsVec },
   };
 
-  const waterGeo = new THREE.PlaneGeometry(mapW, mapD, 64, 52);
+  const waterGeo = new THREE.PlaneGeometry(mapW, mapD, 96, 78);
   waterGeo.rotateX(-Math.PI / 2);
   waterGeo.translate(centerX, SEA_WATER_Y, centerZ);
 

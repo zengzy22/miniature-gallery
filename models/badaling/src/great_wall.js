@@ -541,14 +541,12 @@ export function buildGreatWallAndBuildings(scene, gisData, spatialMask) {
   // =========================================================================
   const nightGlowUniform = { value: 0.0 };
   const duskTintUniform = { value: 0.0 };
-  const winMat = applyBoundaryFade(
-    new THREE.MeshStandardMaterial({
+  const winMat = new THREE.MeshStandardMaterial({
       color: '#6b7c8e',
       roughness: 0.4,
       metalness: 0.06,
       emissive: '#000000',
-    })
-  );
+    });
   winMat.onBeforeCompile = (shader) => {
     shader.uniforms.uNightGlow = nightGlowUniform;
     shader.uniforms.uDuskTint = duskTintUniform;
@@ -569,6 +567,7 @@ export function buildGreatWallAndBuildings(scene, gisData, spatialMask) {
       );
   };
   winMat.customProgramCacheKey = () => 'badaling-watchtower-windows-v1';
+  applyBoundaryFade(winMat);
 
   const dummy = new THREE.Object3D();
   if (glowingWindows.length > 0) {

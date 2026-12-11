@@ -64,20 +64,6 @@ export const STYLE_META = {
     swatch: '#4d8aa8',
     bodyClass: 'style-painterly',
   },
-
-  storybook_fine: {
-    gouacheStrength: 1.0,
-    chromaBoost: 1.05,
-    brushAmp: 0.44,
-    edgeShift: 0.42,
-    edgeFreq: 1.55,
-    id: 'painterly',
-    name: '清透手绘海岛',
-    enTitle: 'SANTORINI · OIA',
-    enSub: '爱琴海悬崖白屋 · 圣托里尼 1:1 微缩',
-    swatch: '#4d8aa8',
-    bodyClass: 'style-painterly',
-  },
   postcard: {
     gouacheStrength: 0.0,
     chromaBoost: 1.0,
@@ -549,6 +535,21 @@ export function formatClock(hourFloat) {
   return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
 }
 
+
+if (typeof STYLE_CONFIGS !== 'undefined' && !STYLE_CONFIGS.storybook_fine) {
+  const _baseStorybook = STYLE_CONFIGS.storybook || STYLE_CONFIGS.storybook_soft || STYLE_CONFIGS.pastel;
+  if (_baseStorybook) {
+    STYLE_CONFIGS.storybook_fine = {
+      ..._baseStorybook,
+      gouacheStrength: 1.0,
+      chromaBoost: 1.05,
+      brushAmp: 0.44,
+      edgeShift: 0.42,
+      edgeFreq: 1.55,
+    };
+  }
+}
+
 export function createAtmosphereController(
   initialStyle = 'painterly',
   initialSeason = 'spring',
@@ -668,8 +669,8 @@ export function createAtmosphereController(
   }
 
   function recompute() {
-    const cfgA = STYLE_CONFIGS[fromStyleKey];
-    const cfgB = STYLE_CONFIGS[toStyleKey];
+    const cfgA = STYLE_CONFIGS[fromStyleKey] || STYLE_CONFIGS.storybook || STYLE_CONFIGS.pastel;
+    const cfgB = STYLE_CONFIGS[toStyleKey] || STYLE_CONFIGS.storybook || STYLE_CONFIGS.pastel;
     const st = styleT;
 
     const seasonColorKeys = [

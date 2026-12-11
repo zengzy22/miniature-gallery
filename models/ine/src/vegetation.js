@@ -129,7 +129,7 @@ export function buildIneVegetation(scene, gisData, spatialMask) {
   const rand = mulberry32(19920511);
   const group = new THREE.Group();
   group.name = 'IneCoastalVegetation';
-  const bnds = gisData.meta?.bounds || { minX: -233, maxX: 233, minZ: -183, maxZ: 183 };
+  const bnds = gisData.meta?.bounds || { minX: -466, maxX: 466, minZ: -366, maxZ: 366 };
 
   const cedars = [];
   const maples = [];
@@ -187,7 +187,7 @@ export function buildIneVegetation(scene, gisData, spatialMask) {
   }
 
   // 2. Dense Tango Peninsula Hills & Forefront Aoshima Island Forest (Cedar + Japanese Maple weave!)
-  const step = 3.5;
+  const step = 5.2;
   for (let z = bnds.minZ + 12; z <= bnds.maxZ - 12; z += step) {
     for (let x = bnds.minX + 12; x <= bnds.maxX - 12; x += step) {
       const jx = x + (rand() - 0.5) * step * 0.85;

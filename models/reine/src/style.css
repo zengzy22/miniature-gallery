@@ -1078,3 +1078,37 @@ body.immersive-mode #shadow-control {
     display: none;
   }
 }
+
+/* === Collapsible Shadow Depth Row inside Right Dropdown (Interactive Fix) === */
+.dd-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+.dd-label-row .dd-label {
+  margin-bottom: 0;
+}
+.dd-shadow-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 10px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.24);
+  pointer-events: auto !important;
+  touch-action: pan-x;
+}
+body.theme-dusk .dd-shadow-row {
+  background: rgba(255, 245, 228, 0.10);
+}
+.dd-shadow-row .shadow-slider {
+  flex: 1;
+  width: 100%;
+  height: 22px;
+  pointer-events: auto !important;
+  cursor: pointer;
+  position: relative;
+  z-index: 2;
+}

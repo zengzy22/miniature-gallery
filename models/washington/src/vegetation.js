@@ -716,7 +716,7 @@ export function buildVegetation(scene, gisData, spatialMask) {
   }
 
   function sampleStreetColor(styleKey, weights, out) {
-    const pal = STREET_TREE_COLORS[styleKey];
+    const pal = STREET_TREE_COLORS[styleKey] || STREET_TREE_COLORS.storybook || STREET_TREE_COLORS.painterly;
     const [wSp, wSu, wAu, wWi] = weights;
     out.setRGB(
       pal.spring.r * wSp + pal.summer.r * wSu + pal.autumn.r * wAu + pal.winter.r * wWi,
@@ -726,8 +726,8 @@ export function buildVegetation(scene, gisData, spatialMask) {
   }
 
   function updateTreeColors(inst, metaList, state) {
-    const palFrom = PARSED_PARK[state.fromStyleKey];
-    const palTo = PARSED_PARK[state.toStyleKey];
+    const palFrom = PARSED_PARK[state.fromStyleKey] || PARSED_PARK.storybook || PARSED_PARK.painterly;
+    const palTo = PARSED_PARK[state.toStyleKey] || PARSED_PARK.storybook || PARSED_PARK.painterly;
     const st = state.styleT;
 
     for (let i = 0; i < metaList.length; i++) {

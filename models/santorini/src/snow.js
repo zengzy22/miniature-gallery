@@ -30,6 +30,8 @@ export function applyBoundaryFade(material) {
 
   const prevCompile = material.onBeforeCompile;
   const prevKey = material.customProgramCacheKey ? material.customProgramCacheKey() : '';
+  const isAdditive = material.blending === THREE.AdditiveBlending;
+  const isTransparent = !!material.transparent;
 
   material.onBeforeCompile = (shader, renderer) => {
     if (prevCompile) prevCompile(shader, renderer);
@@ -82,22 +84,31 @@ export function applyBoundaryFade(material) {
         '#include <dithering_fragment>',
         `{
            gl_FragColor.rgb = _applyGouachePaint(gl_FragColor.rgb, vEdgeWorldPos);
-           float _wob = sin(vEdgeWorldPos.x * 0.019 + vEdgeWorldPos.z * 0.014) * 20.0
-                      + cos(vEdgeWorldPos.z * 0.027 - vEdgeWorldPos.x * 0.012) * 14.0;
-           float _dx = min(vEdgeWorldPos.x - uMapBounds.x, uMapBounds.y - vEdgeWorldPos.x) + _wob;
-           float _dz = min(vEdgeWorldPos.z - uMapBounds.z, uMapBounds.w - vEdgeWorldPos.z) - _wob * 0.7;
+           float _rawDx = min(vEdgeWorldPos.x - uMapBounds.x, uMapBounds.y - vEdgeWorldPos.x);
+           float _rawDz = min(vEdgeWorldPos.z - uMapBounds.z, uMapBounds.w - vEdgeWorldPos.z);
+           float _rawEdge = min(_rawDx, _rawDz);
+           float _wobAmp = smoothstep(4.0, max(12.0, uEdgeFadeWidth * 0.72), _rawEdge);
+           float _wob = (sin(vEdgeWorldPos.x * 0.015 + vEdgeWorldPos.z * 0.011) * 7.5
+                       + cos(vEdgeWorldPos.z * 0.021 - vEdgeWorldPos.x * 0.010) * 5.0) * _wobAmp;
+           float _dx = _rawDx + _wob;
+           float _dz = _rawDz - _wob * 0.7;
            float _cx = max(0.0, uEdgeFadeWidth - _dx);
            float _cz = max(0.0, uEdgeFadeWidth - _dz);
-           float _edgeT = clamp(length(vec2(_cx, _cz)) / uEdgeFadeWidth, 0.0, 1.0);
-           float _fade = _edgeT * _edgeT * (3.0 - 2.0 * _edgeT);
-           _fade = clamp(pow(_fade, 0.9) * 1.18, 0.0, 1.0);
-           gl_FragColor.rgb = mix(gl_FragColor.rgb, uEdgeColor, _fade);
+           float _edgeT = clamp(length(vec2(_cx, _cz)) / max(1.0, uEdgeFadeWidth), 0.0, 1.0);
+           float _sFade = _edgeT * _edgeT * (3.0 - 2.0 * _edgeT);
+           float _safetyEdge = 1.0 - smoothstep(1.0, 9.0, _rawEdge);
+           float _fade = max(_safetyEdge, clamp(pow(_sFade, 1.32), 0.0, 1.0));
+           ${isAdditive
+             ? 'gl_FragColor.rgb *= (1.0 - _fade); gl_FragColor.a *= (1.0 - _fade);'
+             : (isTransparent
+               ? 'gl_FragColor.rgb = mix(gl_FragColor.rgb, uEdgeColor, _fade); gl_FragColor.a *= (1.0 - _fade);'
+               : 'if (!gl_FrontFacing) { gl_FragColor = vec4(uEdgeColor, 1.0); } else { gl_FragColor.rgb = mix(gl_FragColor.rgb, uEdgeColor, _fade); }')}
          }
          #include <dithering_fragment>`
       );
   };
 
-  material.customProgramCacheKey = () => `${prevKey}|gouache_edgefade_v7`;
+  material.customProgramCacheKey = () => `${prevKey}|gouache_edgefade_v9_${isAdditive ? 'add' : isTransparent ? 'tr' : 'op'}`;
   material.needsUpdate = true;
   return material;
 }
@@ -226,4 +237,118 @@ export function applySnowCoating(material, options = {}) {
   material.customProgramCacheKey = () => `${prevKey}|snow_${pattern}_${coverage}_${threshold}`;
   material.needsUpdate = true;
   return applyBoundaryFade(material);
+}
+
+/**
+ * Builds a watertight vertical mist-curtain skirt around all 4 perimeter edges of a displaced
+ * PlaneGeometry terrain mesh, dropping down to y = -150 in pure uEdgeColor (depthWrite: true).
+ * Combined with DoubleSide + !gl_FrontFacing mist masking, this makes it geometrically impossible
+ * to ever peek underneath a mountain or see a terrain backface/cutout edge from any camera angle!
+ */
+export function attachTerrainMistSkirt(terrainMesh, bottomY = -150) {
+  if (!terrainMesh || !terrainMesh.geometry || terrainMesh.userData?.hasMistSkirt) return null;
+  const geo = terrainMesh.geometry;
+  const params = geo.parameters;
+  if (!params || !params.widthSegments || !params.heightSegments) return null;
+  const segX = params.widthSegments;
+  const segZ = params.heightSegments;
+  const cols = segX + 1;
+  const rows = segZ + 1;
+  const pos = geo.attributes.position;
+  if (!pos || pos.count !== cols * rows) return null;
+
+  terrainMesh.userData.hasMistSkirt = true;
+  const verts = [];
+  const pushEdge = (indices) => {
+    for (let i = 0; i < indices.length - 1; i++) {
+      const a = indices[i], b = indices[i + 1];
+      const ax = pos.getX(a), ay = pos.getY(a), az = pos.getZ(a);
+      const bx = pos.getX(b), by = pos.getY(b), bz = pos.getZ(b);
+      // Two triangles forming vertical curtain quad down to bottomY
+      verts.push(ax, ay, az,  bx, by, bz,  ax, bottomY, az);
+      verts.push(bx, by, bz,  bx, bottomY, bz,  ax, bottomY, az);
+    }
+  };
+  const topRow = [], botRow = [], leftCol = [], rightCol = [];
+  for (let x = 0; x < cols; x++) {
+    topRow.push(x);
+    botRow.push((rows - 1) * cols + x);
+  }
+  for (let z = 0; z < rows; z++) {
+    leftCol.push(z * cols);
+    rightCol.push(z * cols + (cols - 1));
+  }
+  pushEdge(topRow);
+  pushEdge(botRow);
+  pushEdge(leftCol);
+  pushEdge(rightCol);
+
+  const skirtGeo = new THREE.BufferGeometry();
+  skirtGeo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+  const skirtMat = new THREE.ShaderMaterial({
+    uniforms: { uEdgeColor: BOUNDARY_UNIFORMS.uEdgeColor },
+    vertexShader: `void main() { gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: `uniform vec3 uEdgeColor; void main() { gl_FragColor = vec4(uEdgeColor, 1.0); }`,
+    side: THREE.DoubleSide,
+    depthWrite: true,
+    depthTest: true,
+    fog: false,
+  });
+  skirtMat.userData.skipBoundaryFade = true;
+  const skirtMesh = new THREE.Mesh(skirtGeo, skirtMat);
+  skirtMesh.name = 'TerrainPerimeterMistSkirt';
+  skirtMesh.userData.skipBoundaryFade = true;
+  skirtMesh.castShadow = false;
+  skirtMesh.receiveShadow = false;
+  skirtMesh.frustumCulled = false;
+  terrainMesh.add(skirtMesh);
+  return skirtMesh;
+}
+
+/**
+ * Safety sweep:
+ * 1) Guarantees EVERY mesh material (windows, shutters, frames, piers, lanterns, boats, props)
+ *    shares the exact same radial boundary dissolve so NO element can ever float in the mist.
+ * 2) Automatically seals terrain ground meshes with DoubleSide backface mist masking +
+ *    a watertight 4-wall vertical mist curtain so terrain backsides can never show through.
+ */
+export function ensureSceneBoundaryFade(root) {
+  if (!root || typeof root.traverse !== 'function') return;
+  const seen = new Set();
+  const terrainCandidates = [];
+  root.traverse((obj) => {
+    if (!obj) return;
+    if (obj.userData?.skipBoundaryFade) return;
+    if (obj.name === 'DioramaSilkyPikachu' || obj.name === 'DioramaWhiteUsagi') return;
+    let p = obj.parent;
+    while (p) {
+      if (p.userData?.skipBoundaryFade || p.name === 'DioramaSilkyPikachu' || p.name === 'DioramaWhiteUsagi') return;
+      p = p.parent;
+    }
+    if (!obj.isMesh && !obj.isInstancedMesh) return;
+    const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+    for (const mat of mats) {
+      if (!mat || seen.has(mat)) continue;
+      seen.add(mat);
+      if (mat.isShaderMaterial || mat.userData?.skipBoundaryFade) continue;
+      if (!mat.userData?.hasBoundaryFade) {
+        applyBoundaryFade(mat);
+      }
+    }
+    // Detect high-res PlaneGeometry terrain sheet and seal its underside & perimeter!
+    const gp = obj.geometry?.parameters;
+    if (obj.isMesh && !obj.isInstancedMesh && gp && gp.widthSegments >= 90 && gp.heightSegments >= 70 && (gp.width >= 250 || gp.height >= 250)) {
+      terrainCandidates.push(obj);
+    }
+  });
+  for (const tMesh of terrainCandidates) {
+    const mats = Array.isArray(tMesh.material) ? tMesh.material : [tMesh.material];
+    for (const mat of mats) {
+      if (mat && !mat.transparent) {
+        mat.side = THREE.DoubleSide;
+        mat.needsUpdate = true;
+      }
+    }
+    attachTerrainMistSkirt(tMesh, -150);
+  }
 }

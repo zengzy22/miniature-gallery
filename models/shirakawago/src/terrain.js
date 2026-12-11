@@ -8,7 +8,7 @@ const BASE_ELEV_M = 470.0;
 
 export function setDEMData(gisData) {
   const elev = gisData?.meta?.elevation || gisData?.dem;
-  const bnds = gisData?.meta?.bounds || { minX: -217, maxX: 217, minZ: -183, maxZ: 183 };
+  const bnds = gisData?.meta?.bounds || { minX: -434, maxX: 434, minZ: -366, maxZ: 366 };
   if (!elev) {
     activeDEM = null;
     return;
@@ -47,11 +47,11 @@ export function getGroundHeight(x, z) {
   const h11 = heights[z1 * cols + x1];
   const elevM = (h00 * (1 - tx) + h10 * tx) * (1 - tz) + (h01 * (1 - tx) + h11 * tx) * tz;
 
-  const rawUnits = Math.max(0, elevM - BASE_ELEV_M) / metersPerUnit;
+  const rawUnits = (elevM - BASE_ELEV_M) / metersPerUnit;
   const knee = 36.0;
   let h;
   if (rawUnits <= knee) {
-    h = rawUnits * 0.90;
+    h = Math.max(-1.8, rawUnits * 0.90);
   } else {
     const excess = rawUnits - knee;
     h = knee * 0.90 + 27.6 * Math.tanh(excess / 34.0);
@@ -365,7 +365,7 @@ function buildSlopedRiverAndCanalGeometry(waters, bounds) {
 }
 
 export function buildSpatialMask(gisData, clearZones = []) {
-  const bnds = gisData.meta?.bounds || { minX: -217, maxX: 217, minZ: -183, maxZ: 183 };
+  const bnds = gisData.meta?.bounds || { minX: -434, maxX: 434, minZ: -366, maxZ: 366 };
   const minX = Math.floor(bnds.minX), maxX = Math.ceil(bnds.maxX);
   const minZ = Math.floor(bnds.minZ), maxZ = Math.ceil(bnds.maxZ);
   const w = maxX - minX + 1, h = maxZ - minZ + 1;
@@ -448,7 +448,7 @@ export function buildSpatialMask(gisData, clearZones = []) {
 
 export function buildShirakawagoTerrainAndWater(scene, gisData, spatialMask) {
   setDEMData(gisData);
-  const bnds = gisData.meta?.bounds || { minX: -217, maxX: 217, minZ: -183, maxZ: 183 };
+  const bnds = gisData.meta?.bounds || { minX: -434, maxX: 434, minZ: -366, maxZ: 366 };
   const mapW = bnds.maxX - bnds.minX;
   const mapD = bnds.maxZ - bnds.minZ;
   const centerX = (bnds.minX + bnds.maxX) * 0.5;
@@ -457,7 +457,7 @@ export function buildShirakawagoTerrainAndWater(scene, gisData, spatialMask) {
   const group = new THREE.Group();
   group.name = 'ShirakawagoTerrainAndWater';
 
-  const groundGeo = new THREE.PlaneGeometry(mapW, mapD, 256, 220);
+  const groundGeo = new THREE.PlaneGeometry(mapW, mapD, 380, 320);
   groundGeo.rotateX(-Math.PI / 2);
   groundGeo.translate(centerX, 0, centerZ);
   const pos = groundGeo.attributes.position;
