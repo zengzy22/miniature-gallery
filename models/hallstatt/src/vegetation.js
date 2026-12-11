@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import * as BufferGeometryUtils from 'three/addons/utils/BufferGeometryUtils.js';
-import { getGroundHeight, getGroundSlope, LAKE_WATER_Y } from './terrain.js';
+import { getGroundHeight, getGroundSlope, isNearLevelRoad, LAKE_WATER_Y } from './terrain.js';
 import { applySnowCoating, applyBoundaryFade } from './snow.js';
 import { createWindFoliageMat, createContactShadowTexture } from './surface_shaders.js';
 import { STYLE_CONFIGS } from './seasons.js';
@@ -114,7 +114,7 @@ export function buildVegetation(scene, gisData, spatialMask, anchors) {
       const px = x + (rand() - 0.5) * gridStep * 0.85;
       const pz = z + (rand() - 0.5) * gridStep * 0.85;
       const f = spatialMask.getFlags(px, pz);
-      if ((f & (1 | 2 | 4 | 8 | 16)) !== 0) continue;
+      if ((f & (1 | 2 | 4 | 8 | 16)) !== 0 || isNearLevelRoad(px, pz, 1.45)) continue;
       if (nearFunicular(px, pz)) continue;
 
       const gy = getGroundHeight(px, pz);

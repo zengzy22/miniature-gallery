@@ -1,8 +1,10 @@
 import * as THREE from 'three';
 import * as BufferGeometryUtils from 'three/addons/utils/BufferGeometryUtils.js';
 import { applySnowCoating, applyBoundaryFade } from './snow.js';
+import { prepareLevelRoadNetwork } from '../../../shared/road_network.js';
 
 let activeDEM = null;
+let activeRoadNetwork = null;
 export const VALLEY_BASE_Y = 2.0;
 const BASE_ELEV_M = 470.0;
 
@@ -31,7 +33,7 @@ export function setDEMData(gisData) {
  * compressing extreme outer alpine ridges above ~38u toward a cozy ~62u crest so the valley
  * feels cradled and intimate without ever clipping the camera!
  */
-export function getGroundHeight(x, z) {
+function getRawGroundHeight(x, z) {
   if (!activeDEM || !activeDEM.heights || !activeDEM.cols) return VALLEY_BASE_Y + 3.0;
   const { minX, maxX, minZ, maxZ, cols, rows, heights, metersPerUnit } = activeDEM;
   const u = THREE.MathUtils.clamp((x - minX) / Math.max(1e-5, maxX - minX), 0, 1);
@@ -57,6 +59,15 @@ export function getGroundHeight(x, z) {
     h = knee * 0.90 + 27.6 * Math.tanh(excess / 34.0);
   }
   return VALLEY_BASE_Y + h;
+}
+
+export function isNearLevelRoad(x, z, extraMargin = 1.45) {
+  return activeRoadNetwork ? activeRoadNetwork.isNearRoad(x, z, extraMargin) : false;
+}
+
+export function getGroundHeight(x, z) {
+  const raw = getRawGroundHeight(x, z);
+  return activeRoadNetwork ? activeRoadNetwork.getSurfaceHeight(x, z, raw) : raw;
 }
 
 export function getGroundSlope(x, z) {
@@ -465,13 +476,29 @@ export function buildShirakawagoTerrainAndWater(scene, gisData, spatialMask) {
     const vx = pos.getX(i), vz = pos.getZ(i);
     const f = spatialMask.getFlags(vx, vz);
     const isWater = (f & 8) !== 0;
-    const h = getGroundHeight(vx, vz);
+    const h = getRawGroundHeight(vx, vz);
     // Carve Sho River & pond beds cleanly below the draped water surface!
     pos.setY(i, isWater ? h - 0.85 : h);
   }
-  const nonIdxGround = groundGeo.toNonIndexed();
-  groundGeo.dispose();
-  nonIdxGround.computeVertexNormals();
+
+  // Civil-engineered horizontal Ogimachi streets & Shiroyama Viewpoint switchbacks + cut-and-fill grading!
+  const isShoRiver = (x, z) => (spatialMask.getFlags(x, z) & 8) !== 0;
+  const isDeaiBashiOrRiver = (x, z) =>
+    (spatialMask.getFlags(x, z) & 8) !== 0 || (x > -37 && x < -17 && z > 30 && z < 35.5);
+  activeRoadNetwork = prepareLevelRoadNetwork({
+    gisData,
+    getRawGroundHeight,
+    bounds: bnds,
+    waterLevel: -999,
+    minFloorY: VALLEY_BASE_Y - 1.6,
+    skipRoadPredicate: isShoRiver,
+    skipSidewalkPredicate: isDeaiBashiOrRiver,
+    roadLift: 0.16,
+    sidewalkLift: 0.10,
+  });
+  activeRoadNetwork.gradeTerrainGeometry(groundGeo, (vx, _vy, vz) => (spatialMask.getFlags(vx, vz) & 8) !== 0);
+  groundGeo.computeVertexNormals();
+  const nonIdxGround = groundGeo;
 
   const shoreAndPaddyTex = createShoreAndPaddyTexture(spatialMask, bnds);
   const shoreBoundsVec = new THREE.Vector4(bnds.minX, bnds.maxX - bnds.minX, bnds.minZ, bnds.maxZ - bnds.minZ);
@@ -641,26 +668,31 @@ export function buildShirakawagoTerrainAndWater(scene, gisData, spatialMask) {
   groundMesh.receiveShadow = true;
   group.add(groundMesh);
 
-  // Draped Ogimachi Main Street & Edo-period Narrow Lanes (skip sidewalk #1 = Deai-bashi, built as 3D suspension bridge!)
+  // Level 3D Ogimachi Main Street & Shiroyama Ascent Road + Hida Stone Retaining Walls!
   const roadMat = applySnowCoating(
-    new THREE.MeshStandardMaterial({ color: '#848078', roughness: 0.92, metalness: 0.0, flatShading: true }),
+    new THREE.MeshStandardMaterial({
+      color: '#848078',
+      roughness: 0.92,
+      metalness: 0.0,
+      flatShading: true,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
+    }),
     { pattern: 'road', coverage: 0.74, threshold: 0.44 }
   );
   const pathMat = applySnowCoating(
     new THREE.MeshStandardMaterial({ color: '#e5dbc7', roughness: 0.92, metalness: 0.0, flatShading: true }),
     { pattern: 'pavement', coverage: 0.88, threshold: 0.44 }
   );
-  const isDeaiBashiBridgeFootprint = (p) => {
-    if (!p.outer || p.outer.length < 3) return false;
-    let mx = 0, mz = 0;
-    for (const pt of p.outer) { mx += pt[0]; mz += pt[1]; }
-    mx /= p.outer.length; mz /= p.outer.length;
-    return mx > -37 && mx < -17 && mz > 30 && mz < 35.5;
-  };
-  const roadGeo = drapePolygonList(gisData.roads, 0.13, bnds, 1);
+  const retainingMat = applySnowCoating(
+    new THREE.MeshStandardMaterial({ color: '#848076', roughness: 0.94, metalness: 0.0, flatShading: true }),
+    { pattern: 'roof', coverage: 0.65, threshold: 0.56 }
+  );
+  const { roadGeo, pathGeo, retainingGeo } = activeRoadNetwork.buildGeometries();
   if (roadGeo) { const m = new THREE.Mesh(roadGeo, roadMat); m.receiveShadow = true; group.add(m); }
-  const pathGeo = drapePolygonList(gisData.sidewalks, 0.08, bnds, 1, isDeaiBashiBridgeFootprint);
   if (pathGeo) { const m = new THREE.Mesh(pathGeo, pathMat); m.receiveShadow = true; group.add(m); }
+  if (retainingGeo) { const m = new THREE.Mesh(retainingGeo, retainingMat); m.castShadow = true; m.receiveShadow = true; group.add(m); }
 
   // =========================================================================
   // SHOGAWA MOUNTAIN RIVER WATER SHADER (庄川清溪 — turquoise glacial flow + rushing ripples!)

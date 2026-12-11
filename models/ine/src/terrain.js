@@ -1,8 +1,10 @@
 import * as THREE from 'three';
 import * as BufferGeometryUtils from 'three/addons/utils/BufferGeometryUtils.js';
 import { applySnowCoating, applyBoundaryFade } from './snow.js';
+import { prepareLevelRoadNetwork } from '../../../shared/road_network.js';
 
 let activeDEM = null;
+let activeRoadNetwork = null;
 let activeBounds = { minX: -466, maxX: 466, minZ: -366, maxZ: 366 };
 let activeSpatialMask = null;
 let activeWaterDistGrid = null;
@@ -105,7 +107,7 @@ export function isBayWater(x, z) {
 /**
  * World-space ground height (in Three.js units, 1u = 6m) for terrain, buildings, vegetation, props & mascots.
  */
-export function getGroundHeight(x, z) {
+function getRawGroundHeight(x, z) {
   if (!activeDEM || !activeDEM.grid || !activeDEM.cols) return SEA_WATER_Y + 0.2;
   const elevM = getCalibratedElevM(x, z);
   const vScale = 1.12;
@@ -116,6 +118,15 @@ export function getGroundHeight(x, z) {
   }
   const relM = elevM - SEA_CONTOUR_M;
   return SEA_WATER_Y + 0.14 + (relM / 6.0) * vScale;
+}
+
+export function isNearLevelRoad(x, z, extraMargin = 1.45) {
+  return activeRoadNetwork ? activeRoadNetwork.isNearRoad(x, z, extraMargin) : false;
+}
+
+export function getGroundHeight(x, z) {
+  const raw = getRawGroundHeight(x, z);
+  return activeRoadNetwork ? activeRoadNetwork.getSurfaceHeight(x, z, raw) : raw;
 }
 
 export function getGroundSlope(x, z) {
@@ -594,13 +605,29 @@ export function buildIneTerrainAndWater(scene, gisData, spatialMask) {
   for (let i = 0; i < pos.count; i++) {
     const vx = pos.getX(i), vz = pos.getZ(i);
     const f = spatialMask.getFlags(vx, vz);
-    let h = getGroundHeight(vx, vz);
+    let h = getRawGroundHeight(vx, vz);
     // Keep coastal Route 622 cleanly above sea level so it never floods!
     if ((f & (2 | 4)) !== 0 && h < SEA_WATER_Y + 0.28) {
       h = SEA_WATER_Y + 0.28;
     }
     pos.setY(i, h);
   }
+
+  // Civil-engineered horizontal Route 622 & hillside Funaya lanes + cut-and-fill grading!
+  activeRoadNetwork = prepareLevelRoadNetwork({
+    gisData,
+    getRawGroundHeight: (x, z) => {
+      const f = spatialMask.getFlags(x, z);
+      const raw = getRawGroundHeight(x, z);
+      return (f & (2 | 4)) !== 0 && raw < SEA_WATER_Y + 0.28 ? SEA_WATER_Y + 0.28 : raw;
+    },
+    bounds: bnds,
+    waterLevel: SEA_WATER_Y,
+    minFloorY: SEA_WATER_Y + 0.30,
+    roadLift: 0.17,
+    sidewalkLift: 0.11,
+  });
+  activeRoadNetwork.gradeTerrainGeometry(groundGeo, (_vx, vy) => vy < SEA_WATER_Y - 0.08);
   groundGeo.computeVertexNormals();
 
   function surfaceHeight(x, z) {
@@ -724,10 +751,17 @@ export function buildIneTerrainAndWater(scene, gisData, spatialMask) {
   groundMesh.castShadow = true;
   group.add(groundMesh);
 
-  // Draped Route 622 Coastal Road & Stone Waterfront Alleys
+  // Level 3D Route 622 Coastal Road & Stone Waterfront Alleys + Stone Retaining Embankments
   const roadMat = applySnowCoating(
     applyCoastalRoadShader(
-      new THREE.MeshStandardMaterial({ color: '#73787d', roughness: 0.92, metalness: 0.0 }),
+      new THREE.MeshStandardMaterial({
+        color: '#73787d',
+        roughness: 0.92,
+        metalness: 0.0,
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+        polygonOffsetUnits: -1,
+      }),
       'ine-route622-road-v1'
     ),
     { pattern: 'road', coverage: 0.76, threshold: 0.45 }
@@ -739,16 +773,25 @@ export function buildIneTerrainAndWater(scene, gisData, spatialMask) {
     ),
     { pattern: 'pavement', coverage: 0.84, threshold: 0.48 }
   );
+  const retainingMat = applySnowCoating(
+    new THREE.MeshStandardMaterial({ color: '#817d74', roughness: 0.94, metalness: 0.0, flatShading: true }),
+    { pattern: 'roof', coverage: 0.65, threshold: 0.56 }
+  );
 
-  const roadGeo = drapePolygonList(gisData.roads, 0.14, bnds, surfaceHeight, 2, 1.9, SEA_WATER_Y + 0.30);
+  const { roadGeo, pathGeo, retainingGeo } = activeRoadNetwork.buildGeometries();
   if (roadGeo) {
     const m = new THREE.Mesh(roadGeo, roadMat);
     m.receiveShadow = true;
     group.add(m);
   }
-  const pathGeo = drapePolygonList(gisData.sidewalks, 0.10, bnds, surfaceHeight, 1, 1.75, SEA_WATER_Y + 0.26);
   if (pathGeo) {
     const m = new THREE.Mesh(pathGeo, pathMat);
+    m.receiveShadow = true;
+    group.add(m);
+  }
+  if (retainingGeo) {
+    const m = new THREE.Mesh(retainingGeo, retainingMat);
+    m.castShadow = true;
     m.receiveShadow = true;
     group.add(m);
   }

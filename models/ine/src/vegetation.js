@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { applySnowCoating, applyBoundaryFade } from './snow.js';
-import { getGroundHeight, getGroundSlope, SEA_WATER_Y } from './terrain.js';
+import { getGroundHeight, getGroundSlope, isNearLevelRoad, SEA_WATER_Y } from './terrain.js';
 import { STYLE_CONFIGS } from './seasons.js';
 
 function mulberry32(seed) {
@@ -193,7 +193,7 @@ export function buildIneVegetation(scene, gisData, spatialMask) {
       const jx = x + (rand() - 0.5) * step * 0.85;
       const jz = z + (rand() - 0.5) * step * 0.85;
       const f = spatialMask.getFlags(jx, jz);
-      if ((f & (1 | 2 | 4 | 8 | 16)) !== 0) continue;
+      if ((f & (1 | 2 | 4 | 8 | 16)) !== 0 || isNearLevelRoad(jx, jz, 1.45)) continue;
 
       const gy = getGroundHeight(jx, jz);
       if (gy < SEA_WATER_Y + 0.45) continue;

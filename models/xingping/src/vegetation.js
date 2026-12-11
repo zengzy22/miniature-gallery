@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import * as BufferGeometryUtils from 'three/addons/utils/BufferGeometryUtils.js';
-import { getGroundHeight, getGroundSlope, RIVER_WATER_Y } from './terrain.js';
+import { getGroundHeight, getGroundSlope, isNearLevelRoad, RIVER_WATER_Y } from './terrain.js';
 import { applySnowCoating, applyBoundaryFade } from './snow.js';
 import { STYLE_CONFIGS } from './seasons.js';
 
@@ -268,7 +268,7 @@ export function buildVegetation(scene, gisData, spatialMask, anchors) {
     const x = bnds.minX + 12 + rand() * (bnds.maxX - bnds.minX - 24);
     const z = bnds.minZ + 12 + rand() * (bnds.maxZ - bnds.minZ - 24);
     const f = spatialMask.getFlags(x, z);
-    if ((f & (1 | 2 | 4 | 8 | 16)) !== 0) continue;
+    if ((f & (1 | 2 | 4 | 8 | 16)) !== 0 || isNearLevelRoad(x, z, 1.55)) continue;
     const h = getGroundHeight(x, z);
     if (h > RIVER_WATER_Y + 4.8) continue;
     if (getGroundSlope(x, z, 1.5) > 0.45) continue;
@@ -303,7 +303,7 @@ export function buildVegetation(scene, gisData, spatialMask, anchors) {
         const x = bxP + nx * 1.45 * sgn, z = bzP + nz * 1.45 * sgn;
         if (x < bnds.minX + 14 || x > bnds.maxX - 14 || z < bnds.minZ + 14 || z > bnds.maxZ - 14) continue;
         const f = spatialMask.getFlags(x, z);
-        if ((f & (1 | 2 | 4 | 8 | 16)) !== 0) continue;
+        if ((f & (1 | 2 | 4 | 8 | 16)) !== 0 || isNearLevelRoad(x, z, 1.55)) continue;
         if (getGroundSlope(x, z, 1.5) > 0.55) continue;
         if (!canPlace(x, z, 2.8)) continue;
         register(x, z);
@@ -324,7 +324,7 @@ export function buildVegetation(scene, gisData, spatialMask, anchors) {
     const x = bnds.minX + 10 + rand() * (bnds.maxX - bnds.minX - 20);
     const z = bnds.minZ + 10 + rand() * (bnds.maxZ - bnds.minZ - 20);
     const f = spatialMask.getFlags(x, z);
-    if ((f & (1 | 2 | 4 | 8 | 16)) !== 0) continue;
+    if ((f & (1 | 2 | 4 | 8 | 16)) !== 0 || isNearLevelRoad(x, z, 1.55)) continue;
     const h = getGroundHeight(x, z);
     const slope = getGroundSlope(x, z, 1.8);
     // Leave dramatic steep Guilin limestone cliff walls exposed so pale rock strata read clearly!

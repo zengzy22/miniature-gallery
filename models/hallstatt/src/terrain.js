@@ -1,8 +1,10 @@
 import * as THREE from 'three';
 import * as BufferGeometryUtils from 'three/addons/utils/BufferGeometryUtils.js';
 import { applySnowCoating, applyBoundaryFade } from './snow.js';
+import { prepareLevelRoadNetwork } from '../../../shared/road_network.js';
 
 let activeDEM = null;
+let activeRoadNetwork = null;
 let activeMinM = 507.7;
 let activeBounds = { minX: -434, maxX: 434, minZ: -366, maxZ: 366 };
 export const LAKE_WATER_Y = 2.0;
@@ -46,7 +48,7 @@ export function sampleRawElevationM(x, z) {
  * - Towering Dachstein alpine peaks (500..887m) -> softly compressed via tanh to 56..74u
  *   so the alpine backdrop looks monumental without dwarfing the village or clipping the ortho frustum!
  */
-export function getGroundHeight(x, z) {
+function getRawGroundHeight(x, z) {
   // Badeinsel Hallstatt islet lift around (7.0, 147.5) so it sits crisply above the lake
   const dBade = Math.hypot((x - 5.5) * 1.15, (z - 143.5) * 0.72);
   const elevM = sampleRawElevationM(x, z);
@@ -64,6 +66,15 @@ export function getGroundHeight(x, z) {
     y = Math.max(y, LAKE_WATER_Y + 0.35 + islandLift);
   }
   return y;
+}
+
+export function isNearLevelRoad(x, z, extraMargin = 1.45) {
+  return activeRoadNetwork ? activeRoadNetwork.isNearRoad(x, z, extraMargin) : false;
+}
+
+export function getGroundHeight(x, z) {
+  const raw = getRawGroundHeight(x, z);
+  return activeRoadNetwork ? activeRoadNetwork.getSurfaceHeight(x, z, raw) : raw;
 }
 
 export function getGroundSlope(x, z) {
@@ -469,7 +480,7 @@ export function buildHallstattTerrainAndWater(scene, gisData, spatialMask) {
   for (let i = 0; i < pos.count; i++) {
     const vx = pos.getX(i), vz = pos.getZ(i);
     const cBit = sampleWaterBit(vx, vz);
-    const h = getGroundHeight(vx, vz);
+    const h = getRawGroundHeight(vx, vz);
     const r = 1.25;
     let wSum = cBit * 2.0;
     wSum += sampleWaterBit(vx + r, vz) + sampleWaterBit(vx - r, vz);
@@ -488,6 +499,18 @@ export function buildHallstattTerrainAndWater(scene, gisData, spatialMask) {
       pos.setY(i, THREE.MathUtils.lerp(h, LAKE_WATER_Y - 0.85, t));
     }
   }
+
+  // Civil-engineered horizontal roadbeds + hillside cut-and-fill terrace grading!
+  activeRoadNetwork = prepareLevelRoadNetwork({
+    gisData,
+    getRawGroundHeight,
+    bounds: bnds,
+    waterLevel: LAKE_WATER_Y,
+    minFloorY: LAKE_WATER_Y + 0.28,
+    roadLift: 0.17,
+    sidewalkLift: 0.11,
+  });
+  activeRoadNetwork.gradeTerrainGeometry(groundGeo, (_vx, vy) => vy < LAKE_WATER_Y - 0.12);
   groundGeo.computeVertexNormals();
 
   function surfaceHeight(x, z) {
@@ -643,11 +666,18 @@ export function buildHallstattTerrainAndWater(scene, gisData, spatialMask) {
   group.add(groundMesh);
 
   // =========================================================================
-  // DRAPED LAKESIDE STREETS (Gosaumühlstraße, Seestraße, Lahn) & SIDEWALKS
+  // LEVEL 3D LAKESIDE STREETS (Gosaumühlstraße, Seestraße, Lahn) + RETAINING WALLS
   // =========================================================================
   const roadMat = applySnowCoating(
     applyCobbleRoadShader(
-      new THREE.MeshStandardMaterial({ color: '#9b968c', roughness: 0.93, metalness: 0.0 }),
+      new THREE.MeshStandardMaterial({
+        color: '#9b968c',
+        roughness: 0.93,
+        metalness: 0.0,
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+        polygonOffsetUnits: -1,
+      }),
       'hallstatt-road-v1'
     ),
     { pattern: 'road', coverage: 0.76, threshold: 0.44 }
@@ -659,10 +689,25 @@ export function buildHallstattTerrainAndWater(scene, gisData, spatialMask) {
     ),
     { pattern: 'pavement', coverage: 0.84, threshold: 0.46 }
   );
+  const retainingMat = applySnowCoating(
+    new THREE.MeshStandardMaterial({ color: '#97938a', roughness: 0.94, metalness: 0.0, flatShading: true }),
+    { pattern: 'roof', coverage: 0.62, threshold: 0.56 }
+  );
 
-  const roadGeo = drapePolygonList(gisData.roads, 0.14, bnds, surfaceHeight, 1, 1.85);
+  const { roadGeo, pathGeo, retainingGeo } = activeRoadNetwork.buildGeometries();
   if (roadGeo) {
     const m = new THREE.Mesh(roadGeo, roadMat);
+    m.receiveShadow = true;
+    group.add(m);
+  }
+  if (pathGeo) {
+    const m = new THREE.Mesh(pathGeo, pathMat);
+    m.receiveShadow = true;
+    group.add(m);
+  }
+  if (retainingGeo) {
+    const m = new THREE.Mesh(retainingGeo, retainingMat);
+    m.castShadow = true;
     m.receiveShadow = true;
     group.add(m);
   }
@@ -674,9 +719,9 @@ export function buildHallstattTerrainAndWater(scene, gisData, spatialMask) {
     ],
     holes: [],
   };
-  const pathGeo = drapePolygonList([...(gisData.sidewalks || []), marktSquare], 0.11, bnds, surfaceHeight, 1, 1.65);
-  if (pathGeo) {
-    const m = new THREE.Mesh(pathGeo, pathMat);
+  const marktGeo = drapePolygonList([marktSquare], 0.13, bnds, surfaceHeight, 1, 1.65);
+  if (marktGeo) {
+    const m = new THREE.Mesh(marktGeo, pathMat);
     m.receiveShadow = true;
     group.add(m);
   }

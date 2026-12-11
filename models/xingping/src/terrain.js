@@ -1,8 +1,10 @@
 import * as THREE from 'three';
 import * as BufferGeometryUtils from 'three/addons/utils/BufferGeometryUtils.js';
 import { applySnowCoating, applyBoundaryFade } from './snow.js';
+import { prepareLevelRoadNetwork } from '../../../shared/road_network.js';
 
 let activeElev = null;
+let activeRoadNetwork = null;
 let activeBounds = { minX: -500, maxX: 500, minZ: -400, maxZ: 400 };
 export const RIVER_WATER_Y = 2.2;
 // Real Li River surface at Xingping sits around ~117.5m ASL
@@ -52,7 +54,7 @@ export function getRawElevationMeters(x, z) {
  *  - Flat riverbanks & alluvial ancient town peninsula stay cleanly buildable just above RIVER_WATER_Y.
  *  - Dramatic Guilin Karst tower peaks (220m..426m) rise boldly into sculpted limestone cones (~38..48u tall!).
  */
-export function getGroundHeight(x, z) {
+function getRawGroundHeight(x, z) {
   if (!activeElev) return RIVER_WATER_Y + 0.2;
   const elevM = getRawElevationMeters(x, z);
   const relM = Math.max(0, elevM - RIVER_BASE_M);
@@ -60,6 +62,15 @@ export function getGroundHeight(x, z) {
   const lowPart = Math.min(relM, 18.0) * (0.58 / 6.0);
   const karstPart = Math.max(0, relM - 18.0) * ((activeElev.verticalScale * 0.78) / 6.0);
   return RIVER_WATER_Y + 0.18 + lowPart + karstPart;
+}
+
+export function isNearLevelRoad(x, z, extraMargin = 1.45) {
+  return activeRoadNetwork ? activeRoadNetwork.isNearRoad(x, z, extraMargin) : false;
+}
+
+export function getGroundHeight(x, z) {
+  const raw = getRawGroundHeight(x, z);
+  return activeRoadNetwork ? activeRoadNetwork.getSurfaceHeight(x, z, raw) : raw;
 }
 
 /**
@@ -400,13 +411,27 @@ export function buildXingpingTerrainAndWater(scene, gisData, spatialMask) {
     const vx = pos.getX(i), vz = pos.getZ(i);
     const f = spatialMask.getFlags(vx, vz);
     const isWater = (f & 8) !== 0;
-    const h = getGroundHeight(vx, vz);
+    const h = getRawGroundHeight(vx, vz);
     // Carve Li River channel below RIVER_WATER_Y so water shines crystal-clear with zero z-fighting!
     pos.setY(i, isWater ? RIVER_WATER_Y - 0.65 : h);
   }
-  const nonIdxGround = groundGeo.toNonIndexed();
-  groundGeo.dispose();
-  nonIdxGround.computeVertexNormals();
+
+  // Civil-engineered horizontal riverside roads & Karst hillside cut-and-fill grading!
+  const isLiRiver = (x, z) => (spatialMask.getFlags(x, z) & 8) !== 0;
+  activeRoadNetwork = prepareLevelRoadNetwork({
+    gisData,
+    getRawGroundHeight,
+    bounds: bnds,
+    waterLevel: RIVER_WATER_Y,
+    minFloorY: RIVER_WATER_Y + 0.26,
+    skipRoadPredicate: isLiRiver,
+    skipSidewalkPredicate: isLiRiver,
+    roadLift: 0.17,
+    sidewalkLift: 0.10,
+  });
+  activeRoadNetwork.gradeTerrainGeometry(groundGeo, (vx, vy, vz) => vy < RIVER_WATER_Y - 0.15 || (spatialMask.getFlags(vx, vz) & 8) !== 0);
+  groundGeo.computeVertexNormals();
+  const nonIdxGround = groundGeo;
 
   const shoreDistTex = createShoreDistanceTexture(spatialMask, bnds);
   const shoreBoundsVec = new THREE.Vector4(bnds.minX, bnds.maxX - bnds.minX, bnds.minZ, bnds.maxZ - bnds.minZ);
@@ -549,19 +574,31 @@ export function buildXingpingTerrainAndWater(scene, gisData, spatialMask) {
   groundMesh.receiveShadow = true;
   group.add(groundMesh);
 
-  // Draped Riverside Roads & Historic Xingping Flagstone Ancient Town Alleys (青石板老街!)
+  // Level 3D Riverside Roads & Historic Xingping Flagstone Ancient Town Alleys + Bluestone Retaining Walls!
   const roadMat = applySnowCoating(
-    new THREE.MeshStandardMaterial({ color: '#8d9398', roughness: 0.93, metalness: 0.0, flatShading: true }),
+    new THREE.MeshStandardMaterial({
+      color: '#8d9398',
+      roughness: 0.93,
+      metalness: 0.0,
+      flatShading: true,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
+    }),
     { pattern: 'road', coverage: 0.70, threshold: 0.46 }
   );
   const pathMat = applySnowCoating(
     new THREE.MeshStandardMaterial({ color: '#dfd6c4', roughness: 0.92, metalness: 0.0, flatShading: true }),
     { pattern: 'pavement', coverage: 0.86, threshold: 0.46 }
   );
-  const roadGeo = drapePolygonList(gisData.roads, 0.14, bnds, 2);
+  const retainingMat = applySnowCoating(
+    new THREE.MeshStandardMaterial({ color: '#7a7f7c', roughness: 0.94, metalness: 0.0, flatShading: true }),
+    { pattern: 'roof', coverage: 0.62, threshold: 0.56 }
+  );
+  const { roadGeo, pathGeo, retainingGeo } = activeRoadNetwork.buildGeometries();
   if (roadGeo) { const m = new THREE.Mesh(roadGeo, roadMat); m.receiveShadow = true; group.add(m); }
-  const pathGeo = drapePolygonList(gisData.sidewalks, 0.08, bnds, 1);
   if (pathGeo) { const m = new THREE.Mesh(pathGeo, pathMat); m.receiveShadow = true; group.add(m); }
+  if (retainingGeo) { const m = new THREE.Mesh(retainingGeo, retainingMat); m.castShadow = true; m.receiveShadow = true; group.add(m); }
 
   // =========================================================================
   // SERENE JADE-EMERALD LI RIVER WATER SHADER (漓江碧水 · 黄布倒影!)

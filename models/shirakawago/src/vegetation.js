@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import * as BufferGeometryUtils from 'three/addons/utils/BufferGeometryUtils.js';
-import { getGroundHeight, getGroundSlope } from './terrain.js';
+import { getGroundHeight, getGroundSlope, isNearLevelRoad } from './terrain.js';
 import { applySnowCoating, applyBoundaryFade } from './snow.js';
 import { STYLE_CONFIGS } from './seasons.js';
 
@@ -231,7 +231,7 @@ export function buildVegetation(scene, gisData, spatialMask, anchors) {
     const x = anchors.hachiman.x + Math.cos(a) * r;
     const z = anchors.hachiman.z + Math.sin(a) * r;
     const f = spatialMask.getFlags(x, z);
-    if ((f & (1 | 2 | 4 | 8 | 16)) !== 0) continue;
+    if ((f & (1 | 2 | 4 | 8 | 16)) !== 0 || isNearLevelRoad(x, z, 1.55)) continue;
     if (!canPlace(x, z, 2.2)) continue;
     register(x, z);
     cedarTrees.push({ x, z, y: getGroundHeight(x, z), scale: 1.15 + rand() * 0.55, rotY: rand() * 6.28, seed: rand(), kind: 'evergreen' });
@@ -256,7 +256,7 @@ export function buildVegetation(scene, gisData, spatialMask, anchors) {
           const x = px + nx * 1.45 * sgn, z = pz + nz * 1.45 * sgn;
           if (x < bnds.minX + 12 || x > bnds.maxX - 12 || z < bnds.minZ + 12 || z > bnds.maxZ - 12) continue;
           const f = spatialMask.getFlags(x, z);
-          if ((f & (1 | 2 | 4 | 8 | 16)) !== 0) continue;
+          if ((f & (1 | 2 | 4 | 8 | 16)) !== 0 || isNearLevelRoad(x, z, 1.55)) continue;
           // Leave open rice-paddy vistas in the flat village floor!
           const h = getGroundHeight(x, z);
           const slope = getGroundSlope(x, z);
@@ -282,7 +282,7 @@ export function buildVegetation(scene, gisData, spatialMask, anchors) {
     const x = bnds.minX + 8 + rand() * (bnds.maxX - bnds.minX - 16);
     const z = bnds.minZ + 8 + rand() * (bnds.maxZ - bnds.minZ - 16);
     const f = spatialMask.getFlags(x, z);
-    if ((f & (1 | 2 | 4 | 8 | 16)) !== 0) continue;
+    if ((f & (1 | 2 | 4 | 8 | 16)) !== 0 || isNearLevelRoad(x, z, 1.55)) continue;
 
     const h = getGroundHeight(x, z);
     const slope = getGroundSlope(x, z);

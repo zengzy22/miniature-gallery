@@ -1,8 +1,10 @@
 import * as THREE from 'three';
 import * as BufferGeometryUtils from 'three/addons/utils/BufferGeometryUtils.js';
 import { applySnowCoating, applyBoundaryFade } from './snow.js';
+import { prepareLevelRoadNetwork } from '../../../shared/road_network.js';
 
 let activeDEM = null;
+let activeRoadNetwork = null;
 let activeBounds = { minX: -566, maxX: 566, minZ: -466, maxZ: 466 };
 export const SEA_WATER_Y = 0.0;
 export const WATER_THRESHOLD_M = 0.36;
@@ -40,7 +42,7 @@ export function sampleRawElevationM(x, z) {
  *   without ever clipping the isometric camera!
  * - Smooth plunge below SEA_WATER_Y (0.0) into the fjord basin for elevM <= WATER_THRESHOLD_M.
  */
-export function getGroundHeight(x, z) {
+function getRawGroundHeight(x, z) {
   const elevM = sampleRawElevationM(x, z);
   if (elevM <= WATER_THRESHOLD_M) {
     // Smooth coastal drop into seabed (-1.15u) so shoreline meets y=0.0 organically
@@ -51,6 +53,15 @@ export function getGroundHeight(x, z) {
   const rawY = 0.14 + (relM / 6.0) * 0.96;
   if (rawY <= 58.0) return SEA_WATER_Y + rawY;
   return SEA_WATER_Y + 58.0 + 20.0 * Math.tanh((rawY - 58.0) / 34.0);
+}
+
+export function isNearLevelRoad(x, z, extraMargin = 1.45) {
+  return activeRoadNetwork ? activeRoadNetwork.isNearRoad(x, z, extraMargin) : false;
+}
+
+export function getGroundHeight(x, z) {
+  const raw = getRawGroundHeight(x, z);
+  return activeRoadNetwork ? activeRoadNetwork.getSurfaceHeight(x, z, raw) : raw;
 }
 
 export function getGroundSlope(x, z) {
@@ -449,8 +460,23 @@ export function buildReineTerrainAndWater(scene, gisData, spatialMask) {
   const pos = groundGeo.attributes.position;
   for (let i = 0; i < pos.count; i++) {
     const vx = pos.getX(i), vz = pos.getZ(i);
-    pos.setY(i, getGroundHeight(vx, vz));
+    pos.setY(i, getRawGroundHeight(vx, vz));
   }
+
+  // Civil-engineered horizontal Arctic coastal roads + hillside cut-and-fill grading!
+  const isFjordCrossing = (x, z) => getRawGroundHeight(x, z) < SEA_WATER_Y + 0.08;
+  activeRoadNetwork = prepareLevelRoadNetwork({
+    gisData,
+    getRawGroundHeight,
+    bounds: bnds,
+    waterLevel: SEA_WATER_Y,
+    minFloorY: SEA_WATER_Y + 0.26,
+    skipRoadPredicate: isFjordCrossing,
+    skipSidewalkPredicate: isFjordCrossing,
+    roadLift: 0.17,
+    sidewalkLift: 0.10,
+  });
+  activeRoadNetwork.gradeTerrainGeometry(groundGeo, (_vx, vy) => vy < SEA_WATER_Y - 0.05);
   groundGeo.computeVertexNormals();
 
   function surfaceHeight(x, z) {
@@ -601,10 +627,18 @@ export function buildReineTerrainAndWater(scene, gisData, spatialMask) {
   groundMesh.castShadow = true;
   group.add(groundMesh);
 
-  // Draped E10 Highway & Island Village Roads + Footpaths (skipping open-water bridge spans!)
+  // Level 3D E10 Highway & Island Village Roads + Footpaths + Granite Retaining Walls (skipping open-water bridges!)
   const roadMat = applySnowCoating(
     applyNordicRoadShader(
-      new THREE.MeshStandardMaterial({ color: '#7a8189', roughness: 0.92, metalness: 0.0, flatShading: false }),
+      new THREE.MeshStandardMaterial({
+        color: '#7a8189',
+        roughness: 0.92,
+        metalness: 0.0,
+        flatShading: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+        polygonOffsetUnits: -1,
+      }),
       'reine-road-asphalt-v1'
     ),
     { pattern: 'road', coverage: 0.72, threshold: 0.44 }
@@ -616,16 +650,25 @@ export function buildReineTerrainAndWater(scene, gisData, spatialMask) {
     ),
     { pattern: 'pavement', coverage: 0.84, threshold: 0.48 }
   );
+  const retainingMat = applySnowCoating(
+    new THREE.MeshStandardMaterial({ color: '#6b727b', roughness: 0.94, metalness: 0.0, flatShading: true }),
+    { pattern: 'roof', coverage: 0.65, threshold: 0.56 }
+  );
 
-  const roadGeo = drapePolygonList(gisData.roads, 0.14, bnds, surfaceHeight, 1, 2.0, true);
+  const { roadGeo, pathGeo, retainingGeo } = activeRoadNetwork.buildGeometries();
   if (roadGeo) {
     const m = new THREE.Mesh(roadGeo, roadMat);
     m.receiveShadow = true;
     group.add(m);
   }
-  const pathGeo = drapePolygonList(gisData.sidewalks, 0.09, bnds, surfaceHeight, 1, 1.85, true);
   if (pathGeo) {
     const m = new THREE.Mesh(pathGeo, pathMat);
+    m.receiveShadow = true;
+    group.add(m);
+  }
+  if (retainingGeo) {
+    const m = new THREE.Mesh(retainingGeo, retainingMat);
+    m.castShadow = true;
     m.receiveShadow = true;
     group.add(m);
   }
