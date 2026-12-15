@@ -388,6 +388,7 @@ export function createRandomMascotFleet({
   heroStart,
   usagiCount = 9,
   roamBounds = null,
+  strictRoamBounds = false,
   heroScale = 2.75,
   usagiScaleRange = [1.85, 2.25],
   seed = 20261209,
@@ -397,20 +398,23 @@ export function createRandomMascotFleet({
 }) {
   const rand = mulberry32(seed);
   const mapB = gisData?.meta?.bounds || { minX: -260, maxX: 260, minZ: -220, maxZ: 220 };
+  // Default to FULL-MAP road network ("有路的地方都可以走") with only a thin 18u boundary-fog margin!
+  // Legacy cramped roamBounds are automatically expanded to the full road network unless strictRoamBounds === true.
   const safeMap = {
-    minX: mapB.minX + 46,
-    maxX: mapB.maxX - 46,
-    minZ: mapB.minZ + 42,
-    maxZ: mapB.maxZ - 42,
+    minX: mapB.minX + 18,
+    maxX: mapB.maxX - 18,
+    minZ: mapB.minZ + 18,
+    maxZ: mapB.maxZ - 18,
   };
-  const bnds = roamBounds
-    ? {
-        minX: Math.max(safeMap.minX, roamBounds.minX),
-        maxX: Math.min(safeMap.maxX, roamBounds.maxX),
-        minZ: Math.max(safeMap.minZ, roamBounds.minZ),
-        maxZ: Math.min(safeMap.maxZ, roamBounds.maxZ),
-      }
-    : safeMap;
+  const bnds =
+    strictRoamBounds && roamBounds
+      ? {
+          minX: Math.max(safeMap.minX, roamBounds.minX),
+          maxX: Math.min(safeMap.maxX, roamBounds.maxX),
+          minZ: Math.max(safeMap.minZ, roamBounds.minZ),
+          maxZ: Math.min(safeMap.maxZ, roamBounds.maxZ),
+        }
+      : safeMap;
 
   // --- Step A: Extract exact centerlines from GIS road & sidewalk ribbon polygons ---
   function extractCenterline(ring) {
@@ -454,9 +458,9 @@ export function createRandomMascotFleet({
   }
 
   function buildRoadGraph(activeBounds) {
-    const SNAP = 2.8;
-    const CELL = 3.2;
-    const MAX_NODES = 3600;
+    const SNAP = 3.0;
+    const CELL = 3.6;
+    const MAX_NODES = 6500;
     const nodes = [];
     const grid = new Map();
 
@@ -533,7 +537,7 @@ export function createRandomMascotFleet({
     const sources = [gisData?.sidewalks || [], gisData?.roads || []];
     // For ultra-dense urban datasets (like DC with 17k road polygons), stride cleanly for instant boot
     const totalPolys = sources[0].length + sources[1].length;
-    const stride = totalPolys > 4500 ? Math.ceil(totalPolys / 2800) : 1;
+    const stride = totalPolys > 7000 ? Math.ceil(totalPolys / 4500) : 1;
     for (const list of sources) {
       for (let idx = 0; idx < list.length; idx += stride) {
         const poly = list[idx];
@@ -545,8 +549,8 @@ export function createRandomMascotFleet({
       if (nodes.length >= MAX_NODES) break;
     }
 
-    // Stitch near-miss T-junctions & road-sidewalk intersections within 4.4u (never crossing buildings!)
-    const STITCH = 4.4;
+    // Pass 1: Stitch near-miss T-junctions & road-sidewalk intersections within 6.4u (never crossing buildings!)
+    const STITCH = 6.4;
     for (let i = 0; i < nodes.length; i++) {
       const a = nodes[i];
       if (a.adj.length > 2) continue;
@@ -574,27 +578,64 @@ export function createRandomMascotFleet({
       if (bestJ !== -1) addEdge(i, bestJ);
     }
 
-    // Find connected components and keep meaningful street networks (>= 4 nodes)
-    const compId = new Int32Array(nodes.length).fill(-1);
-    const comps = [];
-    for (let i = 0; i < nodes.length; i++) {
-      if (compId[i] !== -1 || nodes[i].adj.length === 0) continue;
-      const c = comps.length;
-      const members = [];
-      const q = [i];
-      compId[i] = c;
-      while (q.length) {
-        const u = q.pop();
-        members.push(u);
-        for (const v of nodes[u].adj) {
-          if (compId[v] === -1) { compId[v] = c; q.push(v); }
+    // Pass 2: Find connected components and bridge short OSM breaks / bridge abutments (<= 14u)
+    const computeComponents = () => {
+      const compId = new Int32Array(nodes.length).fill(-1);
+      const comps = [];
+      for (let i = 0; i < nodes.length; i++) {
+        if (compId[i] !== -1 || nodes[i].adj.length === 0) continue;
+        const c = comps.length;
+        const members = [];
+        const q = [i];
+        compId[i] = c;
+        while (q.length) {
+          const u = q.pop();
+          members.push(u);
+          for (const v of nodes[u].adj) {
+            if (compId[v] === -1) { compId[v] = c; q.push(v); }
+          }
         }
+        comps.push(members);
       }
-      comps.push(members);
+      return { compId, comps };
+    };
+
+    let { compId, comps } = computeComponents();
+    if (comps.length > 1) {
+      const BRIDGE_STITCH = 14.0;
+      const BRIDGE_CELL = Math.ceil(BRIDGE_STITCH / CELL);
+      for (let i = 0; i < nodes.length; i++) {
+        const a = nodes[i];
+        if (compId[i] < 0 || a.adj.length > 2) continue;
+        const cx = Math.floor(a.x / CELL), cz = Math.floor(a.z / CELL);
+        let bestJ = -1, bestD2 = BRIDGE_STITCH * BRIDGE_STITCH;
+        for (let dz = -BRIDGE_CELL; dz <= BRIDGE_CELL; dz++) {
+          for (let dx = -BRIDGE_CELL; dx <= BRIDGE_CELL; dx++) {
+            const bucket = grid.get(cellKey(cx + dx, cz + dz));
+            if (!bucket) continue;
+            for (let k = 0; k < bucket.length; k++) {
+              const j = bucket[k];
+              if (compId[j] < 0 || compId[j] === compId[i]) continue;
+              const b = nodes[j];
+              const d2 = (b.x - a.x) * (b.x - a.x) + (b.z - a.z) * (b.z - a.z);
+              if (d2 >= bestD2) continue;
+              if (spatialMask) {
+                const mx = (a.x + b.x) * 0.5, mz = (a.z + b.z) * 0.5;
+                if ((spatialMask.getFlags(mx, mz) & 1) !== 0) continue;
+              }
+              bestD2 = d2;
+              bestJ = j;
+            }
+          }
+        }
+        if (bestJ !== -1) addEdge(i, bestJ);
+      }
+      ({ compId, comps } = computeComponents());
     }
+
     comps.sort((a, b) => b.length - a.length);
     const validNodes = [];
-    const minCompSize = comps.length && comps[0].length >= 8 ? 5 : 2;
+    const minCompSize = comps.length && comps[0].length >= 8 ? 3 : 2;
     for (const c of comps) {
       if (c.length >= minCompSize) {
         for (const id of c) validNodes.push(id);
@@ -705,20 +746,35 @@ export function createRandomMascotFleet({
     spawnRoadAgent(heroRig, true, heroNode, 5.8);
   }
 
-  // Spread Usagi companions across distinct road nodes so the whole road network feels alive!
-  const usedSpawns = new Set();
+  // Spread Usagi companions across the ENTIRE road network via farthest-point sampling
+  // so both central plazas AND outer scenic roads / bridges / hillside trails feel alive!
+  const chosenPositions = [];
+  if (agents.length > 0) chosenPositions.push([agents[0].pos.x, agents[0].pos.z]);
   for (let i = 0; i < usagiCount; i++) {
     const sc = usagiScaleRange[0] + rand() * (usagiScaleRange[1] - usagiScaleRange[0]);
     const uRig = createSilkyUsagiMascot(furTimeUniform, walkPhaseUniform, { scale: sc, seed: seed + 100 + i * 37 });
     group.add(uRig.root);
     let nodeId = -1;
     if (validNodes.length) {
-      for (let tries = 0; tries < 24; tries++) {
+      // Evaluate 36 random candidates across the entire map road graph and pick the one farthest from existing mascots
+      let bestScore = -1;
+      const sampleTries = Math.min(36, validNodes.length);
+      for (let t = 0; t < sampleTries; t++) {
         const cand = validNodes[Math.floor(rand() * validNodes.length)];
-        if (!usedSpawns.has(cand)) { nodeId = cand; break; }
+        const cn = nodes[cand];
+        let minD2 = Infinity;
+        for (let k = 0; k < chosenPositions.length; k++) {
+          const dx = cn.x - chosenPositions[k][0];
+          const dz = cn.z - chosenPositions[k][1];
+          const d2 = dx * dx + dz * dz;
+          if (d2 < minD2) minD2 = d2;
+        }
+        if (chosenPositions.length === 0 || minD2 > bestScore) {
+          bestScore = minD2;
+          nodeId = cand;
+        }
       }
-      if (nodeId === -1) nodeId = validNodes[Math.floor(rand() * validNodes.length)];
-      usedSpawns.add(nodeId);
+      if (nodeId !== -1) chosenPositions.push([nodes[nodeId].x, nodes[nodeId].z]);
     }
     spawnRoadAgent(uRig, false, nodeId, 4.3 + rand() * 2.2);
   }

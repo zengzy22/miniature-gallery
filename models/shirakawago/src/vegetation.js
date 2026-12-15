@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import * as BufferGeometryUtils from 'three/addons/utils/BufferGeometryUtils.js';
-import { getGroundHeight, getGroundSlope, isNearLevelRoad } from './terrain.js';
+import { getGroundHeight, getGroundSlope, isNearLevelRoad, isNearWaterOrStream } from './terrain.js';
 import { applySnowCoating, applyBoundaryFade } from './snow.js';
 import { STYLE_CONFIGS } from './seasons.js';
 
@@ -256,7 +256,7 @@ export function buildVegetation(scene, gisData, spatialMask, anchors) {
           const x = px + nx * 1.45 * sgn, z = pz + nz * 1.45 * sgn;
           if (x < bnds.minX + 12 || x > bnds.maxX - 12 || z < bnds.minZ + 12 || z > bnds.maxZ - 12) continue;
           const f = spatialMask.getFlags(x, z);
-          if ((f & (1 | 2 | 4 | 8 | 16)) !== 0 || isNearLevelRoad(x, z, 1.55)) continue;
+          if ((f & (1 | 2 | 4 | 8 | 16)) !== 0 || isNearLevelRoad(x, z, 1.55) || isNearWaterOrStream(x, z, 3.2)) continue;
           // Leave open rice-paddy vistas in the flat village floor!
           const h = getGroundHeight(x, z);
           const slope = getGroundSlope(x, z);
@@ -282,15 +282,16 @@ export function buildVegetation(scene, gisData, spatialMask, anchors) {
     const x = bnds.minX + 8 + rand() * (bnds.maxX - bnds.minX - 16);
     const z = bnds.minZ + 8 + rand() * (bnds.maxZ - bnds.minZ - 16);
     const f = spatialMask.getFlags(x, z);
-    if ((f & (1 | 2 | 4 | 8 | 16)) !== 0 || isNearLevelRoad(x, z, 1.55)) continue;
+    if ((f & (1 | 2 | 4 | 8 | 16)) !== 0 || isNearLevelRoad(x, z, 1.55) || isNearWaterOrStream(x, z, 3.6)) continue;
 
     const h = getGroundHeight(x, z);
-    const slope = getGroundSlope(x, z);
+    const nearBank = isNearWaterOrStream(x, z, 7.2);
+    const slope = nearBank ? 0.04 : getGroundSlope(x, z);
     const inValleyFloor = x > -64 && x < 64 && z > -125 && z < 112 && h < 9.8 && slope < 0.145;
-    // Keep terraced rice paddies open & sunlit; scatter only a few garden groves inside the valley!
-    if (inValleyFloor && rand() < 0.90) continue;
+    // Keep terraced rice paddies & riverbanks open & sunlit; scatter only a few garden groves inside the valley!
+    if (inValleyFloor && rand() < 0.92) continue;
 
-    const isHill = h >= 10.5 || slope >= 0.15;
+    const isHill = !nearBank && (h >= 10.5 || slope >= 0.15);
     const minD = isHill ? 2.55 : 3.2;
     if (!canPlace(x, z, minD)) continue;
     register(x, z);

@@ -644,11 +644,11 @@ export function buildHallstattTerrainAndWater(scene, gisData, spatialMask) {
                           * smoothstep(0.42, 0.76, wN.y + 0.12);
            baseCol = mix(baseCol, uPeakSnow, peakSnow * mix(0.72, 0.94, uGWinter));
 
-           // 4. Damp rocky pebble lakeshore rim right at Hallstätter See waterline
+           // 4. Keep land shore clean & natural (shoreline shadow lives on the water side in sapphire blue!)
            vec2 suv = vec2((xz.x - uGShoreBounds.x) / uGShoreBounds.y, (xz.y - uGShoreBounds.z) / uGShoreBounds.w);
            float inlandD = texture2D(uGShoreTex, clamp(suv, 0.0, 1.0)).g * 24.0;
-           float wetRim = 1.0 - smoothstep(0.0, 1.75, inlandD);
-           baseCol = mix(baseCol, uCliffDark * 0.82, wetRim * 0.48);
+           float shoreLush = 1.0 - smoothstep(0.0, 3.5, inlandD);
+           baseCol *= mix(vec3(1.0), vec3(0.97, 1.02, 0.97), shoreLush * 0.22);
 
            // 5. Fine tactile gouache grain
            float grain = (_ah(floor(xz * 2.2)) - 0.5) * 0.06;
@@ -806,48 +806,50 @@ export function buildHallstattTerrainAndWater(scene, gisData, spatialMask) {
            vec2 wuv = vec2((wp.x - uWShoreBounds.x) / uWShoreBounds.y, (wp.y - uWShoreBounds.z) / uWShoreBounds.w);
            float rawShore = texture2D(uWShoreTex, clamp(wuv, 0.0, 1.0)).r * 32.0;
 
-           // 1. Crystal-clear alpine turquoise-teal gradient into glacial deep lake
-           float wobble = sin(wp.x * 0.09 + uWaterTime * 0.72) * 0.38
-                        + cos(wp.y * 0.08 - uWaterTime * 0.64) * 0.38
-                        + (_wn(wp * 0.11 + vec2(uWaterTime * 0.09, -uWaterTime * 0.07)) - 0.5) * 1.0;
+           // 1. Xingping-grade Feathered Alpine Turquoise-Teal Bathymetry
+           float dryGrain = (_wn(wp * 0.88) * 0.55 + _wn(wp * 2.4 + vec2(7.3, 3.1)) * 0.45) - 0.5;
+           float wobble = sin(wp.x * 0.09 + uWaterTime * 0.72) * 0.42
+                        + cos(wp.y * 0.08 - uWaterTime * 0.64) * 0.42
+                        + (_wn(wp * 0.11 + vec2(uWaterTime * 0.09, -uWaterTime * 0.07)) - 0.5) * 1.2
+                        + dryGrain * 1.5;
            float animShore = max(0.0, rawShore + wobble);
 
-           float tMid = smoothstep(0.0, 7.2, animShore);
-           float tDeep = smoothstep(5.0, 22.0, animShore);
-           vec3 wCol = mix(uShoreCol, uShallow, tMid);
-           wCol = mix(wCol, uDeep, tDeep);
+           float tDeep = smoothstep(4.5, 20.0, animShore);
+           float shoalGlow = smoothstep(3.0, 7.6, animShore) * (1.0 - smoothstep(7.6, 14.5, animShore));
+           vec3 wCol = mix(uShallow, uDeep, tDeep);
+           wCol = mix(wCol, uShoreCol, shoalGlow * 0.26);
 
-           float wash = _wfbm(wp * 0.026 + vec2(uWaterTime * 0.012, -uWaterTime * 0.008));
-           wCol *= mix(0.94, 1.06, smoothstep(0.25, 0.78, wash));
+           // 2. Water-side Deep Sapphire-Blue Shoreline Shadow (水侧宝蓝色深影，非灰色!)
+           float coastVar = _wfbm(wp * 0.072) * 0.60 + _wn(wp * 0.20) * 0.40;
+           float contactWidth = mix(2.6, 5.8, smoothstep(0.15, 0.85, coastVar));
+           float contactDist = max(0.0, rawShore + (_wn(wp * 0.30) - 0.5) * 0.38);
+           float contactShadow = pow(1.0 - smoothstep(0.0, contactWidth, contactDist), 1.15);
+           vec3 sapphireShadow = mix(uDeep * vec3(0.22, 0.40, 0.94), vec3(0.006, 0.052, 0.36), 0.58);
+           wCol = mix(wCol, sapphireShadow, contactShadow * 0.82 * (1.0 - uWaterNight * 0.28));
 
-           // 2. Soft glacial mirror ripples across Hallstätter See
+           float wash = _wfbm(wp * 0.026 + vec2(uWaterTime * 0.014, -uWaterTime * 0.010));
+           wCol *= mix(0.95, 1.05, smoothstep(0.26, 0.74, wash + dryGrain * 0.12));
+
+           // 3. Xingping-grade Dry-Brush Flowing Lake Ripples
            vec2 bUv = vec2(wp.x * 0.92 + wp.y * 0.38, -wp.x * 0.38 + wp.y * 0.92);
-           float wWarp = (_wfbm(bUv * 0.06 + vec2(uWaterTime * 0.04, -uWaterTime * 0.025)) - 0.5) * 2.8;
-           float openMask = smoothstep(2.0, 7.0, rawShore);
+           float wWarp = (_wfbm(bUv * 0.06 + vec2(uWaterTime * 0.048, -uWaterTime * 0.03)) - 0.5) * 2.6;
+           float tooth = smoothstep(0.22, 0.78, _wn(bUv * vec2(0.78, 2.4) + vec2(uWaterTime * 0.10, 0.0)));
+           float openMask = smoothstep(1.4, 5.8, rawShore);
 
-           float envLight = smoothstep(0.28, 0.74, _wfbm(wp * 0.024 + vec2(uWaterTime * 0.025, -uWaterTime * 0.016)));
-           vec2 sUv = vec2(bUv.x * 0.11 + uWaterTime * 0.055, bUv.y * 0.55 + wWarp);
-           float dash = smoothstep(0.28, 0.72, _wn(vec2(sUv.x * 0.85, floor(sUv.y * 0.75) * 1.9 + sUv.y * 0.25)));
-           float stroke = smoothstep(0.70, 0.96, sin(sUv.y * 3.14159 + _wn(sUv * 1.3) * 2.2)) * dash;
-           float lightAmt = clamp(stroke * envLight, 0.0, 1.0) * openMask;
-           wCol = mix(wCol, uFoam, lightAmt * 0.24 * (1.0 - uWaterNight * 0.55));
+           float envLight = smoothstep(0.24, 0.72, _wfbm(wp * 0.025 + vec2(uWaterTime * 0.030, -uWaterTime * 0.018)));
+           vec2 sUv = vec2(bUv.x * 0.11 + uWaterTime * 0.065, bUv.y * 0.50 + wWarp);
+           float dash = smoothstep(0.24, 0.66, _wn(vec2(sUv.x * 0.84, floor(sUv.y * 0.74) * 1.9 + sUv.y * 0.25)));
+           float stroke = smoothstep(0.60, 0.92, sin(sUv.y * 3.14159 + _wn(sUv * 1.3) * 2.3)) * dash;
+           float lightAmt = clamp(stroke * envLight * tooth, 0.0, 1.0) * openMask;
+           wCol = mix(wCol, uFoam, lightAmt * 0.28 * (1.0 - uWaterNight * 0.42));
 
-           // 3. Wide feathered shoreline darkening (mirroring the steep Alpine cliff & timber boathouses)
-           float coastVar = _wfbm(wp * 0.075) * 0.60 + _wn(wp * 0.20) * 0.40;
-           float contactWidth = mix(2.2, 5.4, smoothstep(0.16, 0.84, coastVar));
-           float contactDist = max(0.0, rawShore + (_wn(wp * 0.30) - 0.5) * 0.32);
-           float contactInner = 1.0 - smoothstep(0.0, contactWidth * 0.38, contactDist);
-           float contactOuter = 1.0 - smoothstep(0.0, contactWidth, contactDist);
-           float contactShadow = clamp(contactOuter * 0.58 + contactInner * 0.42, 0.0, 1.0);
-           wCol *= mix(vec3(1.0), vec3(0.32, 0.44, 0.52), contactShadow * (0.86 - uWaterNight * 0.30));
-
-           // 4. Delicate lapping shoreline glints
-           float nFlow = _wn(wp * 0.40 + vec2(uWaterTime * 0.18, uWaterTime * 0.12));
-           float lap = sin(animShore * 1.6 - uWaterTime * 1.65 + nFlow * 1.25);
-           float lapBand = smoothstep(0.66, 0.96, lap)
-                         * (1.0 - smoothstep(2.2, 11.0, animShore))
-                         * smoothstep(1.2, 3.8, rawShore);
-           wCol = mix(wCol, uFoam, clamp(lapBand * 0.09, 0.0, 0.28) * (1.0 - uWaterNight * 0.55));
+           // 4. Delicate Offshore Lapping Ripples (keep shoreline rich sapphire blue!)
+           float nFlow1 = _wn(wp * 0.38 + vec2(uWaterTime * 0.20, uWaterTime * 0.14));
+           float lap = sin(animShore * 1.65 - uWaterTime * 1.75 + nFlow1 * 1.35);
+           float lapBand = smoothstep(0.62, 0.94, lap)
+                         * (1.0 - smoothstep(2.8, 12.0, animShore))
+                         * smoothstep(2.4, 4.8, rawShore) * (0.45 + 0.55 * tooth);
+           wCol = mix(wCol, uFoam, clamp(lapBand * 0.16, 0.0, 0.26) * (1.0 - uWaterNight * 0.48));
 
            diffuseColor.rgb = wCol;
          }`

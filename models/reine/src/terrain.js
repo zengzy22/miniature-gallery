@@ -464,15 +464,31 @@ export function buildReineTerrainAndWater(scene, gisData, spatialMask) {
   }
 
   // Civil-engineered horizontal Arctic coastal roads + hillside cut-and-fill grading!
-  const isFjordCrossing = (x, z) => getRawGroundHeight(x, z) < SEA_WATER_Y + 0.08;
+  // Only skip the exact water spans replaced by bespoke 3D arched E10 bridges & the stone breakwater mole
+  // (keep all coastal & island approach roads intact right up to every bridge abutment!).
+  const isBridgeOrMoleSpan = (x, z) => {
+    // 1. Reinebrua West water span
+    if (x > -139.5 && x < -123.5 && z > -79.2 && z < -68.5) return true;
+    // 2. Reinebrua South water span
+    if (x > -135.8 && x < -128.2 && z > -6.5 && z < 0.0) return true;
+    // 3. Sakrisøy Bridge water span
+    if (x > 57.5 && x < 95.5 && z > -126.5 && z < -114.8) return true;
+    // 4. Sakrisøy–Toppøya short bridge water span
+    if (x > 137.0 && x < 143.5 && z > -111.8 && z < -104.8) return true;
+    // 5. Hamnøy Bridge water span
+    if (x > 217.5 && x < 257.5 && z > -186.0 && z < -178.0) return true;
+    // 6. Breakwater mole & harbor pier water segments
+    if (x > 1.8 && x < 43.0 && z > -14.0 && z < 23.2) return true;
+    return getRawGroundHeight(x, z) < SEA_WATER_Y - 0.65;
+  };
   activeRoadNetwork = prepareLevelRoadNetwork({
     gisData,
     getRawGroundHeight,
     bounds: bnds,
     waterLevel: SEA_WATER_Y,
-    minFloorY: SEA_WATER_Y + 0.26,
-    skipRoadPredicate: isFjordCrossing,
-    skipSidewalkPredicate: isFjordCrossing,
+    minFloorY: SEA_WATER_Y + 0.30,
+    skipRoadPredicate: isBridgeOrMoleSpan,
+    skipSidewalkPredicate: (x, z) => isBridgeOrMoleSpan(x, z) || getRawGroundHeight(x, z) < SEA_WATER_Y - 0.15,
     roadLift: 0.17,
     sidewalkLift: 0.10,
   });
@@ -581,25 +597,24 @@ export function buildReineTerrainAndWater(scene, gisData, spatialMask) {
            float heathMod = mix(0.88, 1.12, smoothstep(0.22, 0.78, macroPatch * 0.65 + fineMoss * 0.35));
            diffuseColor.rgb *= mix(heathMod, 1.0, uGWinter * 0.65);
 
-           // 2. Dramatic Dark Slate-Charcoal Lofoten Granite Crags on steep faces & alpine ridges!
-           float graniteMask = smoothstep(0.24, 0.48, steepness) * 0.92
-                             + smoothstep(26.0, 48.0, elev) * smoothstep(0.14, 0.36, steepness) * 0.45;
+           // 2. Crisp Lofoten Granite Crags reserved for genuinely steep cliff faces & high ridges
+           // (keep coastal benches & rolling spring/summer hillsides fresh, sunny green like Shirakawa-go!)
+           float graniteMask = smoothstep(0.36, 0.62, steepness) * 0.86
+                             + smoothstep(32.0, 54.0, elev) * smoothstep(0.20, 0.44, steepness) * 0.38;
            graniteMask = clamp(graniteMask, 0.0, 1.0);
 
            // Vertical glacial fractures & faceted granite ribs
            float ribNoise = _lfbm(vec2(xz.x * 0.16 + xz.y * 0.12, elev * 0.22));
            float fissure = smoothstep(0.32, 0.78, _ln(vec2((xz.x - xz.y) * 0.28 + ribNoise * 1.8, elev * 0.14)));
-           vec3 graniteCol = mix(uGCliffDark * 0.86, uGCliffMid * 1.08, fissure * 0.68 + ribNoise * 0.32);
-           // Slight cool-slate mineral sheen on sunlit crag edges
-           graniteCol *= mix(vec3(0.95, 0.98, 1.03), vec3(1.06, 1.04, 1.00), smoothstep(0.4, 0.85, macroPatch));
+           vec3 graniteCol = mix(uGCliffDark * 0.94, uGCliffMid * 1.12, fissure * 0.68 + ribNoise * 0.32);
+           graniteCol *= mix(vec3(0.96, 0.99, 1.03), vec3(1.06, 1.05, 1.00), smoothstep(0.4, 0.85, macroPatch));
            diffuseColor.rgb = mix(diffuseColor.rgb, graniteCol, graniteMask * (1.0 - uGWinter * 0.28));
 
-           // 3. Coastal dark granite rock & wet shoreline rim around islands & headlands
+           // 3. Keep land coastline clean & sunlit (shoreline shadow lives strictly on the water side in sapphire blue!)
            vec2 suv = vec2((xz.x - uGShoreBounds.x) / uGShoreBounds.y, (xz.y - uGShoreBounds.z) / uGShoreBounds.w);
            float inlandD = texture2D(uGShoreTex, clamp(suv, 0.0, 1.0)).g * 24.0;
-           float rockyShore = 1.0 - smoothstep(0.4, 2.8, inlandD + (fineMoss - 0.5) * 1.1);
-           vec3 shoreGranite = mix(uGCliffDark * 0.78, uGCliffMid * 0.92, fineMoss);
-           diffuseColor.rgb = mix(diffuseColor.rgb, shoreGranite, rockyShore * 0.74 * (1.0 - uGWinter * 0.45));
+           float shoreLush = 1.0 - smoothstep(0.0, 3.2, inlandD);
+           diffuseColor.rgb *= mix(vec3(1.0), vec3(0.98, 1.03, 0.96), shoreLush * 0.22 * (1.0 - uGWinter * 0.45));
 
            // 4. Crisp Permanent Alpine Snow Gullies & Ridges on upper peaks (elev > 32u)!
            // Gives Olstinden & Reinebringen iconic Arctic snow couloirs contrasting against dark granite!
@@ -751,46 +766,42 @@ export function buildReineTerrainAndWater(scene, gisData, spatialMask) {
            vec2 wuv = vec2((wp.x - uWShoreBounds.x) / uWShoreBounds.y, (wp.y - uWShoreBounds.z) / uWShoreBounds.w);
            float rawShore = texture2D(uWShoreTex, clamp(wuv, 0.0, 1.0)).r * 36.0;
 
-           // 1. Wide feathered Nordic turquoise shoals around rocky islets -> luminous fjord deep blue
-           float wobble = sin(wp.x * 0.08 + uWaterTime * 0.85) * 0.45
+           // 1. Xingping-grade Feathered Nordic Turquoise Shoals -> Luminous Fjord Deep Blue
+           float dryGrain = (_wn(wp * 0.88) * 0.55 + _wn(wp * 2.4 + vec2(7.3, 3.1)) * 0.45) - 0.5;
+           float wobble = sin(wp.x * 0.08 + uWaterTime * 0.82) * 0.45
                         + cos(wp.y * 0.075 - uWaterTime * 0.72) * 0.45
-                        + (_wn(wp * 0.11 + vec2(uWaterTime * 0.10, -uWaterTime * 0.08)) - 0.5) * 1.25;
+                        + (_wn(wp * 0.11 + vec2(uWaterTime * 0.10, -uWaterTime * 0.08)) - 0.5) * 1.3
+                        + dryGrain * 1.6;
            float animShore = max(0.0, rawShore + wobble);
 
-           float tMid = smoothstep(0.0, 8.5, animShore);
-           float tDeep = smoothstep(6.0, 26.0, animShore);
-           vec3 wCol = mix(uShoreCol, uShallow, tMid);
-           wCol = mix(wCol, uDeep, tDeep);
+           float tDeep = smoothstep(4.5, 21.0, animShore);
+           float shoalGlow = smoothstep(3.0, 7.8, animShore) * (1.0 - smoothstep(7.8, 15.0, animShore));
+           vec3 wCol = mix(uShallow, uDeep, tDeep);
+           wCol = mix(wCol, uShoreCol, shoalGlow * 0.26);
 
-           float wash = _wfbm(wp * 0.025 + vec2(uWaterTime * 0.016, -uWaterTime * 0.012));
-           wCol *= mix(0.92, 1.07, smoothstep(0.24, 0.78, wash));
+           // 2. Water-side Deep Sapphire-Blue Shoreline Shadow (靠近岸边水侧的宝蓝色暗影 — 比水深一些的宝蓝色!)
+           float coastVar = _wfbm(wp * 0.070) * 0.60 + _wn(wp * 0.19) * 0.40;
+           float contactWidth = mix(2.6, 5.8, smoothstep(0.15, 0.85, coastVar));
+           float contactDist = max(0.0, rawShore + (_wn(wp * 0.30) - 0.5) * 0.38);
+           float contactShadow = pow(1.0 - smoothstep(0.0, contactWidth, contactDist), 1.15);
+           vec3 sapphireShadow = mix(uDeep * vec3(0.22, 0.40, 0.94), vec3(0.006, 0.052, 0.36), 0.58);
+           wCol = mix(wCol, sapphireShadow, contactShadow * 0.82 * (1.0 - uWaterNight * 0.28));
 
-           // 2. Crisp intermittent Arctic fjord breeze ripples
+           float wash = _wfbm(wp * 0.026 + vec2(uWaterTime * 0.018, -uWaterTime * 0.012));
+           wCol *= mix(0.95, 1.05, smoothstep(0.26, 0.74, wash + dryGrain * 0.12));
+
+           // 3. Xingping-grade Dry-Brush Flowing Arctic Fjord Ripples
            vec2 bUv = vec2(wp.x * 0.92 + wp.y * 0.39, -wp.x * 0.39 + wp.y * 0.92);
-           float wWarp = (_wfbm(bUv * 0.055 + vec2(uWaterTime * 0.055, -uWaterTime * 0.032)) - 0.5) * 3.0;
-           float envLight = smoothstep(0.28, 0.72,
-             _wfbm(wp * 0.024 + vec2(uWaterTime * 0.034, -uWaterTime * 0.020))
-             + sin(uWaterTime * 0.44 + wp.x * 0.015 - wp.y * 0.012) * 0.15);
-           float envDark = smoothstep(0.26, 0.70,
-             _wfbm(wp * 0.028 + vec2(-uWaterTime * 0.026, uWaterTime * 0.022) + vec2(15.2, 6.4))
-             + cos(uWaterTime * 0.36 + wp.y * 0.016 + wp.x * 0.010) * 0.15);
-           float tooth = 0.65 + 0.55 * _wn(bUv * vec2(0.85, 2.5) + vec2(uWaterTime * 0.12, 0.0));
-           float openMask = smoothstep(2.4, 8.0, rawShore);
+           float wWarp = (_wfbm(bUv * 0.06 + vec2(uWaterTime * 0.055, -uWaterTime * 0.032)) - 0.5) * 2.6;
+           float tooth = smoothstep(0.22, 0.78, _wn(bUv * vec2(0.78, 2.4) + vec2(uWaterTime * 0.12, 0.0)));
+           float openMask = smoothstep(1.4, 5.8, rawShore);
 
-           vec2 sUv1 = vec2(bUv.x * 0.11 + uWaterTime * 0.068, bUv.y * 0.52 + wWarp);
-           float dash1 = smoothstep(0.24, 0.68, _wn(vec2(sUv1.x * 0.85, floor(sUv1.y * 0.75) * 1.9 + sUv1.y * 0.25)));
-           float stroke1 = smoothstep(0.68, 0.95, sin(sUv1.y * 3.14159 + _wn(sUv1 * 1.3) * 2.4)) * dash1;
-
-           vec2 sUvD = vec2(bUv.x * 0.095 + uWaterTime * 0.044 + 6.2, bUv.y * 0.48 + wWarp * 0.85 + 1.1);
-           float dashD = smoothstep(0.24, 0.68, _wn(sUvD * vec2(0.75, 0.55)));
-           float strokeDark = smoothstep(0.62, 0.94, sin(sUvD.y * 3.14159 + _wn(sUvD * 1.2) * 2.5)) * dashD;
-
+           vec2 sUv1 = vec2(bUv.x * 0.11 + uWaterTime * 0.072, bUv.y * 0.50 + wWarp);
+           float dash1 = smoothstep(0.24, 0.66, _wn(vec2(sUv1.x * 0.84, floor(sUv1.y * 0.74) * 1.9 + sUv1.y * 0.25)));
+           float stroke1 = smoothstep(0.60, 0.92, sin(sUv1.y * 3.14159 + _wn(sUv1 * 1.3) * 2.3)) * dash1;
+           float envLight = smoothstep(0.24, 0.70, _wfbm(wp * 0.025 + vec2(uWaterTime * 0.034, -uWaterTime * 0.020)));
            float lightAmt = clamp(stroke1 * envLight * tooth, 0.0, 1.0) * openMask;
-           float darkAmt = clamp(strokeDark * envDark * tooth, 0.0, 1.0) * openMask;
-
-           vec3 deepInkCol = uDeep * vec3(0.64, 0.74, 0.86);
-           wCol = mix(wCol, deepInkCol, darkAmt * 0.36 * (1.0 - uWaterNight * 0.35));
-           wCol = mix(wCol, uFoam, lightAmt * 0.28 * (1.0 - uWaterNight * 0.55));
+           wCol = mix(wCol, uFoam, lightAmt * 0.28 * (1.0 - uWaterNight * 0.42));
 
            // Subtle emerald-cyan aurora shimmer reflected on the calm night fjord!
            float auroraRefl = smoothstep(0.35, 0.85, uWaterNight)
@@ -798,19 +809,13 @@ export function buildReineTerrainAndWater(scene, gisData, spatialMask) {
                             * openMask;
            wCol += vec3(0.04, 0.16, 0.14) * auroraRefl * (0.45 + 0.55 * sin(uWaterTime * 0.6 + wp.x * 0.025));
 
-           // 3. Soft feathered rocky-islet shoreline contact shadow + delicate icy-foam lap
-           float coastVar = _wfbm(wp * 0.072) * 0.60 + _wn(wp * 0.19) * 0.40;
-           float contactWidth = mix(1.45, 3.65, smoothstep(0.14, 0.86, coastVar));
-           float contactDist = max(0.0, rawShore + (_wn(wp * 0.30) - 0.5) * 0.30);
-           float contactShadow = (1.0 - smoothstep(0.0, contactWidth, contactDist)) * 0.68;
-           wCol *= mix(vec3(1.0), vec3(0.34, 0.44, 0.54), contactShadow * (0.85 - uWaterNight * 0.35));
-
-           float nFlow = _wn(wp * 0.36 + vec2(uWaterTime * 0.22, uWaterTime * 0.14));
-           float lap = sin(animShore * 1.65 - uWaterTime * 1.9 + nFlow * 1.3);
-           float lapBand = smoothstep(0.62, 0.96, lap)
-                         * (1.0 - smoothstep(2.2, 11.0, animShore))
-                         * smoothstep(0.5, 2.8, rawShore);
-           wCol = mix(wCol, uFoam, clamp(lapBand * 0.22, 0.0, 0.34) * (1.0 - uWaterNight * 0.55));
+           // 4. Delicate Offshore Lapping Ripples (preserve deep sapphire-blue water-side shoreline shadow!)
+           float nFlow1 = _wn(wp * 0.38 + vec2(uWaterTime * 0.22, uWaterTime * 0.14));
+           float lap = sin(animShore * 1.65 - uWaterTime * 1.9 + nFlow1 * 1.35);
+           float lapBand = smoothstep(0.62, 0.94, lap)
+                         * (1.0 - smoothstep(2.8, 12.0, animShore))
+                         * smoothstep(2.4, 4.8, rawShore) * (0.45 + 0.55 * tooth);
+           wCol = mix(wCol, uFoam, clamp(lapBand * 0.16, 0.0, 0.26) * (1.0 - uWaterNight * 0.48));
 
            diffuseColor.rgb = wCol;
          }`
@@ -890,10 +895,10 @@ export function buildReineTerrainAndWater(scene, gisData, spatialMask) {
       if (t < 0.5) tmpColor.copy(state.grassDark).lerp(state.grassMid, t * 2.0);
       else tmpColor.copy(state.grassMid).lerp(state.grassLight, (t - 0.5) * 2.0);
 
-      // High-altitude rocky tundra transition into Lofoten slate-granite ridges
-      const alpineT = THREE.MathUtils.smoothstep(elev, 12.0, 38.0);
-      const cliffT = 1.0 - THREE.MathUtils.smoothstep(ny, 0.56, 0.88);
-      const rockMix = Math.min(1, cliffT * 0.85 + alpineT * 0.45);
+      // High-altitude rocky tundra transition into Lofoten granite ridges (keep lower hills lush green!)
+      const alpineT = THREE.MathUtils.smoothstep(elev, 20.0, 44.0);
+      const cliffT = 1.0 - THREE.MathUtils.smoothstep(ny, 0.44, 0.78);
+      const rockMix = Math.min(1, cliffT * 0.78 + alpineT * 0.36);
       if (rockMix > 0.01) {
         ridgeCol.copy(state.cliffDark).lerp(state.cliffRidge, THREE.MathUtils.clamp(0.35 + n1 * 0.35 + elev * 0.008, 0, 1));
         tmpColor.lerp(ridgeCol, rockMix * (1.0 - state.weights[3] * 0.25));

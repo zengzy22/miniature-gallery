@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import * as BufferGeometryUtils from 'three/addons/utils/BufferGeometryUtils.js';
-import { getGroundHeight, getGroundSlope } from './terrain.js';
+import { getGroundHeight, getGroundSlope, isNearWaterOrStream } from './terrain.js';
 import { applySnowCoating, applyBoundaryFade } from './snow.js';
 import { normalizeAndMerge } from './building_templates.js';
 
@@ -158,6 +158,7 @@ export function populateSouthernOgimachiHouses(gisData, anchors) {
       [cx, cz - hl], [cx, cz + hl],
     ];
     for (const [sx, sz] of samples) {
+      if (isNearWaterOrStream(sx, sz, 1.85)) return false;
       if (polyHitsPoint(gisData.waters, sx, sz, 1.25)) return false;
       if (polyHitsPoint(gisData.roads, sx, sz, 0.42)) return false;
       if (polyHitsPoint(gisData.sidewalks, sx, sz, 0.25)) return false;
@@ -814,6 +815,7 @@ export function buildShirakawagoArchitecture(scene, gisData, spatialMask, anchor
       if (Math.hypot(cx - hs.x, cz - hs.z) < hs.r) { nearHero = true; break; }
     }
     if (nearHero) continue;
+    if (isNearWaterOrStream(cx, cz, 2.55)) continue;
 
     // Derive natural footprint dimensions from exact OSM polygon bbox
     let width = b._width, length = b._length;

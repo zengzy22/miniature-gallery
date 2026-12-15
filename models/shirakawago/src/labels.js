@@ -24,7 +24,7 @@ export function createLandmarkLabels(containerEl, spatialMask, gisData, anchors)
     { name: '白川乡之汤', x: anchors.onsen.x, z: anchors.onsen.z, h: 5.0, icon: 'gassho', priority: 85, hero: false },
     { name: '天守阁展望台', x: anchors.tenshukaku.x, z: anchors.tenshukaku.z, h: 5.0, icon: 'viewpoint', priority: 84, hero: false },
     { name: '白川乡观光案内所', x: anchors.touristInfo.x, z: anchors.touristInfo.z, h: 4.8, icon: 'gassho', priority: 82, hero: false },
-    { name: '庄川', x: -22.5, z: -12.0, h: 3.5, icon: 'bridge', priority: 80, hero: false },
+    { name: '庄川', x: -12.0, z: -4.5, h: 3.5, icon: 'bridge', priority: 80, hero: false },
   ];
 
   const items = curated.map((spec) => {

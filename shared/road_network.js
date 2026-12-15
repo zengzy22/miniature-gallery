@@ -917,16 +917,19 @@ export function prepareLevelRoadNetwork({
 
   /**
    * Returns the true walkable/rendered elevation at (x, z) for mascots, buildings, and props.
+   * Uses `getGradedTerrainY` outside roads so carved river/lake beds on `groundGeo` never
+   * depress `getGroundHeight(x, z)` queries used by sloped river/stream water draping!
    */
   function getSurfaceHeight(x, z, fallbackY) {
-    const baseMeshY = cachedMeshSampler ? cachedMeshSampler(x, z) : getGradedTerrainY(x, z, fallbackY);
+    const gradedY = getGradedTerrainY(x, z, fallbackY);
     const hit = queryRoadCorridor(x, z);
     if (hit && hit.dist <= hit.halfW + 0.18) {
+      const baseMeshY = cachedMeshSampler ? Math.max(gradedY, cachedMeshSampler(x, z)) : gradedY;
       const projY = Math.max(floorY, baseMeshY) + hit.lift;
       const levelY = hit.roadY + hit.lift;
       return projY + (levelY - projY) * hit.alpha;
     }
-    return baseMeshY;
+    return gradedY;
   }
 
   /**

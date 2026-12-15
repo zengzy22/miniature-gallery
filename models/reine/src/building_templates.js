@@ -250,8 +250,9 @@ export function createAiryNightWindowMaterial(nightGlowUniform, duskTintUniform,
          totalEmissiveRadiance += vec3(0.085, 0.105, 0.125) * (1.0 - uDuskTint);
          float litAmt = vRoomData.x * uNightGlow;
          if (litAmt > 0.01) {
-           vec3 warmGold = mix(vec3(1.0, 0.72, 0.34), vec3(1.0, 0.9, 0.68), vRoomData.y);
-           totalEmissiveRadiance += warmGold * litAmt * 2.15;
+           vec3 warmGold = mix(vec3(1.0, 0.74, 0.32), vec3(1.0, 0.92, 0.68), vRoomData.y);
+           diffuseColor.rgb = mix(diffuseColor.rgb, warmGold, clamp(litAmt * 0.92, 0.0, 1.0));
+           totalEmissiveRadiance += warmGold * litAmt * 3.4;
          }`
       );
   };

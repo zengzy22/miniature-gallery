@@ -231,18 +231,49 @@ export function buildPropsBoatsAndWalker(scene, gisData, spatialMask, anchors) {
       }
     }
   }
-  // Add glowing deck lamps along Sakrisøy & Hamnøy bridges!
+  // Add glowing deck lamps along Sakrisøy & Hamnøy bridges (aligned to updated bridge endpoints!)
   for (const [sx, sz, ex, ez, peakY] of [
-    [54.5, -123.4, 98.5, -118.6, 4.4],
-    [216.2, -179.6, 260.5, -182.8, 4.8],
+    [55.2, -124.8, 97.8, -117.8, 4.1],
+    [213.8, -180.9, 260.4, -181.1, 4.5],
   ]) {
     for (const t of [0.22, 0.50, 0.78]) {
       const lx = THREE.MathUtils.lerp(sx, ex, t);
       const lz = THREE.MathUtils.lerp(sz, ez, t);
-      const ly = Math.max(SEA_WATER_Y + 0.7, getGroundHeight(sx, sz)) + Math.sin(t * Math.PI) * peakY + 0.35;
+      const ly = Math.max(SEA_WATER_Y + 0.65, getGroundHeight(sx, sz)) + Math.sin(t * Math.PI) * peakY + 0.30;
       pushLamp(lx, lz, ly);
     }
   }
+
+  // Warm golden cabin window light-spill pools around Reine, Sakrisøy, Olenilsøya & Hamnøy rorbuer at night!
+  const cabinSpills = [];
+  for (const b of gisData.buildings || []) {
+    if (!Number.isFinite(b.cx) || !Number.isFinite(b.cz)) continue;
+    if (cabinSpills.length >= 260) break;
+    if (cabinSpills.some((s) => (s.x - b.cx) * (s.x - b.cx) + (s.z - b.cz) * (s.z - b.cz) < 16)) continue;
+    cabinSpills.push({ x: b.cx, z: b.cz, scale: Math.min(1.5, 0.85 + Math.sqrt(Math.max(2, b.area || 6)) * 0.14) });
+  }
+  const spillGeo = new THREE.PlaneGeometry(10.5, 10.5);
+  spillGeo.rotateX(-Math.PI / 2);
+  const spillMat = new THREE.MeshBasicMaterial({
+    map: createWarmGlowPoolTexture(),
+    transparent: true,
+    opacity: 0.0,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  const spillInst = new THREE.InstancedMesh(spillGeo, spillMat, Math.max(1, cabinSpills.length));
+  const spillDummy = new THREE.Object3D();
+  for (let i = 0; i < cabinSpills.length; i++) {
+    const s = cabinSpills[i];
+    const gy = Math.max(SEA_WATER_Y + 0.16, getGroundHeight(s.x, s.z) + 0.18);
+    spillDummy.position.set(s.x, gy, s.z);
+    spillDummy.rotation.set(0, 0, 0);
+    spillDummy.scale.set(s.scale, 1, s.scale);
+    spillDummy.updateMatrix();
+    spillInst.setMatrixAt(i, spillDummy.matrix);
+  }
+  spillInst.instanceMatrix.needsUpdate = true;
+  if (cabinSpills.length > 0) group.add(spillInst);
 
   const poleGeo = new THREE.CylinderGeometry(0.045, 0.06, 1.95, 5);
   poleGeo.translate(0, 0.97, 0);
@@ -318,14 +349,39 @@ export function buildPropsBoatsAndWalker(scene, gisData, spatialMask, anchors) {
     }
   }
 
+  // Bridge-aware walkable surface height so Pikachu & Usagi roam smoothly over ALL E10 fjord bridges & island roads!
+  const reineBridges = [
+    { start: [-142.0, -68.8], end: [-122.0, -75.6], peakY: 2.6 },
+    { start: [-136.5, 0.6], end: [-127.6, -3.3], peakY: 1.4 },
+    { start: [55.2, -124.8], end: [97.8, -117.8], peakY: 4.1 },
+    { start: [135.8, -109.8], end: [145.0, -106.4], peakY: 1.35 },
+    { start: [213.8, -180.9], end: [260.4, -181.1], peakY: 4.5 },
+  ];
+  const getWalkHeight = (x, z) => {
+    let y = Math.max(SEA_WATER_Y + 0.36, getGroundHeight(x, z));
+    for (const br of reineBridges) {
+      const sx = br.start[0], sz = br.start[1], ex = br.end[0], ez = br.end[1];
+      const dx = ex - sx, dz = ez - sz;
+      const lenSq = dx * dx + dz * dz;
+      const t = THREE.MathUtils.clamp(((x - sx) * dx + (z - sz) * dz) / lenSq, 0, 1);
+      const qx = sx + t * dx, qz = sz + t * dz;
+      if ((x - qx) * (x - qx) + (z - qz) * (z - qz) < 4.5 * 4.5) {
+        const sY = Math.max(SEA_WATER_Y + 0.46, getGroundHeight(sx, sz) + 0.16);
+        const eY = Math.max(SEA_WATER_Y + 0.46, getGroundHeight(ex, ez) + 0.16);
+        const deckY = THREE.MathUtils.lerp(sY, eY, t) + Math.sin(t * Math.PI) * br.peakY + 0.10;
+        if (deckY > y) y = deckY;
+      }
+    }
+    return y;
+  };
+
   const mascotFleet = createRandomMascotFleet({
     group,
     gisData,
     spatialMask,
-    getGroundHeight,
+    getGroundHeight: getWalkHeight,
     heroStart,
-    usagiCount: 10,
-    roamBounds: { minX: -150, maxX: 150, minZ: -145, maxZ: 155 },
+    usagiCount: 12,
     heroScale: 2.35,
     usagiScaleRange: [1.60, 1.95],
     seed: 20266793,
@@ -371,9 +427,11 @@ export function buildPropsBoatsAndWalker(scene, gisData, spatialMask, anchors) {
         if (m.lanternMat) m.lanternMat.opacity = THREE.MathUtils.smoothstep(night, 0.30, 0.75) * 0.85;
       }
 
-      // Coastal lantern glow & warm snow/dock light pools at dusk & night
+      // Coastal lantern glow & warm rorbuer cabin light pools at dusk & night
       bulbMat.color.copy(bulbDayCol).lerp(bulbNightCol, THREE.MathUtils.clamp(night * 1.3, 0, 1));
-      poolMat.opacity = THREE.MathUtils.smoothstep(night, 0.22, 0.75) * 0.82;
+      poolMat.opacity = THREE.MathUtils.smoothstep(night, 0.18, 0.72) * 0.85;
+      spillMat.opacity = THREE.MathUtils.smoothstep(night, 0.16, 0.68) * 0.76;
+      spillInst.visible = night > 0.05;
       wakeMat.opacity = 0.28 * (1 - night * 0.55);
 
       // Update Hero Golden Pikachu & 10 Usagi companions

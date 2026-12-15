@@ -292,14 +292,14 @@ function pushNordicBuilding({
     const wz = cz - lx * sinY + lz * cosY;
     const wy = baseY + ly;
 
-    // White wooden Nordic frame surround
-    const frame = new THREE.BoxGeometry(ww + 0.12, wh + 0.12, 0.07);
+    // White wooden Nordic frame surround (thin 0.04u backing so glass pane sits cleanly IN FRONT!)
+    const frame = new THREE.BoxGeometry(ww + 0.14, wh + 0.14, 0.04);
     frame.rotateY(rotY + yaw);
     frame.translate(wx, wy, wz);
     frameBucket.push(frame);
 
-    // Glowing glass pane (instanced!)
-    dummy.position.set(wx + Math.sin(rotY + yaw) * 0.032, wy, wz + Math.cos(rotY + yaw) * 0.032);
+    // Glowing 3D glass pane protruding cleanly OUTSIDE the white frame (+0.052 > +0.020 — zero occlusion!)
+    dummy.position.set(wx + Math.sin(rotY + yaw) * 0.052, wy, wz + Math.cos(rotY + yaw) * 0.052);
     dummy.rotation.set(0, rotY + yaw, 0);
     dummy.scale.set(ww, wh, 1);
     dummy.updateMatrix();
@@ -408,8 +408,8 @@ function pushNordicFjordBridge(buckets, { start, end, peakY, width = 2.6, piers 
   const dx = ex - sx, dz = ez - sz;
   const spanLen = Math.hypot(dx, dz);
   const nx = -dz / spanLen, nz = dx / spanLen;
-  const startY = Math.max(SEA_WATER_Y + 0.55, getGroundHeight(sx, sz) + 0.22);
-  const endY = Math.max(SEA_WATER_Y + 0.55, getGroundHeight(ex, ez) + 0.22);
+  const startY = Math.max(SEA_WATER_Y + 0.46, getGroundHeight(sx, sz) + 0.16);
+  const endY = Math.max(SEA_WATER_Y + 0.46, getGroundHeight(ex, ez) + 0.16);
 
   const segs = Math.max(12, Math.round(spanLen / 2.2));
   const ptAt = (t) => {
@@ -712,14 +712,18 @@ export function buildReineArchitecture(scene, gisData, spatialMask, anchors) {
   // Hero Landmark 1: Reine Kirke (White Nordic wooden church with dark spire)
   pushReineKirke(buckets, windowMatrices, anchors.reineKirke);
 
-  // Hero Landmark 2: Signature E10 Arched Fjord Bridges!
+  // Hero Landmark 2: Signature E10 Arched Fjord Bridges (exact flush alignment with surveyed E10 road endpoints!)
   const bridges = [
-    // Bridge 1: NW E10 West Channel Bridge (Reinebrua West)
-    { name: 'Reinebrua West', start: [-141.5, -67.5], end: [-122.0, -76.2], peakY: 2.8, width: 2.5, piers: 2, archCurve: 1.4 },
-    // Bridge 2: E10 Sakrisøy Bridge (Olenilsøya <-> Sakrisøy)
-    { name: 'Sakrisøy Bridge', start: [54.5, -123.4], end: [98.5, -118.6], peakY: 4.4, width: 2.6, piers: 3, archCurve: -2.2 },
-    // Bridge 3: Iconic E10 Hamnøy Bridge (Toppøya <-> Hamnøy / Eliassen Rorbuer!)
-    { name: 'Hamnøy Bridge', start: [216.2, -179.6], end: [260.5, -182.8], peakY: 4.8, width: 2.6, piers: 3, archCurve: -1.8 },
+    // Bridge 1: NW E10 West Channel Bridge (Reinebrua West: Road 221 <-> Road 196)
+    { name: 'Reinebrua West', start: [-142.0, -68.8], end: [-122.0, -75.6], peakY: 2.6, width: 2.7, piers: 2, archCurve: 0.4 },
+    // Bridge 2: Reinebrua South Causeway Bridge (Road 34 <-> Road 21 island curve)
+    { name: 'Reinebrua South', start: [-136.5, 0.6], end: [-127.6, -3.3], peakY: 1.4, width: 2.4, piers: 1, archCurve: -0.6 },
+    // Bridge 3: E10 Sakrisøy Bridge (Olenilsøya Road 136 <-> Sakrisøy Road 143/105)
+    { name: 'Sakrisøy Bridge', start: [55.2, -124.8], end: [97.8, -117.8], peakY: 4.1, width: 2.9, piers: 3, archCurve: -1.1 },
+    // Bridge 4: E10 Sakrisøy–Toppøya Short Fjord Bridge (Road 105 <-> Road 101)
+    { name: 'Sakrisøy-Toppøya Bridge', start: [135.8, -109.8], end: [145.0, -106.4], peakY: 1.35, width: 2.8, piers: 1, archCurve: 0.0 },
+    // Bridge 5: Iconic E10 Hamnøy Bridge (Toppøya Road 103 <-> Hamnøy Road 135/102)
+    { name: 'Hamnøy Bridge', start: [213.8, -180.9], end: [260.4, -181.1], peakY: 4.5, width: 2.9, piers: 3, archCurve: 0.0 },
   ];
   for (const br of bridges) pushNordicFjordBridge(buckets, br);
 
@@ -807,15 +811,15 @@ export function buildReineArchitecture(scene, gisData, spatialMask, anchors) {
     drawCalls++;
   }
 
-  // Instanced Warm Glowing Arctic Cabin Windows (1 draw call!)
+  // Instanced Warm Glowing Arctic Cabin Windows (1 draw call, 3D protruding glass panes so frames never occlude!)
   const winNightGlow = { value: 0.0 };
   const winDuskTint = { value: 0.0 };
-  const winMat = createAiryNightWindowMaterial(winNightGlow, winDuskTint, 'reine-windows-v1');
-  const winGeo = new THREE.PlaneGeometry(1, 1);
+  const winMat = createAiryNightWindowMaterial(winNightGlow, winDuskTint, 'reine-windows-v2');
+  const winGeo = new THREE.BoxGeometry(1, 1, 0.05);
   const winCount = Math.max(1, windowMatrices.length);
   const roomDataArr = new Float32Array(winCount * 2);
   for (let i = 0; i < winCount; i++) {
-    roomDataArr[i * 2] = rand() < 0.72 ? (0.45 + rand() * 0.55) : 0.0;
+    roomDataArr[i * 2] = rand() < 0.90 ? (0.68 + rand() * 0.32) : 0.28;
     roomDataArr[i * 2 + 1] = rand();
   }
   winGeo.setAttribute('aRoomData', new THREE.InstancedBufferAttribute(roomDataArr, 2));

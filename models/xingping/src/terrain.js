@@ -680,20 +680,23 @@ export function buildXingpingTerrainAndWater(scene, gisData, spatialMask) {
                           + dryGrain * 1.8;
              float animShore = max(0.0, rawShore + wobble);
 
-             float tMid  = smoothstep(0.0, 8.5, animShore);
-             float tDeep = smoothstep(6.0, 20.0, animShore);
-             vec3 wCol = mix(uShoreCol, uShallow, tMid);
-             wCol = mix(wCol, uDeep, tDeep);
+             float tDeep = smoothstep(4.5, 18.0, animShore);
+             float shoalGlow = smoothstep(2.8, 7.2, animShore) * (1.0 - smoothstep(7.2, 14.0, animShore));
+             vec3 wCol = mix(uShallow, uDeep, tDeep);
+             wCol = mix(wCol, uShoreCol, shoalGlow * 0.30);
 
              // Golden-amber Yellow Cloth Shoal (黄布倒影!) submerged limestone glow near (-73, -48)
              float huangbuD = length(wp - vec2(-73.4, -48.2));
              float huangbuGlow = smoothstep(26.0, 4.0, huangbuD) * (1.0 - uWaterNight * 0.72);
              wCol = mix(wCol, vec3(0.82, 0.88, 0.72), huangbuGlow * 0.24);
 
-             // Subtle reflection depth of towering Karst peaks along river edges
-             float bankWaterShade = pow(1.0 - smoothstep(0.0, 8.5, rawShore + wobble * 0.4), 1.5);
-             vec3 bankShadowTint = mix(uDeep * vec3(0.76, 0.88, 0.86), uShallow * vec3(0.80, 0.90, 0.88), 0.5);
-             wCol = mix(wCol, bankShadowTint, bankWaterShade * 0.34 * (1.0 - uWaterNight * 0.45));
+             // Water-side deep sapphire-blue shoreline shadow (靠近岸边水侧的宝蓝色暗影 — 比水深一些的宝蓝色，绝非灰色或白边!)
+             float coastVar = _wfbm(wp * 0.068) * 0.60 + _wn(wp * 0.19) * 0.40;
+             float bankShadowW = mix(2.6, 5.8, smoothstep(0.15, 0.85, coastVar));
+             float bankDist = max(0.0, rawShore + (_wn(wp * 0.28) - 0.5) * 0.40);
+             float bankWaterShade = pow(1.0 - smoothstep(0.0, bankShadowW, bankDist), 1.15);
+             vec3 sapphireShadow = mix(uDeep * vec3(0.22, 0.40, 0.94), vec3(0.006, 0.052, 0.36), 0.58);
+             wCol = mix(wCol, sapphireShadow, bankWaterShade * 0.82 * (1.0 - uWaterNight * 0.28));
 
              // Soft flowing river current pigment wash
              float wash = _wfbm(wp * 0.028 + vec2(uWaterTime * 0.022, -uWaterTime * 0.014));
@@ -713,14 +716,11 @@ export function buildXingpingTerrainAndWater(scene, gisData, spatialMask) {
              float lightAmt = clamp(stroke1 * envLight * tooth, 0.0, 1.0) * openMask;
              wCol = mix(wCol, uFoam, lightAmt * 0.30 * (1.0 - uWaterNight * 0.35));
 
-             // 3. Soft Feathered Riverbank Whisper + Delicate Lapping Ripples
+             // 3. Delicate Offshore Lapping Ripples (keep shoreline strictly rich sapphire blue, zero white wash!)
              float nFlow1 = _wn(wp * 0.38 + vec2(uWaterTime * 0.22, uWaterTime * 0.15));
-             float nFlow2 = _wn(wp * 0.78 + vec2(-uWaterTime * 0.16, uWaterTime * 0.24));
-             float crispBankRim = smoothstep(3.2, 0.0, rawShore + (nFlow2 - 0.5) * 1.2) * smoothstep(0.18, 0.76, nFlow2);
              float lap = sin(animShore * 1.65 - uWaterTime * 1.95 + nFlow1 * 1.5);
-             float lapBand = smoothstep(0.58, 0.92, lap) * (1.0 - smoothstep(1.2, 11.5, animShore)) * smoothstep(0.35, 1.5, animShore) * (0.45 + 0.55 * tooth);
-             float foamAlpha = clamp(crispBankRim * 0.25 + lapBand * 0.20, 0.0, 0.40) * (1.0 - uWaterNight * 0.45);
-             wCol = mix(wCol, uFoam, foamAlpha);
+             float lapBand = smoothstep(0.60, 0.92, lap) * (1.0 - smoothstep(2.6, 11.5, animShore)) * smoothstep(2.2, 4.4, rawShore) * (0.45 + 0.55 * tooth);
+             wCol = mix(wCol, uFoam, clamp(lapBand * 0.18, 0.0, 0.26) * (1.0 - uWaterNight * 0.45));
 
              diffuseColor.rgb = wCol;
            }`

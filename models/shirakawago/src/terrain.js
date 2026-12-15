@@ -233,12 +233,13 @@ function createShoreAndPaddyTexture(spatialMask, bnds) {
       const wx = bnds.minX + ((ix + 0.5) / N) * wSpan;
       const f = spatialMask.getFlags(wx, wz);
       const isWater = (f & 8) !== 0;
+      const onStream = !isWater && isPointOnValleyStream(wx, wz, 0.35);
       const idx = iz * N + ix;
-      waterDist[idx] = isWater ? 9999 : 0;
+      waterDist[idx] = isWater ? 9999 : onStream ? 6.5 : 0;
       landDist[idx] = isWater ? 0 : 9999;
 
       // Terraced rectangular rice paddies on the flat Shogawa valley floor around Ogimachi!
-      if ((f & (1 | 2 | 4 | 8 | 16)) === 0) {
+      if ((f & (1 | 2 | 4 | 8 | 16)) === 0 && !onStream) {
         const h = getGroundHeight(wx, wz);
         const slope = getGroundSlope(wx, wz);
         const inValley = wx > -68 && wx < 66 && wz > -130 && wz < 118;
@@ -309,12 +310,150 @@ function createShoreAndPaddyTexture(spatialMask, bnds) {
 }
 
 /**
- * Build sloped mountain-river water geometry for Sho River (庄川) + Wada koi ponds + village irrigation canals!
- * Subdivides polygons and drapes onto local DEM gradient (`getGroundHeight(x,z) - 0.16`) so the
- * rushing mountain river flows cleanly down the 33m valley drop with zero floating or z-fighting.
+ * Transversely-leveled valley-bottom water elevation for the Sho River (庄川) & mountain streams:
+ * Samples the minimum natural DEM height across a wide cross-valley neighborhood so the river surface
+ * stays level from bank to bank instead of climbing steep canyon walls, and never dips below the riverbed.
  */
-function buildSlopedRiverAndCanalGeometry(waters, bounds) {
+function getRiverWaterLevel(x, z) {
+  let minH = getRawGroundHeight(x, z);
+  const offsets = [
+    [-4.5, 0], [4.5, 0], [-9.5, 0], [9.5, 0], [-15.0, 0], [15.0, 0],
+    [0, -4.5], [0, 4.5], [0, -9.0], [0, 9.0],
+    [-6.0, -6.0], [6.0, 6.0], [-6.0, 6.0], [6.0, -6.0],
+  ];
+  for (let i = 0; i < offsets.length; i++) {
+    const h = getRawGroundHeight(x + offsets[i][0], z + offsets[i][1]);
+    if (h < minH) minH = h;
+  }
+  return minH;
+}
+
+// Continuous full-width Sho River (庄川) main channel through Ogimachi & under Deai-bashi (相遇桥)
+const SHO_RIVER_CHANNEL = {
+  halfW: 6.4,
+  pts: [
+    [-48.0, -145.0], [-36.0, -125.0], [-21.0, -102.0], [-6.0, -82.0],
+    [1.2, -62.0], [0.8, -42.0], [2.2, -26.0], [4.2, -13.0],
+    [1.0, -6.5], [-11.5, -4.5], [-23.8, -1.8], [-25.6, 12.0],
+    [-26.2, 33.0], [-22.8, 50.0], [-30.5, 68.5], [-52.0, 78.0],
+    [-85.0, 86.0], [-122.0, 85.0], [-148.0, 56.0], [-176.0, 36.0],
+  ],
+};
+
+// Clear mountain streams & Ogimachi village waterways (せせらぎ溪流 / 用水路) weaving through the valley and feeding Sho River!
+const RAW_VALLEY_STREAMS = [
+  // 1. Main Ogimachi village stream (せせらぎ水路) flowing north from southern paddies past Myozenji/Kanda/Wada into Sho River
+  {
+    halfW: 1.38,
+    pts: [
+      [18.0, 86.0], [15.0, 68.0], [13.5, 50.0], [14.8, 34.0], [17.2, 18.0],
+      [18.8, 2.0], [18.5, -14.0], [15.5, -30.0], [10.5, -46.0], [1.8, -58.0],
+    ],
+  },
+  // 2. East valley mountain stream flowing down past Wada-ke garden pond into the village stream
+  {
+    halfW: 1.42,
+    pts: [
+      [115.0, -8.0], [82.0, -14.0], [54.0, -20.0], [34.0, -25.0], [25.5, -28.5], [15.5, -30.0],
+    ],
+  },
+  // 3. Myozenji & southeastern mountain stream crossing the valley into Sho River south of Deai-bashi
+  {
+    halfW: 1.45,
+    pts: [
+      [110.0, 48.0], [78.0, 44.0], [48.0, 40.0], [26.0, 36.0], [14.8, 34.0], [-4.0, 38.0], [-24.5, 42.0],
+    ],
+  },
+  // 4. Western mountain stream flowing down into Sho River opposite Ogimachi
+  {
+    halfW: 1.35,
+    pts: [
+      [-115.0, -18.0], [-84.0, -12.0], [-56.0, -6.0], [-38.0, 2.0], [-25.6, 10.0],
+    ],
+  },
+  // 5. Northern Shiroyama valley tributary feeding Sho River
+  {
+    halfW: 1.40,
+    pts: [
+      [95.0, -125.0], [64.0, -116.0], [34.0, -108.0], [8.0, -98.0], [-14.0, -90.0],
+    ],
+  },
+];
+
+function smoothOpenPath(pts, passes = 2) {
+  let cur = pts;
+  for (let p = 0; p < passes; p++) {
+    const next = [cur[0]];
+    for (let i = 0; i < cur.length - 1; i++) {
+      const a = cur[i], b = cur[i + 1];
+      next.push([a[0] * 0.75 + b[0] * 0.25, a[1] * 0.75 + b[1] * 0.25]);
+      next.push([a[0] * 0.25 + b[0] * 0.75, a[1] * 0.25 + b[1] * 0.75]);
+    }
+    next.push(cur[cur.length - 1]);
+    cur = next;
+  }
+  return cur;
+}
+
+const VALLEY_STREAMS = RAW_VALLEY_STREAMS.map((st) => ({
+  halfW: st.halfW,
+  pts: smoothOpenPath(st.pts, 2),
+}));
+
+function distToSegmentSq(px, pz, ax, az, bx, bz) {
+  const dx = bx - ax, dz = bz - az;
+  const lenSq = dx * dx + dz * dz;
+  if (lenSq < 1e-8) return (px - ax) * (px - ax) + (pz - az) * (pz - az);
+  const t = THREE.MathUtils.clamp(((px - ax) * dx + (pz - az) * dz) / lenSq, 0, 1);
+  const qx = ax + t * dx, qz = az + t * dz;
+  return (px - qx) * (px - qx) + (pz - qz) * (pz - qz);
+}
+
+function isPointOnValleyStream(x, z, pad = 0.0) {
+  for (const st of VALLEY_STREAMS) {
+    const r = st.halfW + pad;
+    const rSq = r * r;
+    for (let i = 0; i < st.pts.length - 1; i++) {
+      const [ax, az] = st.pts[i], [bx, bz] = st.pts[i + 1];
+      if (distToSegmentSq(x, z, ax, az, bx, bz) <= rSq) return true;
+    }
+  }
+  return false;
+}
+
+export function isNearWaterOrStream(x, z, extraMargin = 3.5) {
+  for (let i = 0; i < SHO_RIVER_CHANNEL.pts.length - 1; i++) {
+    const [ax, az] = SHO_RIVER_CHANNEL.pts[i];
+    const [bx, bz] = SHO_RIVER_CHANNEL.pts[i + 1];
+    const r = SHO_RIVER_CHANNEL.halfW + extraMargin;
+    if (distToSegmentSq(x, z, ax, az, bx, bz) <= r * r) return true;
+  }
+  return isPointOnValleyStream(x, z, extraMargin);
+}
+
+/**
+ * Build sloped mountain-river water geometry for Sho River (庄川) + Wada koi ponds + village streams!
+ * Finely subdivides polygons (`passes = 5, maxEdge = 2.0`) and guarantees every water vertex sits cleanly
+ * above the carved riverbed mesh (`Math.max(getRiverWaterLevel(x,z) + 0.04, bedMax + 0.26)`).
+ */
+function buildSlopedRiverAndCanalGeometry(waters, bounds, surfaceHeight) {
   const bucket = [];
+  const sampleBedMax = (x, z, r = 1.35) => {
+    if (!surfaceHeight) return getRiverWaterLevel(x, z) - 0.6;
+    return Math.max(
+      surfaceHeight(x, z),
+      surfaceHeight(x - r, z),
+      surfaceHeight(x + r, z),
+      surfaceHeight(x, z - r),
+      surfaceHeight(x, z + r)
+    );
+  };
+  const riverHeightFn = (x, z) => {
+    const targetY = getRiverWaterLevel(x, z) + 0.04;
+    const bedY = sampleBedMax(x, z, 1.45);
+    return Math.max(targetY, bedY + 0.28);
+  };
+
   for (const w of waters || []) {
     const ring = smoothCurvedRing(w.outer, bounds, 1);
     const holes = (w.holes || []).map((h) => smoothCurvedRing(h, bounds, 1));
@@ -323,7 +462,7 @@ function buildSlopedRiverAndCanalGeometry(waters, bounds) {
     try {
       const g = new THREE.ShapeGeometry(shape, 1).toNonIndexed();
       g.rotateX(-Math.PI / 2);
-      const draped = subdivideAndDrape(g, -0.16, 4.5, 2);
+      const draped = subdivideAndDrape(g, 0.0, 2.0, 5, riverHeightFn);
       g.dispose();
       bucket.push(draped);
     } catch {
@@ -331,36 +470,58 @@ function buildSlopedRiverAndCanalGeometry(waters, bounds) {
     }
   }
 
-  // Narrow Ogimachi village irrigation canals (用水路) weaving alongside main street, Wada House, and Myozenji!
-  const canals = [
-    [
-      [15.0, -56.0], [16.2, -38.0], [18.5, -24.0], [19.4, -8.0],
-      [18.8, 8.0], [16.8, 24.0], [13.2, 40.0], [8.6, 54.0],
-    ],
-    [
-      [25.5, -28.0], [25.8, -12.0], [25.4, 4.0], [24.2, 20.0], [21.8, 36.0],
-    ],
+  // Build continuous full-width Sho River channel + valley streams
+  const allChannels = [
+    { ...SHO_RIVER_CHANNEL, isMainRiver: true },
+    ...VALLEY_STREAMS.map((st) => ({ ...st, isMainRiver: false })),
   ];
-  for (const path of canals) {
-    const halfW = 0.42;
+  for (const st of allChannels) {
+    const { halfW, pts: path, isMainRiver } = st;
     const verts = [];
     for (let i = 0; i < path.length - 1; i++) {
       const [ax, az] = path[i], [bx, bz] = path[i + 1];
       const len = Math.hypot(bx - ax, bz - az);
-      const segs = Math.max(2, Math.ceil(len / 3.0));
+      const segs = Math.max(4, Math.ceil(len / 1.35));
       const nx = (-(bz - az) / len) * halfW;
       const nz = ((bx - ax) / len) * halfW;
       for (let s = 0; s < segs; s++) {
         const t0 = s / segs, t1 = (s + 1) / segs;
         const p0x = ax + (bx - ax) * t0, p0z = az + (bz - az) * t0;
         const p1x = ax + (bx - ax) * t1, p1z = az + (bz - az) * t1;
-        const y0 = getGroundHeight(p0x, p0z) + 0.055;
-        const y1 = getGroundHeight(p1x, p1z) + 0.055;
+        const y0 = isMainRiver
+          ? Math.max(
+              riverHeightFn(p0x, p0z),
+              riverHeightFn(p0x - nx * 0.85, p0z - nz * 0.85),
+              riverHeightFn(p0x + nx * 0.85, p0z + nz * 0.85)
+            )
+          : Math.max(
+              sampleBedMax(p0x, p0z, 1.35),
+              surfaceHeight ? surfaceHeight(p0x - nx, p0z - nz) : 0,
+              surfaceHeight ? surfaceHeight(p0x + nx, p0z + nz) : 0,
+              getGroundHeight(p0x, p0z),
+              getGroundHeight(p0x - nx, p0z - nz),
+              getGroundHeight(p0x + nx, p0z + nz)
+            ) + 0.24;
+        const y1 = isMainRiver
+          ? Math.max(
+              riverHeightFn(p1x, p1z),
+              riverHeightFn(p1x - nx * 0.85, p1z - nz * 0.85),
+              riverHeightFn(p1x + nx * 0.85, p1z + nz * 0.85)
+            )
+          : Math.max(
+              sampleBedMax(p1x, p1z, 1.35),
+              surfaceHeight ? surfaceHeight(p1x - nx, p1z - nz) : 0,
+              surfaceHeight ? surfaceHeight(p1x + nx, p1z + nz) : 0,
+              getGroundHeight(p1x, p1z),
+              getGroundHeight(p1x - nx, p1z - nz),
+              getGroundHeight(p1x + nx, p1z + nz)
+            ) + 0.24;
         const a = [p0x - nx, y0, p0z - nz];
         const b = [p0x + nx, y0, p0z + nz];
         const c = [p1x + nx, y1, p1z + nz];
         const d = [p1x - nx, y1, p1z - nz];
-        verts.push(...a, ...c, ...b, ...a, ...d, ...c);
+        // Upward (+Y) CCW winding: (b - a) x (c - a) = +2*(dx^2 + dz^2) along +Y!
+        verts.push(...a, ...b, ...c, ...a, ...c, ...d);
       }
     }
     const cg = new THREE.BufferGeometry();
@@ -418,7 +579,23 @@ export function buildSpatialMask(gisData, clearZones = []) {
     }
   };
 
-  for (const wt of gisData.waters || []) stampPoly(wt.outer, wt.holes, 8, 0.0);
+  for (const wt of gisData.waters || []) stampPoly(wt.outer, wt.holes, 8, 0.5);
+  // Stamp full-width Sho River main channel into bit 8 so terrain carves the main riverbed & cobblestone banks!
+  {
+    const { halfW, pts } = SHO_RIVER_CHANNEL;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const [ax, az] = pts[i], [bx, bz] = pts[i + 1];
+      const len = Math.hypot(bx - ax, bz - az) || 1;
+      const nx = (-(bz - az) / len) * (halfW + 0.45);
+      const nz = ((bx - ax) / len) * (halfW + 0.45);
+      stampPoly(
+        [[ax - nx, az - nz], [bx - nx, bz - nz], [bx + nx, bz + nz], [ax + nx, az + nz], [ax - nx, az - nz]],
+        [],
+        8,
+        0.2
+      );
+    }
+  }
   for (const b of gisData.buildings || []) stampPoly(b.outer, b.holes, 1, 0.35);
   for (const r of gisData.roads || []) stampPoly(r.outer, r.holes, 2, 0.25);
   for (const s of gisData.sidewalks || []) stampPoly(s.outer, s.holes, 4, 0.15);
@@ -468,37 +645,75 @@ export function buildShirakawagoTerrainAndWater(scene, gisData, spatialMask) {
   const group = new THREE.Group();
   group.name = 'ShirakawagoTerrainAndWater';
 
-  const groundGeo = new THREE.PlaneGeometry(mapW, mapD, 380, 320);
+  const columns = 380, rows = 320;
+  const groundGeo = new THREE.PlaneGeometry(mapW, mapD, columns, rows);
   groundGeo.rotateX(-Math.PI / 2);
   groundGeo.translate(centerX, 0, centerZ);
   const pos = groundGeo.attributes.position;
+  const sampleWaterBit = (sx, sz) => ((spatialMask.getFlags(sx, sz) & 8) !== 0 ? 1 : 0);
+  const isNearWaterBank = (sx, sz, r = 2.4) =>
+    sampleWaterBit(sx, sz) ||
+    sampleWaterBit(sx + r, sz) ||
+    sampleWaterBit(sx - r, sz) ||
+    sampleWaterBit(sx, sz + r) ||
+    sampleWaterBit(sx, sz - r) ||
+    sampleWaterBit(sx + r * 0.72, sz + r * 0.72) ||
+    sampleWaterBit(sx - r * 0.72, sz + r * 0.72) ||
+    sampleWaterBit(sx + r * 0.72, sz - r * 0.72) ||
+    sampleWaterBit(sx - r * 0.72, sz - r * 0.72);
+
   for (let i = 0; i < pos.count; i++) {
     const vx = pos.getX(i), vz = pos.getZ(i);
-    const f = spatialMask.getFlags(vx, vz);
-    const isWater = (f & 8) !== 0;
+    const cBit = sampleWaterBit(vx, vz);
+    const near1 = isNearWaterBank(vx, vz, 3.15);
+    const near2 = !near1 && isNearWaterBank(vx, vz, 5.6);
     const h = getRawGroundHeight(vx, vz);
-    // Carve Sho River & pond beds cleanly below the draped water surface!
-    pos.setY(i, isWater ? h - 0.85 : h);
+    const wLevel = getRiverWaterLevel(vx, vz);
+    if (cBit === 1) {
+      // Deeply carve Sho River, tributary streams & pond beds below the water surface!
+      pos.setY(i, Math.min(h - 0.75, wLevel - 1.55));
+    } else if (near1) {
+      // Guarantee every triangle vertex touching the water boundary sits strictly below water!
+      pos.setY(i, Math.min(h - 0.32, wLevel - 0.65));
+    } else if (near2) {
+      pos.setY(i, THREE.MathUtils.lerp(h, Math.min(h, wLevel - 0.42), 0.60));
+    } else {
+      pos.setY(i, h);
+    }
   }
 
   // Civil-engineered horizontal Ogimachi streets & Shiroyama Viewpoint switchbacks + cut-and-fill grading!
-  const isShoRiver = (x, z) => (spatialMask.getFlags(x, z) & 8) !== 0;
+  const isShoRiverMainGorge = (x, z) =>
+    x < -12 && z > -10 && z < 85 && (spatialMask.getFlags(x, z) & 8) !== 0;
   const isDeaiBashiOrRiver = (x, z) =>
-    (spatialMask.getFlags(x, z) & 8) !== 0 || (x > -37 && x < -17 && z > 30 && z < 35.5);
+    isShoRiverMainGorge(x, z) || (x > -38 && x < -16 && z > 28 && z < 37);
   activeRoadNetwork = prepareLevelRoadNetwork({
     gisData,
     getRawGroundHeight,
     bounds: bnds,
     waterLevel: -999,
     minFloorY: VALLEY_BASE_Y - 1.6,
-    skipRoadPredicate: isShoRiver,
+    skipRoadPredicate: isShoRiverMainGorge,
     skipSidewalkPredicate: isDeaiBashiOrRiver,
     roadLift: 0.16,
     sidewalkLift: 0.10,
   });
-  activeRoadNetwork.gradeTerrainGeometry(groundGeo, (vx, _vy, vz) => (spatialMask.getFlags(vx, vz) & 8) !== 0);
+  activeRoadNetwork.gradeTerrainGeometry(groundGeo, (vx, _vy, vz) => Boolean(isNearWaterBank(vx, vz, 3.25)));
   groundGeo.computeVertexNormals();
   const nonIdxGround = groundGeo;
+
+  function surfaceHeight(x, z) {
+    const gx = THREE.MathUtils.clamp(((x - bnds.minX) / mapW) * columns, 0, columns);
+    const gz = THREE.MathUtils.clamp(((z - bnds.minZ) / mapD) * rows, 0, rows);
+    const ix = Math.min(Math.floor(gx), columns - 1);
+    const iz = Math.min(Math.floor(gz), rows - 1);
+    const tx = gx - ix, tz = gz - iz;
+    const a = iz * (columns + 1) + ix;
+    const b = a + columns + 1;
+    const topRight = pos.getY(a + 1), bottomLeft = pos.getY(b);
+    if (tx + tz <= 1) return pos.getY(a) * (1 - tx - tz) + topRight * tx + bottomLeft * tz;
+    return pos.getY(b + 1) * (tx + tz - 1) + topRight * (1 - tz) + bottomLeft * (1 - tx);
+  }
 
   const shoreAndPaddyTex = createShoreAndPaddyTexture(spatialMask, bnds);
   const shoreBoundsVec = new THREE.Vector4(bnds.minX, bnds.maxX - bnds.minX, bnds.minZ, bnds.maxZ - bnds.minZ);
@@ -590,12 +805,9 @@ export function buildShirakawagoTerrainAndWater(scene, gisData, spatialMask) {
            demTint = mix(demTint, vec3(0.87, 0.93, 0.96), eMid);
            demTint = mix(demTint, vec3(0.82, 0.90, 0.98), eHigh);
 
-           // 3. Cobblestone Shogawa Riverbanks (0..5.2u smooth river-pebble & sand gradient!)
-           float cobbleBand = pow(1.0 - smoothstep(0.0, 5.2, inlandD + dryTooth * 1.1), 1.4);
-           float pebbleTex = _mn(xz * 2.6) * 0.5 + _mn(xz * 5.8 + vec2(3.1, 7.2)) * 0.5;
-           vec3 riverPebbleCol = mix(vec3(0.68, 0.66, 0.61), vec3(0.83, 0.79, 0.72), pebbleTex);
-           float shoreLush = 1.0 - smoothstep(2.0, 12.0, inlandD);
-           vec3 shoreTint = mix(vec3(1.0), vec3(0.92, 0.97, 0.94), shoreLush * 0.28);
+           // 3. Clean lush riverside meadow (no grey shadow on the land side — shoreline shadow lives on the water side in sapphire blue!)
+           float shoreLush = 1.0 - smoothstep(1.5, 10.0, inlandD);
+           vec3 shoreTint = mix(vec3(1.0), vec3(0.95, 1.02, 0.94), shoreLush * 0.24);
 
            // 4. Hand-drawn diagonal grass hatch strokes
            vec2 hatchUv = vec2(xz.x * 0.82 + xz.y * 0.57, -xz.x * 0.57 + xz.y * 0.82);
@@ -610,7 +822,6 @@ export function buildShirakawagoTerrainAndWater(scene, gisData, spatialMask) {
 
            vec3 finalMod = meadowTex * demTint * shoreTint;
            diffuseColor.rgb *= mix(finalMod, mix(vec3(0.85, 0.94, 1.08), finalMod, 0.55), uGNight * 0.55);
-           diffuseColor.rgb = mix(diffuseColor.rgb, riverPebbleCol * mix(1.0, 0.52, uGNight), cobbleBand * 0.68 * (1.0 - uGSeasons.w * 0.65));
            diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * hatchCol, dashLine * 0.42 * (1.0 - paddyZone * 0.8));
 
            // 5. Iconic Shirakawa-go Patchwork Terraced Rice Paddies (水田 / 稻田) in Flat Valley Floor!
@@ -707,10 +918,16 @@ export function buildShirakawagoTerrainAndWater(scene, gisData, spatialMask) {
     uShoreTex: { value: shoreAndPaddyTex },
     uShoreBounds: { value: shoreBoundsVec },
   };
-  const waterGeo = buildSlopedRiverAndCanalGeometry(gisData.waters, bnds);
+  const waterGeo = buildSlopedRiverAndCanalGeometry(gisData.waters, bnds, surfaceHeight);
   if (waterGeo) {
     const rawWaterMat = new THREE.MeshStandardMaterial({
-      color: '#54acc4', roughness: 0.82, metalness: 0.0, flatShading: false,
+      color: '#3ca4c0',
+      roughness: 0.76,
+      metalness: 0.0,
+      flatShading: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -4,
+      polygonOffsetUnits: -4,
     });
     rawWaterMat.onBeforeCompile = (shader) => {
       shader.uniforms.uWaterTime = waterUniforms.uTime;
@@ -745,6 +962,16 @@ export function buildShirakawagoTerrainAndWater(scene, gisData, spatialMask) {
              f = f * f * (3.0 - 2.0 * f);
              return mix(mix(_wh(i), _wh(i + vec2(1.0, 0.0)), f.x),
                         mix(_wh(i + vec2(0.0, 1.0)), _wh(i + vec2(1.0, 1.0)), f.x), f.y);
+           }
+           float _wfbm(vec2 p) {
+             float v = 0.0, a = 0.5;
+             mat2 rot = mat2(0.80, -0.60, 0.60, 0.80);
+             for (int i = 0; i < 3; i++) {
+               v += a * _wn(p);
+               p = rot * p * 2.03 + vec2(9.1, 5.4);
+               a *= 0.5;
+             }
+             return v;
            }`
         )
         .replace(
@@ -755,22 +982,48 @@ export function buildShirakawagoTerrainAndWater(scene, gisData, spatialMask) {
              vec2 wuv = vec2((wp.x - uWShoreBounds.x) / uWShoreBounds.y, (wp.y - uWShoreBounds.z) / uWShoreBounds.w);
              float rawShore = texture2D(uWShoreTex, clamp(wuv, 0.0, 1.0)).r * 28.0;
 
-             // Northward-rushing mountain stream flow along Sho River (-Z direction)
-             float flowT = uWaterTime * 1.45;
-             float n1 = _wn(vec2(wp.x * 0.45, wp.y * 0.24 + flowT));
-             float n2 = _wn(vec2(wp.x * 0.92 - 2.1, wp.y * 0.48 + flowT * 1.35));
-             float animShore = max(0.0, rawShore + (n1 - 0.5) * 1.8);
+             // 1. Xingping-grade Feathered Bathymetry (shallow turquoise -> vivid glacial deep channel!)
+             float flowT = uWaterTime * 1.15;
+             float dryGrain = (_wn(wp * 0.88) * 0.55 + _wn(wp * 2.4 + vec2(7.3, 3.1)) * 0.45) - 0.5;
+             float wobble = sin(wp.x * 0.09 + flowT * 0.78) * 0.42
+                          + cos(wp.y * 0.085 - flowT * 0.72) * 0.42
+                          + (_wn(wp * 0.11 + vec2(flowT * 0.10, -flowT * 0.09)) - 0.5) * 1.1
+                          + dryGrain * 1.2;
+             float animShore = max(0.0, rawShore + wobble);
 
-             float tMid = smoothstep(0.0, 5.2, animShore);
-             float tDeep = smoothstep(3.5, 11.5, animShore);
+             float tMid = max(0.75, smoothstep(0.0, 2.2, animShore));
+             float tDeep = max(0.45, smoothstep(1.2, 5.6, animShore));
              vec3 wCol = mix(uShoreCol, uShallow, tMid);
              wCol = mix(wCol, uDeep, tDeep);
 
-             // Crisp flowing white-water rapid streaks & sunlit mountain stream ripples
-             float streak = smoothstep(0.64, 0.92, sin(wp.x * 1.35 + n1 * 3.8) * 0.5 + 0.5) * smoothstep(0.42, 0.78, n2);
-             float bankFoam = smoothstep(2.4, 0.0, rawShore + (n2 - 0.5) * 1.1) * smoothstep(0.25, 0.75, n1);
-             float foamAmt = clamp(streak * 0.28 + bankFoam * 0.36, 0.0, 0.52) * (1.0 - uWaterNight * 0.45);
-             wCol = mix(wCol, uFoam, foamAmt);
+             // Water-side deep sapphire-blue shoreline shadow (靠近岸边水侧的宝蓝色暗影 — 比水深一些的宝蓝色!)
+             float coastVar = _wfbm(wp * 0.072) * 0.60 + _wn(wp * 0.19) * 0.40;
+             float bankShadowW = mix(1.8, 4.2, smoothstep(0.15, 0.85, coastVar));
+             float bankDist = max(0.0, rawShore + (_wn(wp * 0.28) - 0.5) * 0.35);
+             float bankWaterShade = pow(1.0 - smoothstep(0.0, bankShadowW, bankDist), 1.18) * smoothstep(0.02, 0.22, rawShore);
+             vec3 sapphireShadow = mix(uDeep * vec3(0.22, 0.40, 0.94), vec3(0.006, 0.052, 0.36), 0.58);
+             wCol = mix(wCol, sapphireShadow, bankWaterShade * 0.80 * (1.0 - uWaterNight * 0.28));
+
+             // Soft flowing river pigment wash
+             float wash = _wfbm(wp * 0.032 + vec2(flowT * 0.022, flowT * 0.035));
+             wCol *= mix(0.95, 1.05, smoothstep(0.28, 0.72, wash + dryGrain * 0.12));
+
+             // 2. Xingping-grade Dry-Brush Flowing Mountain River & Stream Ripples
+             vec2 bUv = vec2(wp.x * 0.92 + wp.y * 0.39, -wp.x * 0.39 + wp.y * 0.92);
+             float wWarp = (_wfbm(bUv * 0.065 + vec2(flowT * 0.06, flowT * 0.05)) - 0.5) * 2.4;
+             float tooth = smoothstep(0.22, 0.78, _wn(bUv * vec2(0.85, 2.6) + vec2(0.0, flowT * 0.18)));
+             vec2 sUv1 = vec2(bUv.x * 0.14 + flowT * 0.08, bUv.y * 0.56 + wWarp);
+             float dash1 = smoothstep(0.24, 0.66, _wn(vec2(sUv1.x * 0.84, floor(sUv1.y * 0.74) * 1.9 + sUv1.y * 0.25)));
+             float stroke1 = smoothstep(0.58, 0.90, sin(sUv1.y * 3.14159 + _wn(sUv1 * 1.3) * 2.3)) * dash1;
+             float envLight = smoothstep(0.22, 0.70, _wfbm(wp * 0.03 + vec2(flowT * 0.036, flowT * 0.028)));
+             float lightAmt = clamp(stroke1 * envLight * tooth, 0.0, 1.0);
+             wCol = mix(wCol, uFoam, lightAmt * 0.30 * (1.0 - uWaterNight * 0.38));
+
+             // 3. Delicate Offshore Lapping Ripples (preserve sapphire-blue shoreline shadow!)
+             float nFlow1 = _wn(wp * 0.38 + vec2(flowT * 0.22, flowT * 0.18));
+             float lap = sin(animShore * 1.75 - flowT * 1.95 + nFlow1 * 1.5);
+             float lapBand = smoothstep(0.60, 0.92, lap) * (1.0 - smoothstep(2.2, 8.5, animShore)) * smoothstep(1.6, 3.2, rawShore) * (0.45 + 0.55 * tooth);
+             wCol = mix(wCol, uFoam, clamp(lapBand * 0.16, 0.0, 0.26) * (1.0 - uWaterNight * 0.45));
 
              diffuseColor.rgb = wCol;
            }`

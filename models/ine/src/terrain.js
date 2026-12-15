@@ -730,10 +730,9 @@ export function buildIneTerrainAndWater(scene, gisData, spatialMask) {
            float rockBlend = slopeMask * 0.55 * (1.0 - uGWinter * 0.45);
            diffuseColor.rgb = mix(diffuseColor.rgb * forestMod, uGRockCol * mix(0.84, 1.08, nMid), rockBlend);
 
-           // Coastal stone/pebble embankment trim right at the waterline (0..2.2u inland)
-           float shoreBand = 1.0 - smoothstep(0.0, 2.2, inlandD);
-           vec3 stoneTrim = uGRockCol * vec3(0.76, 0.75, 0.72);
-           diffuseColor.rgb = mix(diffuseColor.rgb, stoneTrim, shoreBand * 0.68 * (1.0 - uGWinter * 0.35));
+           // Keep coastal land edge clean & lush (shoreline shadow lives on the water side in deep sapphire blue!)
+           float shoreBand = 1.0 - smoothstep(0.0, 2.6, inlandD);
+           diffuseColor.rgb *= mix(vec3(1.0), vec3(0.97, 1.02, 0.97), shoreBand * 0.20 * (1.0 - uGWinter * 0.45));
 
            // Tactile storybook paper grain
            float g1 = _mh(floor(xz * 2.0)) - 0.5;
@@ -875,62 +874,50 @@ export function buildIneTerrainAndWater(scene, gisData, spatialMask) {
            vec2 wuv = vec2((wp.x - uWShoreBounds.x) / uWShoreBounds.y, (wp.y - uWShoreBounds.z) / uWShoreBounds.w);
            float rawShore = texture2D(uWShoreTex, clamp(wuv, 0.0, 1.0)).r * 32.0;
 
-           // 1. Calm celadon-turquoise sheltered bay gradient
-           float wobble = sin(wp.x * 0.09 + uWaterTime * 0.72) * 0.38
-                        + cos(wp.y * 0.085 - uWaterTime * 0.64) * 0.38
-                        + (_wn(wp * 0.11 + vec2(uWaterTime * 0.09, -uWaterTime * 0.07)) - 0.5) * 0.95;
+           // 1. Xingping-grade Feathered Celadon-Turquoise Sheltered Bay Bathymetry
+           float dryGrain = (_wn(wp * 0.88) * 0.55 + _wn(wp * 2.4 + vec2(7.3, 3.1)) * 0.45) - 0.5;
+           float wobble = sin(wp.x * 0.09 + uWaterTime * 0.72) * 0.42
+                        + cos(wp.y * 0.085 - uWaterTime * 0.64) * 0.42
+                        + (_wn(wp * 0.11 + vec2(uWaterTime * 0.09, -uWaterTime * 0.07)) - 0.5) * 1.2
+                        + dryGrain * 1.5;
            float animShore = max(0.0, rawShore + wobble);
 
-           float tMid = smoothstep(0.0, 6.8, animShore);
-           float tDeep = smoothstep(5.5, 22.0, animShore);
-           vec3 wCol = mix(uShoreCol, uShallow, tMid);
-           wCol = mix(wCol, uDeep, tDeep);
+           float tDeep = smoothstep(4.5, 20.0, animShore);
+           float shoalGlow = smoothstep(3.0, 7.6, animShore) * (1.0 - smoothstep(7.6, 14.5, animShore));
+           vec3 wCol = mix(uShallow, uDeep, tDeep);
+           wCol = mix(wCol, uShoreCol, shoalGlow * 0.26);
 
-           float wash = _wfbm(wp * 0.025 + vec2(uWaterTime * 0.014, -uWaterTime * 0.011));
-           wCol *= mix(0.94, 1.05, smoothstep(0.25, 0.78, wash));
+           // 2. Water-side Deep Sapphire-Blue Shoreline Shadow (水侧宝蓝色暗影，比水更深邃的宝蓝，非灰色!)
+           float coastVar = _wfbm(wp * 0.072) * 0.60 + _wn(wp * 0.20) * 0.40;
+           float contactWidth = mix(2.6, 5.6, smoothstep(0.15, 0.85, coastVar));
+           float contactDist = max(0.0, rawShore + (_wn(wp * 0.30) - 0.5) * 0.38);
+           float contactShadow = pow(1.0 - smoothstep(0.0, contactWidth, contactDist), 1.15);
+           vec3 sapphireShadow = mix(uDeep * vec3(0.22, 0.40, 0.94), vec3(0.006, 0.052, 0.36), 0.58);
+           wCol = mix(wCol, sapphireShadow, contactShadow * 0.82 * (1.0 - uWaterNight * 0.28));
 
-           // 2. Serene sheltered-bay watercolor ripple strokes
+           float wash = _wfbm(wp * 0.026 + vec2(uWaterTime * 0.016, -uWaterTime * 0.012));
+           wCol *= mix(0.95, 1.05, smoothstep(0.26, 0.74, wash + dryGrain * 0.12));
+
+           // 3. Xingping-grade Dry-Brush Sheltered Bay Ripples
            vec2 bUv = vec2(wp.x * 0.95 + wp.y * 0.31, -wp.x * 0.31 + wp.y * 0.95);
-           float wWarp = (_wfbm(bUv * 0.06 + vec2(uWaterTime * 0.04, -uWaterTime * 0.025)) - 0.5) * 2.8;
-           float envLight = smoothstep(0.28, 0.72,
-             _wfbm(wp * 0.024 + vec2(uWaterTime * 0.028, -uWaterTime * 0.016))
-             + sin(uWaterTime * 0.42 + wp.x * 0.015 - wp.y * 0.012) * 0.15);
-           float envDark = smoothstep(0.26, 0.70,
-             _wfbm(wp * 0.028 + vec2(-uWaterTime * 0.022, uWaterTime * 0.020) + vec2(17.3, 4.8)));
-           float openMask = smoothstep(1.8, 6.8, rawShore);
+           float wWarp = (_wfbm(bUv * 0.06 + vec2(uWaterTime * 0.05, -uWaterTime * 0.03)) - 0.5) * 2.6;
+           float tooth = smoothstep(0.22, 0.78, _wn(bUv * vec2(0.78, 2.4) + vec2(uWaterTime * 0.10, 0.0)));
+           float openMask = smoothstep(1.4, 5.8, rawShore);
 
-           vec2 sUv1 = vec2(bUv.x * 0.11 + uWaterTime * 0.055, bUv.y * 0.54 + wWarp);
-           float dash1 = smoothstep(0.26, 0.68, _wn(vec2(sUv1.x * 0.85, floor(sUv1.y * 0.75) * 1.9 + sUv1.y * 0.25)));
-           float stroke1 = smoothstep(0.70, 0.96, sin(sUv1.y * 3.14159 + _wn(sUv1 * 1.3) * 2.2)) * dash1;
+           vec2 sUv1 = vec2(bUv.x * 0.11 + uWaterTime * 0.065, bUv.y * 0.50 + wWarp);
+           float dash1 = smoothstep(0.24, 0.66, _wn(vec2(sUv1.x * 0.84, floor(sUv1.y * 0.74) * 1.9 + sUv1.y * 0.25)));
+           float stroke1 = smoothstep(0.60, 0.92, sin(sUv1.y * 3.14159 + _wn(sUv1 * 1.3) * 2.3)) * dash1;
+           float envLight = smoothstep(0.24, 0.70, _wfbm(wp * 0.025 + vec2(uWaterTime * 0.032, -uWaterTime * 0.018)));
+           float lightAmt = clamp(stroke1 * envLight * tooth, 0.0, 1.0) * openMask;
+           wCol = mix(wCol, uFoam, lightAmt * 0.28 * (1.0 - uWaterNight * 0.42));
 
-           vec2 sUvD = vec2(bUv.x * 0.095 + uWaterTime * 0.036 + 7.4, bUv.y * 0.48 + wWarp * 0.8 + 1.3);
-           float dashD = smoothstep(0.26, 0.68, _wn(sUvD * vec2(0.75, 0.55)));
-           float strokeDark = smoothstep(0.64, 0.94, sin(sUvD.y * 3.14159 + _wn(sUvD * 1.2) * 2.4)) * dashD;
-
-           float lightAmt = clamp(stroke1 * envLight, 0.0, 1.0) * openMask;
-           float darkAmt  = clamp(strokeDark * envDark, 0.0, 1.0) * openMask;
-
-           vec3 deepInkCol = uDeep * vec3(0.68, 0.76, 0.84);
-           wCol = mix(wCol, deepInkCol, darkAmt * 0.34 * (1.0 - uWaterNight * 0.35));
-           wCol = mix(wCol, uFoam, lightAmt * 0.28 * (1.0 - uWaterNight * 0.55));
-
-           // 3. Wide feathered shoreline darkening & Funaya quay reflection depth
-           float coastVar = _wfbm(wp * 0.075) * 0.6 + _wn(wp * 0.20) * 0.4;
-           float contactWidth = mix(2.2, 5.2, smoothstep(0.15, 0.85, coastVar));
-           float contactDist = max(0.0, rawShore + (_wn(wp * 0.34) - 0.5) * 0.32);
-           float contactInner = 1.0 - smoothstep(0.0, contactWidth * 0.38, contactDist);
-           float contactOuter = 1.0 - smoothstep(0.0, contactWidth, contactDist);
-           float contactShadow = clamp(contactOuter * 0.58 + contactInner * 0.42, 0.0, 1.0);
-           wCol *= mix(vec3(1.0), vec3(0.32, 0.44, 0.50), contactShadow * (0.86 - uWaterNight * 0.32));
-
-           // 4. Gentle lapping bay edge highlight
-           float nFlow = _wn(wp * 0.40 + vec2(uWaterTime * 0.16, uWaterTime * 0.11));
-           float lap = sin(animShore * 1.65 - uWaterTime * 1.55 + nFlow * 1.25);
-           float lapBand = smoothstep(0.64, 0.96, lap)
-                         * (1.0 - smoothstep(2.2, 11.5, animShore))
-                         * smoothstep(1.2, 3.8, rawShore);
-           float foamAlpha = clamp(lapBand * 0.075, 0.0, 0.28) * (1.0 - uWaterNight * 0.55);
-           wCol = mix(wCol, uFoam, foamAlpha);
+           // 4. Delicate Offshore Lapping Edge Highlight (preserve deep sapphire-blue water-side shoreline shadow!)
+           float nFlow1 = _wn(wp * 0.38 + vec2(uWaterTime * 0.18, uWaterTime * 0.12));
+           float lap = sin(animShore * 1.65 - uWaterTime * 1.65 + nFlow1 * 1.35);
+           float lapBand = smoothstep(0.62, 0.94, lap)
+                         * (1.0 - smoothstep(2.8, 12.0, animShore))
+                         * smoothstep(2.4, 4.8, rawShore) * (0.45 + 0.55 * tooth);
+           wCol = mix(wCol, uFoam, clamp(lapBand * 0.16, 0.0, 0.26) * (1.0 - uWaterNight * 0.48));
 
            diffuseColor.rgb = wCol;
          }`
