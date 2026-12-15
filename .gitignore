@@ -1,3 +1,7 @@
 node_modules/
 dist/
 .DS_Store
+models/baoshan/public/audio/
+models/gasadalur/public/audio/
+models/misfat/public/audio/
+models/uummannaq/public/audio/

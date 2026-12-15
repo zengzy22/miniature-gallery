@@ -398,6 +398,66 @@ function buildLandmarkBeacons(locations, globeData) {
       const crest = new THREE.Mesh(new THREE.BoxGeometry(0.011, 0.005, 0.006), accentMat);
       crest.position.y = 0.025;
       model.add(pL, pR, beam, crest);
+    } else if (loc.slug === 'uummannaq') {
+      // Twin-lobed Heart Mountain + Greenlandic crimson cabin & ice spire
+      const gneissM = new THREE.MeshStandardMaterial({ color: '#8a7a72', roughness: 0.90, flatShading: true });
+      const iceM = new THREE.MeshStandardMaterial({ color: '#dff5ff', roughness: 0.80, flatShading: true });
+      const redCabinM = new THREE.MeshStandardMaterial({ color: '#c43e32', roughness: 0.86, flatShading: true });
+      const peakL = new THREE.Mesh(new THREE.ConeGeometry(0.009, 0.026, 5), gneissM);
+      peakL.position.set(-0.0045, 0.013, -0.002);
+      peakL.rotation.z = 0.14;
+      const peakR = new THREE.Mesh(new THREE.ConeGeometry(0.0085, 0.024, 5), gneissM);
+      peakR.position.set(0.0045, 0.012, -0.002);
+      peakR.rotation.z = -0.14;
+      const cabin = new THREE.Mesh(new THREE.BoxGeometry(0.007, 0.006, 0.006), redCabinM);
+      cabin.position.set(-0.003, 0.003, 0.006);
+      const berg = new THREE.Mesh(new THREE.ConeGeometry(0.005, 0.014, 4), iceM);
+      berg.position.set(0.006, 0.007, 0.006);
+      model.add(peakL, peakR, cabin, berg);
+    } else if (loc.slug === 'gasadalur') {
+      // Basalt sea cliff block + turquoise plunging Múlafossur waterfall + turf-roof cottage
+      const basaltM = new THREE.MeshStandardMaterial({ color: '#4c5258', roughness: 0.92, flatShading: true });
+      const turfM = new THREE.MeshStandardMaterial({ color: '#5b8f47', roughness: 0.88, flatShading: true });
+      const fallM = new THREE.MeshStandardMaterial({ color: '#b8f0f8', emissive: '#58b8d0', emissiveIntensity: 0.25, roughness: 0.75, flatShading: true });
+      const cliff = new THREE.Mesh(new THREE.BoxGeometry(0.020, 0.014, 0.016), basaltM);
+      cliff.position.y = 0.007;
+      const lawn = new THREE.Mesh(new THREE.BoxGeometry(0.020, 0.003, 0.016), turfM);
+      lawn.position.y = 0.015;
+      const fall = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.015, 0.002), fallM);
+      fall.position.set(0, 0.0075, 0.0085);
+      const roof = new THREE.Mesh(new THREE.ConeGeometry(0.006, 0.006, 4), accentMat);
+      roof.position.set(-0.004, 0.020, -0.002);
+      roof.rotation.y = Math.PI / 4;
+      model.add(cliff, lawn, fall, roof);
+    } else if (loc.slug === 'baoshan') {
+      // Giant Mushroom Rock Monolith + Naxi courtyard house crown
+      const rockM = new THREE.MeshStandardMaterial({ color: '#8c7e70', roughness: 0.91, flatShading: true });
+      const roofM = new THREE.MeshStandardMaterial({ color: '#4c545c', roughness: 0.88, flatShading: true });
+      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.0085, 0.014, 7), rockM);
+      stem.position.y = 0.007;
+      const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.0145, 0.0125, 0.005, 8), rockM);
+      cap.position.y = 0.016;
+      const house = new THREE.Mesh(new THREE.BoxGeometry(0.011, 0.006, 0.009), accentMat);
+      house.position.y = 0.021;
+      const naxiRoof = new THREE.Mesh(new THREE.ConeGeometry(0.010, 0.006, 4), roofM);
+      naxiRoof.position.y = 0.026;
+      naxiRoof.rotation.y = Math.PI / 4;
+      model.add(stem, cap, house, naxiRoof);
+    } else if (loc.slug === 'misfat') {
+      // Omani mudbrick watchtower (Hissen Al-Misfah) + emerald oasis date palm
+      const saroojM = new THREE.MeshStandardMaterial({ color: '#c68252', roughness: 0.90, flatShading: true });
+      const palmM = new THREE.MeshStandardMaterial({ color: '#3b7e3a', roughness: 0.86, flatShading: true });
+      const trunkM = new THREE.MeshStandardMaterial({ color: '#6e523b', roughness: 0.92, flatShading: true });
+      const tower = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.0075, 0.022, 8), saroojM);
+      tower.position.set(-0.004, 0.011, 0);
+      const house = new THREE.Mesh(new THREE.BoxGeometry(0.010, 0.013, 0.009), accentMat);
+      house.position.set(0.003, 0.0065, -0.003);
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.0014, 0.0018, 0.016, 5), trunkM);
+      trunk.position.set(0.006, 0.008, 0.005);
+      const crown = new THREE.Mesh(new THREE.DodecahedronGeometry(0.0055, 0), palmM);
+      crown.scale.set(1.2, 0.65, 1.2);
+      crown.position.set(0.006, 0.017, 0.005);
+      model.add(tower, house, trunk, crown);
     } else {
       // Miniature slender ivory Washington Monument obelisk
       const ivM = new THREE.MeshStandardMaterial({ color: '#ede7dc', roughness: 0.88, flatShading: true });

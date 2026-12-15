@@ -135,4 +135,52 @@ export const scenes = {
     },
     times: [[7.0, '晨'], [10.0, '午'], [18.1, '暮'], [21.2, '夜']],
   },
+  uummannaq: {
+    name: '乌马纳克',
+    title: 'UUMMANNAQ · GREENLAND',
+    cameras: {
+      overview: '乌马纳克全景',
+      heart: '心形山与极地峡湾',
+      church: '花岗岩教堂·草皮屋',
+      harbor: '皇家格陵兰港与冰山',
+      walker: '跟随皮卡丘',
+    },
+    times: [[7.0, '晨'], [11.0, '午'], [16.5, '暮'], [21.5, '夜']],
+  },
+  gasadalur: {
+    name: '加萨达鲁尔',
+    title: 'GÁSADALUR · FAROE ISLANDS',
+    cameras: {
+      overview: '米拉瀑布入海全景',
+      mulafossur: '海崖观景台机位',
+      village: '法罗草皮屋顶村落',
+      tindholmur: '廷德霍尔姆尖峰岛',
+      walker: '跟随皮卡丘',
+    },
+    times: [[7.0, '晨'], [11.0, '午'], [15.8, '暮'], [21.2, '夜']],
+  },
+  baoshan: {
+    name: '宝山石头城',
+    title: 'BAOSHAN STONE CITY · YUNNAN',
+    cameras: {
+      overview: '蘑菇巨石古寨全景',
+      monolith: '百户纳西石木院落',
+      taiziguan: '太子关北门与悬崖城垣',
+      terraces: '金沙江大峡谷与千亩梯田',
+      walker: '跟随皮卡丘',
+    },
+    times: [[7.0, '晨'], [10.5, '午'], [15.6, '暮'], [21.0, '夜']],
+  },
+  misfat: {
+    name: '米斯法特',
+    title: 'MISFAT AL ABRIYEEN · OMAN',
+    cameras: {
+      overview: '峡谷椰枣绿洲全景',
+      oldmisfah: '悬崖石砌泥砖古村',
+      castle: '米斯法特古堡望楼',
+      falaj: '法拉吉灌溉渠与阶梯椰林',
+      walker: '跟随皮卡丘',
+    },
+    times: [[7.0, '晨'], [11.0, '午'], [16.2, '暮'], [21.0, '夜']],
+  },
 };

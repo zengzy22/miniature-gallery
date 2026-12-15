@@ -92,6 +92,21 @@ export const locations = [
       '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 16c1.5-5.5 3.2-9 5.2-9s3.4 3.6 4.6 9"/><path d="M11 16c1.4-6.5 3.1-11 5.2-11s3.4 4.5 4.8 11"/><path d="M2.5 19c2.2 0 2.8-1 4.8-1s2.6 1 4.7 1 2.8-1 4.7-1 2.6 1 4.8 1"/></svg>',
   },
   {
+    slug: 'baoshan',
+    lat: 27.474,
+    lon: 100.431,
+    country: '中国',
+    province: '云南 · 丽江',
+    city: '云南 · 玉龙宝山',
+    shortName: '宝山石头城',
+    tagline: '金沙江峡谷，巨石台地上的百户纳西古寨',
+    desc: '百余户纳西族石木院落密布于突兀金沙江大峡谷的天然蘑菇状巨石台地之上，四周悬崖绝壁与千亩梯田层叠相依。',
+    color: '#b8764a',
+    // Baoshan Stone City: Mushroom rock monolith + Naxi roof & canyon river
+    iconSvg:
+      '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9.5 12 5l6 4.5"/><path d="M5 12h14l-2 4.5H7L5 12Z"/><path d="M8.5 16.5v2.5h7v-2.5"/><path d="M3 20.5c2.2 0 3-1 5-1s2.8 1 4 1 2.8-1 4-1 2.8 1 5 1"/></svg>',
+  },
+  {
     slug: 'ine',
     lat: 35.673,
     lon: 135.287,
@@ -165,6 +180,51 @@ export const locations = [
     // Santorini: Cycladic blue-domed chapel & cross
     iconSvg:
       '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v3M10.5 5.5h3"/><path d="M7 13a5 5 0 0 1 10 0"/><path d="M5.5 13h13v6.5h-13z"/><path d="M10.2 19.5V16a1.8 1.8 0 0 1 3.6 0v3.5"/></svg>',
+  },
+  {
+    slug: 'uummannaq',
+    lat: 70.686,
+    lon: -52.127,
+    country: '格陵兰',
+    province: '阿万纳塔',
+    city: '格陵兰 · 乌马纳克岛',
+    shortName: '乌马纳克',
+    tagline: '北极心形双峰、峡湾浮冰与彩色木屋',
+    desc: '北极圈以北五百公里的花岗岩孤岛，海拔 1170 米的心形山双峰高耸入云，红黄蓝绿木屋与古老草皮屋俯瞰巨型峡湾冰山。',
+    color: '#387ea8',
+    // Uummannaq: Twin-peaked Heart Mountain + iceberg & cabin
+    iconSvg:
+      '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 16 8.5 5.5 12 10l3.5-4.5L21 16"/><path d="M8 16v3.5h8V16"/><path d="M2.5 19.5h19"/></svg>',
+  },
+  {
+    slug: 'gasadalur',
+    lat: 62.110,
+    lon: -7.433,
+    country: '法罗群岛',
+    province: '沃格岛',
+    city: '沃格岛 · 加萨达鲁尔',
+    shortName: '加萨达鲁尔',
+    tagline: '玄武岩海崖、米拉入海瀑布与草皮屋顶',
+    desc: '群山环抱的北大西洋海崖孤村，米拉瀑布自百米玄武岩峭壁直坠入海，黑木草皮顶小屋、羊群与海雾静守天涯。',
+    color: '#3e8472',
+    // Gásadalur: Sea cliff + Múlafossur plunging waterfall + turf-roof cottage
+    iconSvg:
+      '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h11v8"/><path d="M6 12 9 8.5 12 12"/><path d="M14 12c2.2 0 3.5 2.5 3.8 8"/><path d="M17.5 13.5c1.5 1 2.2 3 2.5 6.5"/><path d="M3 20h18"/></svg>',
+  },
+  {
+    slug: 'misfat',
+    lat: 23.139,
+    lon: 57.310,
+    country: '阿曼',
+    province: '内地省 · 哈姆拉',
+    city: '哈贾尔山脉 · 米斯法特',
+    shortName: '米斯法特',
+    tagline: '荒漠峡谷、悬崖石砌泥砖房与法拉吉椰枣绿洲',
+    desc: '哈贾尔山脉赤褐峡谷峭壁上的三百年泥砖古村，清澈的法拉吉山泉水渠滋养着层层叠叠的阶梯椰枣、香蕉与石榴绿洲。',
+    color: '#c68252',
+    // Misfat Al Abriyeen: Crenellated Omani tower + date palm & falaj water
+    iconSvg:
+      '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 18V8h2v1.5h2V8h2v10"/><path d="M16 18V9"/><path d="M16 9c-2.5-2-4.5-1-5.5.5M16 9c2.5-2 4.5-1 5.5.5M16 9c0-3 2-4 3.5-3.5"/><path d="M3 20c2.2 0 3-1 5-1s2.8 1 4 1 2.8-1 4-1 2.8 1 5 1"/></svg>',
   },
 ].map((location) => ({ ...location, ...scenes[location.slug] }));
 

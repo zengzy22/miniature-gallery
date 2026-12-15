@@ -17,6 +17,10 @@ const models = [
   'ine',
   'xingping',
   'shirakawago',
+  'uummannaq',
+  'gasadalur',
+  'baoshan',
+  'misfat',
 ];
 
 function build(root, base, outDir) {
