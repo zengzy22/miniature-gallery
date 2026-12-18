@@ -6,7 +6,7 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="mobile-web-app-capable" content="yes" />
-    <meta name="theme-color" content="#c4e3f2" />
+    <meta name="theme-color" content="#8ba8bd" />
     <link rel="manifest" href="./manifest.webmanifest" />
     <title>Reine · 挪威罗弗敦群岛雷讷 3D 微缩景观</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -71,6 +71,14 @@
 
       <div id="settings-dropdown" class="dropdown-panel" role="menu" aria-label="视图与风格选项">
         <div class="dd-section">
+          <div class="dd-label">模型版本</div>
+          <div class="dd-grid-2">
+            <a class="dd-btn" data-version="simple" href="?version=simple">简色版</a>
+            <a class="dd-btn" data-version="studio" href="?version=studio">精绘版</a>
+          </div>
+        </div>
+        <div class="dd-divider"></div>
+        <div class="dd-section">
           <div class="dd-label">艺术风格</div>
           <div class="dd-grid-2">
             <button class="dd-btn" data-style="pastel" type="button">
@@ -93,6 +101,9 @@
             </button>
             <button class="dd-btn active" data-style="storybook_fine" type="button">
               <span class="swatch" style="background: #76cc68"></span>细笔绘本
+            </button>
+            <button class="dd-btn" data-style="nordic" type="button">
+              <span class="swatch" style="background:#677ea4"></span>峡湾水粉
             </button>
           </div>
         </div>
@@ -127,14 +138,14 @@
         <div class="dd-section">
           <div class="dd-label-row">
             <span class="dd-label">阴影深度</span>
-            <span id="shadow-readout" class="shadow-readout">62%</span>
+            <span id="shadow-readout" class="shadow-readout">72%</span>
           </div>
           <div class="dd-shadow-row" id="shadow-control" title="阴影深度调节">
             <svg class="shadow-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <circle cx="12" cy="12" r="9" />
               <path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor" stroke="none" />
             </svg>
-            <input id="shadow-slider" class="shadow-slider" type="range" min="0" max="1" step="0.01" value="0.62" aria-label="阴影深度" />
+            <input id="shadow-slider" class="shadow-slider" type="range" min="0" max="1" step="0.01" value="0.72" aria-label="阴影深度" />
           </div>
         </div>
 
@@ -148,6 +159,11 @@
             <button id="btn-bgm" class="dd-btn active" type="button" title="柔和背景音乐开关">背景音乐</button>
             <button id="btn-ambience" class="dd-btn active" type="button" title="极地山风峡湾环境声开关">环境声景</button>
           </div>
+        </div>
+        <div class="dd-section credits">
+          <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>
+          <span><a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a> · <a href="https://openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a></span>
+          <a href="https://registry.opendata.aws/terrain-tiles/" target="_blank" rel="noopener">Terrain Tiles on AWS</a>
         </div>
       </div>
     </div>

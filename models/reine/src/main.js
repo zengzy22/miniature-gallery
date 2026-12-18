@@ -1,3 +1,5 @@
+import { simple, bindEditions } from './edition.js';
+import {pigment,keyDirection} from './pigment.js';
 import { mountJourney, revealJourney, travel } from '../../../shared/journey.js';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -6,7 +8,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
-import { buildReineTerrainAndWater, buildSpatialMask, getGroundHeight } from './terrain.js';
+import { buildReineTerrainAndWater, buildSpatialMask } from './terrain.js';
 import { resolveReineAnchors, buildReineArchitecture } from './reine_architecture.js';
 import { buildVegetation } from './vegetation.js';
 import { buildPropsBoatsAndWalker } from './props.js';
@@ -14,7 +16,7 @@ import { buildDriftingClouds } from './clouds.js';
 import { createLandmarkLabels } from './labels.js';
 import { createTiltShiftShader } from './tiltshift.js';
 import { createGouachePostShader } from './gouache_pass.js';
-import { GOUACHE_UNIFORMS, buildBuildingContactAO } from './gouache_shader.js';
+import { GOUACHE_UNIFORMS } from './gouache_shader.js';
 import { createDioramaSoundscape } from './soundscape.js';
 import { setupMobileUX } from './mobile_ux.js';
 import { createAtmosphereController, STYLE_META, SEASON_META, formatClock } from './seasons.js';
@@ -26,20 +28,20 @@ const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'hi
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.toneMapping = THREE.AgXToneMapping;
-renderer.toneMappingExposure = 1.04;
+renderer.toneMappingExposure = 0.98;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 container.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color('#c4e3f2');
+scene.background = new THREE.Color('#8ba8bd');
 scene.fog = null;
 
 // Isometric-Default Free-Tilt Orthographic Camera (sized for Reine, Lofoten Fjord & 633m Peaks!)
 const ISO_FRUSTUM_HALF_H = 66;
 const ISO_DIST = 1120;
-const ISO_DIR = new THREE.Vector3(1, 0.92, 1).normalize();
+const ISO_DIR = new THREE.Vector3(.52, .99, 1).normalize();
 const ISO_OFFSET = ISO_DIR.clone().multiplyScalar(ISO_DIST);
 
 const initAspect = window.innerWidth / window.innerHeight;
@@ -65,26 +67,26 @@ controls.maxPolarAngle = Math.PI * 0.42;
 controls.screenSpacePanning = false;
 
 // Architectural Lighting Rig
-const sunLight = new THREE.DirectionalLight('#fff5e0', 2.65);
+const sunLight = new THREE.DirectionalLight('#fff0d6', 2.65);
 sunLight.position.set(160, 210, 110);
 sunLight.castShadow = true;
 sunLight.shadow.mapSize.set(2048, 2048);
 sunLight.shadow.camera.near = 20;
-sunLight.shadow.camera.far = 1600;
+sunLight.shadow.camera.far = 1100;
 const shadowBound = 275;
 sunLight.shadow.camera.left = -shadowBound;
 sunLight.shadow.camera.right = shadowBound;
 sunLight.shadow.camera.top = shadowBound;
 sunLight.shadow.camera.bottom = -shadowBound;
-sunLight.shadow.bias = -0.00024;
-sunLight.shadow.normalBias = 0.025;
-sunLight.shadow.radius = 1.05;
+sunLight.shadow.bias = -0.0001;
+sunLight.shadow.normalBias = 0.02;
+sunLight.shadow.radius = simple ? 1.25 : 1.75;
 scene.add(sunLight);
 scene.add(sunLight.target);
 
-const hemiLight = new THREE.HemisphereLight('#c4e0f8', '#526860', 0.94);
+const hemiLight = new THREE.HemisphereLight('#8cb4d9', '#2b3d38', 0.62);
 scene.add(hemiLight);
-const ambientLight = new THREE.AmbientLight('#c6ddf5', 0.28);
+const ambientLight = new THREE.AmbientLight('#7a9ec2', 0.16);
 scene.add(ambientLight);
 
 // 4x MSAA EffectComposer + Gouache + Optical Tilt-Shift Pipeline
@@ -125,21 +127,26 @@ composer.addPass(tiltShiftV);
 
 const atmosphere = createAtmosphereController('storybook_fine', 'spring', 10.0);
 
+import { loadSurvey, survey } from './survey.js';
+
 async function initWorld() {
+  await loadSurvey();
   const res = await fetch(`${import.meta.env.BASE_URL}reine_gis.json`);
   const gisData = await res.json();
 
+  gisData.meta.bounds=survey.bounds;
+  gisData.walks = [...survey.walks,...survey.bridges.map(b=>b.line)];
   const mapBounds = gisData.meta?.bounds || { minX: -566, maxX: 566, minZ: -466, maxZ: 466 };
   BOUNDARY_UNIFORMS.uMapBounds.value.set(mapBounds.minX, mapBounds.maxX, mapBounds.minZ, mapBounds.maxZ);
-  BOUNDARY_UNIFORMS.uEdgeFadeWidth.value = 56.0;
+  BOUNDARY_UNIFORMS.uEdgeFadeWidth.value = 25.0;
 
   const anchors = resolveReineAnchors(gisData);
   const spatialMask = buildSpatialMask(gisData, anchors.clearZones);
   const terrain = buildReineTerrainAndWater(scene, gisData, spatialMask);
-  buildBuildingContactAO(gisData, getGroundHeight);
   const architecture = buildReineArchitecture(scene, gisData, spatialMask, anchors);
   const vegetation = buildVegetation(scene, gisData, spatialMask, anchors);
   const props = buildPropsBoatsAndWalker(scene, gisData, spatialMask, anchors);
+  survey.bakeLights();
   const clouds = buildDriftingClouds(scene, mapBounds, 44);
   ensureSceneBoundaryFade(scene);
   // Keep Arctic clouds gliding majestically above Olstinden & Reinebringen peaks!
@@ -156,7 +163,7 @@ async function initWorld() {
 
   // Curated Reine, Lofoten Signature Camera Presets!
   const CAMERA_PRESETS = {
-    overview: makeIsoPreset(18, 12.0, -32, 0.50),
+    overview: makeIsoPreset(22, 14, -49, .46, new THREE.Vector3(.27,.87,1)),
     sakrisoy: makeIsoPreset(anchors.sakrisoy.x - 10, 4.0, anchors.sakrisoy.z - 2, 1.52),
     hamnoy: makeIsoPreset(
       (anchors.hamnoy.x + anchors.hamnoyBridge.x) * 0.5,
@@ -185,33 +192,39 @@ async function initWorld() {
       const saved = parseFloat(localStorage.getItem('miniature_shadow_depth'));
       if (Number.isFinite(saved)) return THREE.MathUtils.clamp(saved, 0, 1);
     } catch {}
-    return 0.62;
+    return 0.72;
   })();
 
   function applyAtmosphereState(state) {
+    pigment.value=THREE.MathUtils.lerp(Number(state.fromStyleKey==='nordic'), Number(state.toStyleKey==='nordic'),state.styleT);
+    const day = 1 - state.nightFactor;
+    const key = keyDirection.value.copy(state.sunPos);
+    key.y *= 1 - (simple ? 0.20 : 0.27) * day;
+    key.normalize();
     scene.background.copy(state.skyBg);
     BOUNDARY_UNIFORMS.uEdgeColor.value.copy(state.skyBg);
     mobileUX?.syncThemeColor(state.skyBg);
 
     sunLight.color.copy(state.sunColor);
-    const fillScale = THREE.MathUtils.lerp(1.14, 0.46, shadowDepth);
-    const sunBoost = THREE.MathUtils.lerp(0.90, 1.16, shadowDepth);
-    sunLight.intensity = state.sunIntensity * sunBoost;
-    sunLight.position.copy(state.sunPos).multiplyScalar(1.45).add(sunLight.target.position);
+    const fillScale = THREE.MathUtils.lerp(1.05, 0.26, shadowDepth);
+    const sunBoost = THREE.MathUtils.lerp(0.92, 1.15, shadowDepth);
+    sunLight.intensity = state.sunIntensity * sunBoost * (1.06 + (simple ? 0.08 : 0.16) * day);
+    sunLight.position.copy(key).setLength(500).add(sunLight.target.position);
 
     hemiLight.color.copy(state.hemiSky);
+    hemiLight.color.r *= 1 - .10 * day;
     hemiLight.groundColor.copy(state.hemiGround);
-    hemiLight.intensity = state.hemiIntensity * fillScale;
+    hemiLight.intensity = state.hemiIntensity * fillScale * (0.78 - .08 * day);
 
     ambientLight.color.copy(state.ambientColor);
-    ambientLight.intensity = state.ambientIntensity * fillScale;
-    renderer.toneMappingExposure = state.exposure;
+    ambientLight.intensity = state.ambientIntensity * fillScale * (0.62 - .08 * day);
+    renderer.toneMappingExposure = state.exposure * (0.98 - .05 * state.nightFactor);
 
     SNOW_UNIFORMS.uSnowAmount.value = state.weights[3];
     SNOW_UNIFORMS.uSnowColor.value.copy(state.snowTint);
     GOUACHE_UNIFORMS.uNightFactor.value = state.nightFactor;
     GOUACHE_UNIFORMS.uShadowDepth.value = shadowDepth;
-    const gStr = state.gouacheStrength ?? 1.0;
+    const gStr = simple ? 0 : (state.gouacheStrength ?? 1.0);
     GOUACHE_UNIFORMS.uGouacheStrength.value = gStr;
     GOUACHE_UNIFORMS.uChroma.value = state.chromaBoost ?? 1.05;
     GOUACHE_UNIFORMS.uBrushAmp.value = state.brushAmp ?? 1.0;
@@ -241,7 +254,7 @@ async function initWorld() {
       hasPrevWalker = false;
       const endTarget = props.walkerPosition.clone().add(new THREE.Vector3(0, 2.4, 0));
       const endPos = endTarget.clone().add(ISO_OFFSET);
-      const endZoom = 1.32;
+      const endZoom = 1.69;
       if (instant) {
         camera.position.copy(endPos);
         controls.target.copy(endTarget);
@@ -470,9 +483,9 @@ async function initWorld() {
     document.querySelectorAll('[data-season]').forEach((btn) => btn.classList.toggle('active', btn.dataset.season === seasonKey));
     syncTimeDisplay();
   }
-  const selectStyle = (k) => { if (atmosphere.setStyle(k)) updateStyleUI(k); };
-  const selectSeason = (k) => { if (atmosphere.setSeason(k)) updateSeasonUI(k); };
-  const setTimeHour = (h, instant = false) => { atmosphere.setHour(h, instant); syncTimeDisplay(); };
+  const selectStyle = (k) => { if (atmosphere.setStyle(k)) { updateStyleUI(k); applyAtmosphereState(atmosphere.state); } };
+  const selectSeason = (k) => { if (atmosphere.setSeason(k)) { updateSeasonUI(k); applyAtmosphereState(atmosphere.state); } };
+  const setTimeHour = (h, instant = false) => { atmosphere.setHour(h, instant); applyAtmosphereState(atmosphere.state); syncTimeDisplay(); };
 
   document.querySelectorAll('[data-style]').forEach((btn) => btn.addEventListener('click', () => selectStyle(btn.dataset.style)));
   document.querySelectorAll('[data-season]').forEach((btn) => btn.addEventListener('click', () => selectSeason(btn.dataset.season)));
@@ -487,7 +500,6 @@ async function initWorld() {
   timeSliderEl.addEventListener('input', () => {
     autoCycleTime = false; btnPlayTime.classList.remove('playing'); btnPlayTime.textContent = '▶';
     setTimeHour(parseFloat(timeSliderEl.value), true);
-    applyAtmosphereState(atmosphere.state);
   });
   document.querySelectorAll('.time-chip').forEach((chip) => {
     chip.addEventListener('click', () => {
@@ -527,6 +539,24 @@ async function initWorld() {
 
   updateStyleUI('storybook_fine');
   updateSeasonUI('spring');
+  const comparison = bindEditions(() => ({
+    camera: camera.position.toArray(), target: controls.target.toArray(), zoom: camera.zoom,
+    follow: activeCamMode === 'walker', style: atmosphere.activeStyle,
+    season: atmosphere.activeSeason, hour: atmosphere.hour,
+  }));
+  if (comparison) {
+    selectSeason(comparison.season);
+    selectStyle(comparison.style);
+    setTimeHour(comparison.hour, true);
+    if (!comparison.follow) {
+      setCameraMode('free', true);
+      camera.position.fromArray(comparison.camera);
+      controls.target.fromArray(comparison.target);
+      camera.zoom = comparison.zoom;
+      camera.updateProjectionMatrix();
+      controls.update();
+    }
+  }
 
   const timer = new THREE.Timer();
   timer.connect(document);
@@ -589,11 +619,18 @@ async function initWorld() {
     controls.target.z = THREE.MathUtils.clamp(controls.target.z, mapBounds.minZ + 18, mapBounds.maxZ - 18);
     controls.target.y = THREE.MathUtils.clamp(controls.target.y, 0.5, 68);
 
+    const extent = Math.min(460, Math.max(60, Math.ceil(118 / camera.zoom / 12)*12));
+    const sc = sunLight.shadow.camera;
+    if(sc.right !== extent){
+      sc.left=sc.bottom=-extent;
+      sc.right=sc.top=extent;
+      sc.updateProjectionMatrix();
+    }
     const snapX = Math.round(controls.target.x / 6) * 6;
     const snapZ = Math.round(controls.target.z / 6) * 6;
     if (sunLight.target.position.x !== snapX || sunLight.target.position.z !== snapZ) {
       sunLight.target.position.set(snapX, 0, snapZ);
-      sunLight.position.copy(atmosphere.state.sunPos).multiplyScalar(1.45).add(sunLight.target.position);
+      sunLight.position.copy(keyDirection.value).setLength(500).add(sunLight.target.position);
     }
 
     controls.update();
@@ -610,6 +647,7 @@ async function initWorld() {
   renderer.setAnimationLoop(animate);
 
   window.__REINE_DIORAMA__ = {
+    version: simple ? "simple" : "studio",
     selectStyle,
     selectSeason,
     setCameraMode,

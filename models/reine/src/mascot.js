@@ -416,51 +416,9 @@ export function createRandomMascotFleet({
         }
       : safeMap;
 
-  // --- Step A: Extract exact centerlines from GIS road & sidewalk ribbon polygons ---
-  function extractCenterline(ring) {
-    if (!ring || ring.length < 4) return [];
-    let n = ring.length;
-    const f = ring[0], l = ring[n - 1];
-    if (n > 3 && Math.hypot(f[0] - l[0], f[1] - l[1]) < 0.05) n--;
-    if (n < 4) return [];
-
-    // Symmetric ribbon pairing (matches fetch_osm_scene left + right.reverse() construction)
-    const half = Math.floor(n / 2);
-    const pts = [];
-    let widthSum = 0, widthCnt = 0;
-    for (let i = 0; i < half; i++) {
-      const a = ring[i];
-      const b = ring[n - 1 - i];
-      const d = Math.hypot(a[0] - b[0], a[1] - b[1]);
-      widthSum += d;
-      widthCnt++;
-      if (d < 10.5) {
-        pts.push([(a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5]);
-      }
-    }
-    if (pts.length >= 2 && widthCnt > 0 && widthSum / widthCnt < 9.5) {
-      return pts;
-    }
-
-    // Fallback for clipped / odd polygons: pair vertices on first half with closest on second half
-    const alt = [];
-    for (let i = 0; i < half; i++) {
-      const a = ring[i];
-      let bestD = 9.5, bestB = null;
-      for (let j = half; j < n; j++) {
-        const b = ring[j];
-        const d = Math.hypot(a[0] - b[0], a[1] - b[1]);
-        if (d < bestD) { bestD = d; bestB = b; }
-      }
-      if (bestB) alt.push([(a[0] + bestB[0]) * 0.5, (a[1] + bestB[1]) * 0.5]);
-    }
-    return alt.length >= 2 ? alt : [];
-  }
-
   function buildRoadGraph(activeBounds) {
-    const SNAP = 3.0;
+    const SNAP = .32;
     const CELL = 3.6;
-    const MAX_NODES = 6500;
     const nodes = [];
     const grid = new Map();
 
@@ -485,7 +443,6 @@ export function createRandomMascotFleet({
         }
       }
       if (bestId !== -1) return bestId;
-      if (nodes.length >= MAX_NODES) return -1;
       const id = nodes.length;
       nodes.push({ x, z, adj: [] });
       const k = cellKey(cx, cz);
@@ -510,7 +467,7 @@ export function createRandomMascotFleet({
           const p = nodes[prevId];
           const segLen = Math.hypot(x - p.x, z - p.z);
           if (segLen < 0.35) continue;
-          if (segLen > 38.0) { prevId = getOrAddNode(x, z); continue; }
+          if (segLen > 84.0) { prevId = getOrAddNode(x, z); continue; }
           if (segLen > 10.5) {
             const subs = Math.min(6, Math.ceil(segLen / 8.5));
             let cur = prevId;
@@ -534,23 +491,8 @@ export function createRandomMascotFleet({
       addPolyline(customNodes);
     }
 
-    const sources = [gisData?.sidewalks || [], gisData?.roads || []];
-    // For ultra-dense urban datasets (like DC with 17k road polygons), stride cleanly for instant boot
-    const totalPolys = sources[0].length + sources[1].length;
-    const stride = totalPolys > 7000 ? Math.ceil(totalPolys / 4500) : 1;
-    for (const list of sources) {
-      for (let idx = 0; idx < list.length; idx += stride) {
-        const poly = list[idx];
-        if (!poly?.outer) continue;
-        const cl = extractCenterline(poly.outer);
-        if (cl.length >= 2) addPolyline(cl);
-        if (nodes.length >= MAX_NODES) break;
-      }
-      if (nodes.length >= MAX_NODES) break;
-    }
-
-    // Pass 1: Stitch near-miss T-junctions & road-sidewalk intersections within 6.4u (never crossing buildings!)
-    const STITCH = 6.4;
+    for (const line of gisData.walks) addPolyline(line);
+    const STITCH = .82;
     for (let i = 0; i < nodes.length; i++) {
       const a = nodes[i];
       if (a.adj.length > 2) continue;
@@ -602,7 +544,7 @@ export function createRandomMascotFleet({
 
     let { compId, comps } = computeComponents();
     if (comps.length > 1) {
-      const BRIDGE_STITCH = 14.0;
+      const BRIDGE_STITCH = 1.05;
       const BRIDGE_CELL = Math.ceil(BRIDGE_STITCH / CELL);
       for (let i = 0; i < nodes.length; i++) {
         const a = nodes[i];
@@ -641,7 +583,7 @@ export function createRandomMascotFleet({
         for (const id of c) validNodes.push(id);
       }
     }
-    return { nodes, validNodes, mainComp: comps[0] || [] };
+    return { nodes, validNodes };
   }
 
   // Try roamBounds first; if too sparse (< 16 road nodes), automatically expand to full safeMap road network!
@@ -649,7 +591,7 @@ export function createRandomMascotFleet({
   if (graph.validNodes.length < 16) {
     graph = buildRoadGraph(safeMap);
   }
-  const { nodes, validNodes, mainComp } = graph;
+  const { nodes, validNodes } = graph;
 
   const pickNearestNode = (tx, tz, pool) => {
     const src = pool && pool.length ? pool : validNodes;
@@ -737,13 +679,13 @@ export function createRandomMascotFleet({
     });
   };
 
-  const spawnPool = mainComp.length >= 12 ? mainComp : validNodes;
+  // The longest component can be a summit path. Anchor the opening at the harbour.
 
   if (includeHero) {
     const heroRig = createSilkyPikachuMascot(furTimeUniform, walkPhaseUniform, { scale: heroScale, seed: seed + 1 });
     group.add(heroRig.root);
-    const heroNode = pickNearestNode(heroStart?.[0] ?? 0, heroStart?.[1] ?? 0, spawnPool);
-    spawnRoadAgent(heroRig, true, heroNode, 5.8);
+    const heroNode = pickNearestNode(heroStart?.[0] ?? 0, heroStart?.[1] ?? 0, validNodes);
+    spawnRoadAgent(heroRig, true, heroNode, 2.35);
   }
 
   // Spread Usagi companions across the ENTIRE road network via farthest-point sampling

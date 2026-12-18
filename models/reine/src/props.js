@@ -1,5 +1,7 @@
+import { simple } from './edition.js';
+import { survey, deckHeight } from './survey.js';
 import * as THREE from 'three';
-import { getGroundHeight, SEA_WATER_Y, sampleRawElevationM } from './terrain.js';
+import { getGroundHeight, SEA_WATER_Y } from './terrain.js';
 import { applyBoundaryFade } from './snow.js';
 import { createRandomMascotFleet } from './mascot.js';
 
@@ -14,64 +16,61 @@ function mulberry32(seed) {
   };
 }
 
-function createWarmGlowPoolTexture() {
-  const size = 256;
-  const canvas = document.createElement('canvas');
-  canvas.width = size; canvas.height = size;
-  const ctx = canvas.getContext('2d');
-  const grad = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
-  grad.addColorStop(0.0, 'rgba(255, 224, 156, 0.56)');
-  grad.addColorStop(0.22, 'rgba(255, 192, 108, 0.36)');
-  grad.addColorStop(0.48, 'rgba(248, 154, 68, 0.16)');
-  grad.addColorStop(0.76, 'rgba(232, 118, 42, 0.05)');
-  grad.addColorStop(1.0, 'rgba(225, 104, 32, 0.0)');
-  ctx.fillStyle = grad; ctx.fillRect(0, 0, size, size);
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
-}
-
 /**
  * Creates a classic Norwegian Lofoten 'Sjark' fishing trawler or small wooden rowboat!
  */
-function createNordicFishingBoat({ hullColor = '#284562', cabinColor = '#f4efe4', scale = 1.0, isTrawler = true }) {
+function createNordicFishingBoat({
+  hullColor = '#284562',
+  cabinColor = '#f4efe4',
+  scale = 1.0,
+  isTrawler = true,
+}) {
   const boat = new THREE.Group();
 
   const hullMat = applyBoundaryFade(
-    new THREE.MeshStandardMaterial({ color: hullColor, roughness: 0.72, metalness: 0.05, flatShading: true })
+    new THREE.MeshStandardMaterial({ color: hullColor, roughness: 0.72, metalness: 0.05, flatShading: true }),
   );
   const deckMat = applyBoundaryFade(
-    new THREE.MeshStandardMaterial({ color: '#c8b496', roughness: 0.88, metalness: 0.0, flatShading: true })
+    new THREE.MeshStandardMaterial({ color: '#c8b496', roughness: 0.88, metalness: 0.0, flatShading: true }),
   );
   const cabinMat = applyBoundaryFade(
-    new THREE.MeshStandardMaterial({ color: cabinColor, roughness: 0.82, metalness: 0.0, flatShading: true })
+    new THREE.MeshStandardMaterial({ color: cabinColor, roughness: 0.82, metalness: 0.0, flatShading: true }),
   );
   const trimMat = applyBoundaryFade(
-    new THREE.MeshStandardMaterial({ color: '#b84237', roughness: 0.80, metalness: 0.0 })
+    new THREE.MeshStandardMaterial({ color: '#b84237', roughness: 0.8, metalness: 0.0 }),
   );
 
   // Tapered Nordic boat hull
   const hullLen = isTrawler ? 3.2 : 1.95;
   const hullWid = isTrawler ? 1.15 : 0.76;
   const hullH = isTrawler ? 0.56 : 0.34;
-  const hull = new THREE.Mesh(new THREE.BoxGeometry(hullWid, hullH, hullLen * 0.72), hullMat);
-  hull.position.y = hullH * 0.32;
+  const section = new THREE.Shape();
+  const w = hullWid * 0.5,
+    l = hullLen * 0.5;
+  section.moveTo(-w, l * 0.88);
+  section.lineTo(-w, -l * 0.36);
+  section.quadraticCurveTo(-w, -l * 0.8, 0, -l * 1.15);
+  section.quadraticCurveTo(w, -l * 0.8, w, -l * 0.36);
+  section.lineTo(w, l * 0.88);
+  section.closePath();
+  const shell = new THREE.ExtrudeGeometry(section, {
+    depth: hullH,
+    bevelThickness: 0.03,
+    bevelSize: 0.025,
+    bevelSegments: 1,
+    curveSegments: 3,
+  });
+  shell.rotateX(-Math.PI / 2);
+  const hull = new THREE.Mesh(shell, hullMat);
+  hull.position.y = -hullH * 0.32;
   hull.castShadow = true;
   boat.add(hull);
-
-  // Pointed bow prow
-  const bow = new THREE.Mesh(new THREE.ConeGeometry(hullWid * 0.64, hullLen * 0.44, 4), hullMat);
-  bow.rotation.x = Math.PI * 0.5;
-  bow.rotation.y = Math.PI * 0.25;
-  bow.scale.set(1.0, 1.0, hullH / (hullWid * 0.9));
-  bow.position.set(0, hullH * 0.36, hullLen * 0.52);
-  boat.add(bow);
-
-  // Deck plank surface
-  const deck = new THREE.Mesh(new THREE.BoxGeometry(hullWid * 0.88, 0.08, hullLen * 0.68), deckMat);
-  deck.position.y = hullH * 0.62;
+  const deckGeo = new THREE.ShapeGeometry(section, 3);
+  deckGeo.rotateX(-Math.PI / 2);
+  const deck = new THREE.Mesh(deckGeo, deckMat);
+  deck.scale.set(0.82, 1, 0.91);
+  deck.position.y = hullH * 0.68 + 0.035;
   boat.add(deck);
-
   let lanternMat = null;
   if (isTrawler) {
     // Classic Sjark wheelhouse cabin
@@ -95,7 +94,10 @@ function createNordicFishingBoat({ hullColor = '#284562', cabinColor = '#f4efe4'
     lamp.position.set(0, hullH * 0.65 + 2.25, -0.55);
     boat.add(lamp);
 
-    const win = new THREE.Mesh(new THREE.BoxGeometry(hullWid * 0.80, 0.28, 0.72), lanternMat);
+    const win = new THREE.Mesh(
+      new THREE.BoxGeometry(hullWid * 0.8, 0.28, 0.72),
+      new THREE.MeshStandardMaterial({ color: 0x364554 }),
+    );
     win.position.set(0, hullH * 0.65 + 0.58, 0.34);
     boat.add(win);
   }
@@ -119,32 +121,94 @@ export function buildPropsBoatsAndWalker(scene, gisData, spatialMask, anchors) {
   // =========================================================================
   const trawlerLoops = [
     {
-      pts: [[-20, -36], [16, -56], [46, -60], [66, -34], [36, -24], [-4, -18]],
-      speed: 0.020, hull: '#264663', scale: 1.05,
+      pts: [
+        [-20, -36],
+        [16, -56],
+        [46, -60],
+        [66, -34],
+        [36, -24],
+        [-4, -18],
+      ],
+      speed: 0.02,
+      hull: '#264663',
+      scale: 1.05,
     },
     {
-      pts: [[18, 24], [46, 10], [74, 26], [58, 62], [24, 58], [10, 38]],
-      speed: 0.018, hull: '#b53f34', scale: 1.0,
+      pts: [
+        [18, 24],
+        [46, 10],
+        [74, 26],
+        [58, 62],
+        [24, 58],
+        [10, 38],
+      ],
+      speed: 0.018,
+      hull: '#b53f34',
+      scale: 1.0,
     },
     {
-      pts: [[105, 55], [165, 20], [210, -28], [218, 46], [158, 108], [92, 98]],
-      speed: 0.015, hull: '#2f525a', scale: 1.15,
+      pts: [
+        [105, 55],
+        [165, 20],
+        [210, -28],
+        [218, 46],
+        [158, 108],
+        [92, 98],
+      ],
+      speed: 0.015,
+      hull: '#2f525a',
+      scale: 1.15,
     },
     {
-      pts: [[4, -182], [86, -186], [136, -166], [104, -156], [36, -168], [-22, -172]],
-      speed: 0.017, hull: '#304a6e', scale: 1.05,
+      pts: [
+        [4, -182],
+        [86, -186],
+        [136, -166],
+        [104, -156],
+        [36, -168],
+        [-22, -172],
+      ],
+      speed: 0.017,
+      hull: '#304a6e',
+      scale: 1.05,
     },
   ];
 
-  const wakeMat = new THREE.MeshBasicMaterial({
-    color: '#e8f6fc',
-    transparent: true,
-    opacity: 0.28,
-    depthWrite: false,
-  });
-  const wakeGeo = new THREE.ConeGeometry(0.9, 5.2, 4);
+  const wakeMat = simple
+    ? new THREE.MeshBasicMaterial({
+        color: '#e8f6fc',
+        transparent: true,
+        opacity: 0.28,
+        depthWrite: false,
+      })
+    : new THREE.ShaderMaterial({
+        uniforms: { clock: { value: 0 }, day: { value: 1 } },
+        transparent: true,
+        depthWrite: false,
+        vertexShader: `
+      varying vec2 lane;
+      void main(){
+        lane=uv;
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+      }`,
+        fragmentShader: `
+      uniform float clock,day;
+      varying vec2 lane;
+      void main(){
+        float trail=lane.y;
+        float along=trail*33.-clock*5.7;
+        float x=lane.x-.5+.012*sin(1.26*along);
+        float arm=abs(x)-(.082+.34*trail);
+        float edge=1.-smoothstep(.0,.043+fwidth(x),abs(arm+.014*sin(along+x*15.)));
+        float centre=exp(-abs(x)*13.)*(1.-trail);
+        float foam=(.43*edge+.76*centre)*(.66+.34*sin(along+x*7.));
+        gl_FragColor=vec4(.84,.95,1.,day*foam*(1.-smoothstep(.04,.99,trail)));
+        #include <colorspace_fragment>
+      }`,
+      });
+  const wakeGeo = simple ? new THREE.ConeGeometry(0.9, 5.2, 4) : new THREE.PlaneGeometry(2.54, 6.7);
   wakeGeo.rotateX(-Math.PI * 0.5);
-  wakeGeo.scale(1, 0.05, 1);
+  if (simple) wakeGeo.scale(1, 0.05, 1);
 
   const activeBoats = [];
   for (let i = 0; i < trawlerLoops.length; i++) {
@@ -152,8 +216,10 @@ export function buildPropsBoatsAndWalker(scene, gisData, spatialMask, anchors) {
     const curve = new THREE.CatmullRomCurve3(
       spec.pts.map(([x, z]) => new THREE.Vector3(x, SEA_WATER_Y + 0.06, z)),
       true,
-      'centripetal'
+      'centripetal',
     );
+    // Reject a route if the swept hull leaves navigable water.
+    if (curve.getSpacedPoints(320).some((p) => survey.distance(p.x, p.z) > -2.7)) continue;
     const { root, lanternMat } = createNordicFishingBoat({
       hullColor: spec.hull,
       cabinColor: '#f4efe4',
@@ -162,24 +228,60 @@ export function buildPropsBoatsAndWalker(scene, gisData, spatialMask, anchors) {
     });
     const wake = new THREE.Mesh(wakeGeo, wakeMat);
     wake.position.set(0, 0.04, -3.6);
-    root.add(wake);
+    if (simple) root.add(wake);
+    else {
+      // Keep foam level on the water even while the hull is rolling.
+      wake.scale.setScalar(spec.scale);
+      group.add(wake);
+    }
     group.add(root);
-    activeBoats.push({ root, lanternMat, curve, speed: spec.speed, phase: rand() });
+    activeBoats.push({ root, wake, lanternMat, curve, speed: spec.speed, phase: rand() });
   }
 
   // =========================================================================
   // 2. MOORED HARBOR BOATS & WOODEN SKIFFS (Verified Open-Water Spots Near Piers!)
   // =========================================================================
   const harborHubs = [
-    { x: -16, z: 14, r: 22, count: 5 },   // Reine Inner Harbor
-    { x: -50, z: -8, r: 16, count: 3 },   // Reine North Rorbu Cove
-    { x: 118, z: -86, r: 16, count: 4 },  // Sakrisøy Cove
+    { x: -16, z: 14, r: 22, count: 5 }, // Reine Inner Harbor
+    { x: -50, z: -8, r: 16, count: 3 }, // Reine North Rorbu Cove
+    { x: 118, z: -86, r: 16, count: 4 }, // Sakrisøy Cove
     { x: 242, z: -188, r: 16, count: 3 }, // Hamnøy Bridge Cove
-    { x: 64, z: -108, r: 16, count: 2 },  // Olenilsøya Cove
+    { x: 64, z: -108, r: 16, count: 2 }, // Olenilsøya Cove
   ];
 
   const mooredBoats = [];
-  const hullPalettes = ['#b84237', '#264663', '#f2ede2', '#d89f38', '#3c625e'];
+  for (const [[x, z], [u, v]] of survey.piers) {
+    if (x < -61 || x > -55 || z < 14 || z > 22) continue;
+    const yaw = Math.atan2(u - x, v - z);
+    const berths =
+      x < -57
+        ? [
+            [0.31, 1, false, '#ca5938'],
+            [0.69, 1, true, '#f1dcaa'],
+            [0.54, -1, true, '#892e27'],
+          ]
+        : [
+            [0.37, -1, false, '#e3bb68'],
+            [0.66, 1, true, '#f5efdc'],
+            [0.77, -1, false, '#405c76'],
+          ];
+    for (const [t, side, isTrawler, hullColor] of berths) {
+      const bx = x + (u - x) * t + Math.cos(yaw) * side * 0.97,
+        bz = z + (v - z) * t - Math.sin(yaw) * side * 0.97;
+      const { root, lanternMat } = createNordicFishingBoat({ hullColor, isTrawler, scale: 0.79 + rand() * 0.11 });
+      root.position.set(bx, 0.05, bz);
+      group.add(root);
+      mooredBoats.push({
+        root,
+        lanternMat,
+        x: bx,
+        z: bz,
+        baseYaw: yaw + (side > 0 ? 0 : Math.PI),
+        phase: rand() * 6.28,
+      });
+    }
+  }
+  const hullPalettes = simple ? ['#b64636', '#ece1cf'] : ['#b84237', '#264663', '#f2ede2', '#d89f38', '#3c625e'];
   for (const hub of harborHubs) {
     let placed = 0;
     for (let tries = 0; tries < 180 && placed < hub.count; tries++) {
@@ -188,14 +290,16 @@ export function buildPropsBoatsAndWalker(scene, gisData, spatialMask, anchors) {
       const bx = hub.x + Math.cos(a) * r;
       const bz = hub.z + Math.sin(a) * r;
       // Ensure strictly in open water (elev <= 0.06m) and not colliding with another moored boat
-      if (sampleRawElevationM(bx, bz) > 0.06) continue;
+      if ((bx > 0 && bz > -10 && bz < 10) || survey.distance(bx, bz) > -3 || deckHeight(bx, bz, 4) !== null)
+        continue;
+      if (survey.piers.some((line) => line.some(([x, z]) => Math.hypot(x - bx, z - bz) < 2.35))) continue;
       if (mooredBoats.some((m) => Math.hypot(m.x - bx, m.z - bz) < 4.5)) continue;
 
       const isTrawler = rand() < 0.45;
       const { root, lanternMat } = createNordicFishingBoat({
         hullColor: hullPalettes[Math.floor(rand() * hullPalettes.length)],
         cabinColor: '#f5efe4',
-        scale: isTrawler ? 0.88 + rand() * 0.20 : 0.92 + rand() * 0.25,
+        scale: isTrawler ? 0.88 + rand() * 0.2 : 0.92 + rand() * 0.25,
         isTrawler,
       });
       const baseYaw = rand() * Math.PI * 2;
@@ -218,83 +322,50 @@ export function buildPropsBoatsAndWalker(scene, gisData, spatialMask, anchors) {
     lampSpots.push({ x, y: gy, z });
   };
 
+  for (const [x, z] of [
+    [-58.4, 15.19],
+    [-53.94, 21.96],
+    [-16.6, 11.85],
+    [-4.3, 9.5],
+    [8.1, 12.5],
+    [15.2, 2.5],
+  ])
+    pushLamp(x, z);
   // Place warm lanterns along Reine village, Sakrisøy, Olenilsøya & Hamnøy roads
-  for (const r of gisData.roads || []) {
-    const ring = r.outer;
-    if (!ring || ring.length < 3) continue;
-    const step = Math.max(2, Math.floor(ring.length / 4));
-    for (let i = 0; i < ring.length && lampSpots.length < 88; i += step) {
-      const [rx, rz] = ring[i];
-      if (rx < bnds.minX + 20 || rx > bnds.maxX - 20 || rz < bnds.minZ + 20 || rz > bnds.maxZ - 20) continue;
-      if (sampleRawElevationM(rx, rz) > 0.65 && sampleRawElevationM(rx, rz) < 35) {
-        pushLamp(rx, rz);
+  for (const line of survey.walks) {
+    for (let i = 1; i < line.length && lampSpots.length < 122; i += 3) {
+      const [x, z] = line[i],
+        dx = x - line[i - 1][0],
+        dz = z - line[i - 1][1],
+        l = Math.hypot(dx, dz);
+      if (l < 0.1 || x < -150 || x > 300 || z < -250 || z > 130) continue;
+      const px = x - (dz * 1.24) / l,
+        pz = z + (dx * 1.24) / l;
+      if (!survey.developed(px, pz) && getGroundHeight(px, pz) < 6) pushLamp(px, pz);
+    }
+  }
+  for (const br of survey.bridges)
+    if (br.length > 24) {
+      for (const t of [0.22, 0.5, 0.78]) {
+        const p = br.point(t),
+          d = br.point(t + 0.01).sub(p);
+        d.y = 0;
+        d.normalize();
+        pushLamp(p.x + d.z * 0.91, p.z - d.x * 0.91, p.y + 0.1);
       }
     }
-  }
-  // Add glowing deck lamps along Sakrisøy & Hamnøy bridges (aligned to updated bridge endpoints!)
-  for (const [sx, sz, ex, ez, peakY] of [
-    [55.2, -124.8, 97.8, -117.8, 4.1],
-    [213.8, -180.9, 260.4, -181.1, 4.5],
-  ]) {
-    for (const t of [0.22, 0.50, 0.78]) {
-      const lx = THREE.MathUtils.lerp(sx, ex, t);
-      const lz = THREE.MathUtils.lerp(sz, ez, t);
-      const ly = Math.max(SEA_WATER_Y + 0.65, getGroundHeight(sx, sz)) + Math.sin(t * Math.PI) * peakY + 0.30;
-      pushLamp(lx, lz, ly);
-    }
-  }
+  for (const [x, z] of survey.blocks) survey.illuminate(x, z, 6.6, 103);
+  for (const p of lampSpots) survey.illuminate(p.x, p.z, 5, 194);
 
-  // Warm golden cabin window light-spill pools around Reine, Sakrisøy, Olenilsøya & Hamnøy rorbuer at night!
-  const cabinSpills = [];
-  for (const b of gisData.buildings || []) {
-    if (!Number.isFinite(b.cx) || !Number.isFinite(b.cz)) continue;
-    if (cabinSpills.length >= 260) break;
-    if (cabinSpills.some((s) => (s.x - b.cx) * (s.x - b.cx) + (s.z - b.cz) * (s.z - b.cz) < 16)) continue;
-    cabinSpills.push({ x: b.cx, z: b.cz, scale: Math.min(1.5, 0.85 + Math.sqrt(Math.max(2, b.area || 6)) * 0.14) });
-  }
-  const spillGeo = new THREE.PlaneGeometry(10.5, 10.5);
-  spillGeo.rotateX(-Math.PI / 2);
-  const spillMat = new THREE.MeshBasicMaterial({
-    map: createWarmGlowPoolTexture(),
-    transparent: true,
-    opacity: 0.0,
-    blending: THREE.AdditiveBlending,
-    depthWrite: false,
-  });
-  const spillInst = new THREE.InstancedMesh(spillGeo, spillMat, Math.max(1, cabinSpills.length));
-  const spillDummy = new THREE.Object3D();
-  for (let i = 0; i < cabinSpills.length; i++) {
-    const s = cabinSpills[i];
-    const gy = Math.max(SEA_WATER_Y + 0.16, getGroundHeight(s.x, s.z) + 0.18);
-    spillDummy.position.set(s.x, gy, s.z);
-    spillDummy.rotation.set(0, 0, 0);
-    spillDummy.scale.set(s.scale, 1, s.scale);
-    spillDummy.updateMatrix();
-    spillInst.setMatrixAt(i, spillDummy.matrix);
-  }
-  spillInst.instanceMatrix.needsUpdate = true;
-  if (cabinSpills.length > 0) group.add(spillInst);
-
-  const poleGeo = new THREE.CylinderGeometry(0.045, 0.06, 1.95, 5);
-  poleGeo.translate(0, 0.97, 0);
+  const poleGeo = new THREE.CylinderGeometry(0.034, 0.045, 1.27, 5);
+  poleGeo.translate(0, 0.63, 0);
   const poleMat = applyBoundaryFade(
-    new THREE.MeshStandardMaterial({ color: '#3b424a', roughness: 0.78, metalness: 0.35 })
+    new THREE.MeshStandardMaterial({ color: '#3b424a', roughness: 0.78, metalness: 0.35 }),
   );
-  const bulbGeo = new THREE.SphereGeometry(0.16, 8, 6);
+  const bulbGeo = new THREE.SphereGeometry(0.112, 8, 6);
   const bulbMat = new THREE.MeshBasicMaterial({ color: '#ffda88' });
-  const poolGeo = new THREE.PlaneGeometry(7.2, 7.2);
-  poolGeo.rotateX(-Math.PI / 2);
-  const poolMat = new THREE.MeshBasicMaterial({
-    map: createWarmGlowPoolTexture(),
-    transparent: true,
-    opacity: 0.0,
-    blending: THREE.AdditiveBlending,
-    depthWrite: false,
-  });
-
   const poleInst = new THREE.InstancedMesh(poleGeo, poleMat, Math.max(1, lampSpots.length));
   const bulbInst = new THREE.InstancedMesh(bulbGeo, bulbMat, Math.max(1, lampSpots.length));
-  const poolInst = new THREE.InstancedMesh(poolGeo, poolMat, Math.max(1, lampSpots.length));
   const dummy = new THREE.Object3D();
 
   for (let i = 0; i < lampSpots.length; i++) {
@@ -305,75 +376,22 @@ export function buildPropsBoatsAndWalker(scene, gisData, spatialMask, anchors) {
     dummy.updateMatrix();
     poleInst.setMatrixAt(i, dummy.matrix);
 
-    dummy.position.set(p.x, p.y + 1.98, p.z);
+    dummy.position.set(p.x, p.y + 1.29, p.z);
     dummy.updateMatrix();
     bulbInst.setMatrixAt(i, dummy.matrix);
-
-    dummy.position.set(p.x, p.y + 0.16, p.z);
-    dummy.updateMatrix();
-    poolInst.setMatrixAt(i, dummy.matrix);
   }
   poleInst.instanceMatrix.needsUpdate = true;
   bulbInst.instanceMatrix.needsUpdate = true;
-  poolInst.instanceMatrix.needsUpdate = true;
-  group.add(poleInst, bulbInst, poolInst);
+  group.add(poleInst, bulbInst);
 
   // =========================================================================
   // 4. HERO GOLDEN PIKACHU + 10 CREAM-WHITE USAGI BUNNIES FLEET!
   // =========================================================================
-  // Collect verified walkable coastal village nodes across Reine promontory, Sakrisøy & Olenilsøya
-  const walkableNodes = [];
-  for (const list of [gisData.sidewalks || [], gisData.roads || []]) {
-    for (const poly of list) {
-      const ring = poly.outer;
-      if (!ring || ring.length < 3) continue;
-      for (let i = 0; i < ring.length; i += Math.max(1, Math.floor(ring.length / 3))) {
-        const [x, z] = ring[i];
-        // Keep mascots on Reine village promontory, Olenilsøya & Sakrisøy low walkable lanes
-        if (x < -150 || x > 148 || z < -145 || z > 155) continue;
-        const elevM = sampleRawElevationM(x, z);
-        if (elevM < 0.85 || elevM > 32) continue;
-        const f = spatialMask.getFlags(x, z);
-        if ((f & (1 | 8)) === 0) walkableNodes.push([x, z]);
-      }
-    }
-  }
-
-  // Choose hero Pikachu start right on Reine village harbor waterfront near Reine Kirke!
-  let heroStart = [-44.5, 28.5];
-  if (walkableNodes.length > 0) {
-    let bestD = Infinity;
-    for (const pt of walkableNodes) {
-      const d = Math.hypot(pt[0] - -44.5, pt[1] - 28.5);
-      if (d < bestD) { bestD = d; heroStart = pt; }
-    }
-  }
+  // The navigation graph and bridge elevations use the rendered road survey.
+  const heroStart = [-40.95, 27.51];
 
   // Bridge-aware walkable surface height so Pikachu & Usagi roam smoothly over ALL E10 fjord bridges & island roads!
-  const reineBridges = [
-    { start: [-142.0, -68.8], end: [-122.0, -75.6], peakY: 2.6 },
-    { start: [-136.5, 0.6], end: [-127.6, -3.3], peakY: 1.4 },
-    { start: [55.2, -124.8], end: [97.8, -117.8], peakY: 4.1 },
-    { start: [135.8, -109.8], end: [145.0, -106.4], peakY: 1.35 },
-    { start: [213.8, -180.9], end: [260.4, -181.1], peakY: 4.5 },
-  ];
-  const getWalkHeight = (x, z) => {
-    let y = Math.max(SEA_WATER_Y + 0.36, getGroundHeight(x, z));
-    for (const br of reineBridges) {
-      const sx = br.start[0], sz = br.start[1], ex = br.end[0], ez = br.end[1];
-      const dx = ex - sx, dz = ez - sz;
-      const lenSq = dx * dx + dz * dz;
-      const t = THREE.MathUtils.clamp(((x - sx) * dx + (z - sz) * dz) / lenSq, 0, 1);
-      const qx = sx + t * dx, qz = sz + t * dz;
-      if ((x - qx) * (x - qx) + (z - qz) * (z - qz) < 4.5 * 4.5) {
-        const sY = Math.max(SEA_WATER_Y + 0.46, getGroundHeight(sx, sz) + 0.16);
-        const eY = Math.max(SEA_WATER_Y + 0.46, getGroundHeight(ex, ez) + 0.16);
-        const deckY = THREE.MathUtils.lerp(sY, eY, t) + Math.sin(t * Math.PI) * br.peakY + 0.10;
-        if (deckY > y) y = deckY;
-      }
-    }
-    return y;
-  };
+  const getWalkHeight = (x, z) => deckHeight(x, z) ?? getGroundHeight(x, z);
 
   const mascotFleet = createRandomMascotFleet({
     group,
@@ -382,16 +400,49 @@ export function buildPropsBoatsAndWalker(scene, gisData, spatialMask, anchors) {
     getGroundHeight: getWalkHeight,
     heroStart,
     usagiCount: 12,
-    heroScale: 2.35,
-    usagiScaleRange: [1.60, 1.95],
+    heroScale: 1.06,
+    usagiScaleRange: [0.88, 1.12],
     seed: 20266793,
     yOffset: 0.08,
     includeHero: true,
   });
 
+  // Broken, warm reflections beneath moored and moving mast lights.
+  // Small instanced planes limit shading to the patch of water under a boat.
+  const lamps = [...activeBoats, ...mooredBoats].filter((b) => b.lanternMat);
+  const glimmer = new THREE.ShaderMaterial({
+    uniforms: { phase: { value: 0 }, night: { value: 0 } },
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    vertexShader: `
+      varying vec2 local;
+      void main(){
+        local=uv-.5;
+        gl_Position=projectionMatrix*viewMatrix*modelMatrix*instanceMatrix*vec4(position,1.);
+      }`,
+    fragmentShader: `
+      varying vec2 local;
+      uniform float phase,night;
+      void main(){
+        vec2 p=local;
+        p.x+=.11*sin(phase*1.2+p.y*39.)+.07*sin(phase*2.+p.y*26.);
+        float fleck=smoothstep(.18,.93,sin(p.y*75.+phase*1.9+.7*sin(p.x*10.)));
+        float falloff=max(0.,1.-dot(p,p)*4.);
+        gl_FragColor=vec4(1.,.49,.11,night*falloff*falloff*(.05+.49*fleck));
+      }`,
+  });
+  const reflections = new THREE.InstancedMesh(
+    new THREE.PlaneGeometry(1.42, 3.35).rotateX(-Math.PI / 2),
+    glimmer,
+    lamps.length,
+  );
+  reflections.frustumCulled = false;
+  group.add(reflections);
+  const transform = new THREE.Matrix4();
   scene.add(group);
 
-  const bulbDayCol = new THREE.Color('#c8d4de');
+  const bulbDayCol = new THREE.Color('#c8beaa');
   const bulbNightCol = new THREE.Color('#ffda82');
   const boatPos = new THREE.Vector3();
   const boatAhead = new THREE.Vector3();
@@ -412,27 +463,55 @@ export function buildPropsBoatsAndWalker(scene, gisData, spatialMask, anchors) {
         b.root.position.set(
           boatPos.x,
           SEA_WATER_Y + 0.06 + Math.sin(elapsed * 2.1 + b.phase * 10) * 0.06,
-          boatPos.z
+          boatPos.z,
         );
         b.root.rotation.y = Math.atan2(boatAhead.x - boatPos.x, boatAhead.z - boatPos.z);
         b.root.rotation.z = Math.sin(elapsed * 1.7 + b.phase * 8) * 0.04;
+        if (!simple) {
+          const offset = 4.01 * b.root.scale.x;
+          const yaw = b.root.rotation.y;
+          b.wake.rotation.y = yaw;
+          b.wake.position.set(
+            boatPos.x - offset * Math.sin(yaw),
+            SEA_WATER_Y + 0.016,
+            boatPos.z - offset * Math.cos(yaw),
+          );
+        }
         if (b.lanternMat) b.lanternMat.opacity = THREE.MathUtils.smoothstep(night, 0.25, 0.72) * 0.95;
       }
 
       // Gentle harbor swell bobbing on moored boats
       for (const m of mooredBoats) {
-        m.root.position.y = SEA_WATER_Y + 0.05 + Math.sin(elapsed * 1.8 + m.phase) * 0.05;
+        m.root.position.y = SEA_WATER_Y + 0.05 + Math.sin(elapsed * 1.8 + m.phase) * 0.023;
         m.root.rotation.z = Math.sin(elapsed * 1.4 + m.phase) * 0.045;
-        m.root.rotation.y = m.baseYaw + Math.sin(elapsed * 0.6 + m.phase) * 0.05;
-        if (m.lanternMat) m.lanternMat.opacity = THREE.MathUtils.smoothstep(night, 0.30, 0.75) * 0.85;
+        m.root.rotation.y = m.baseYaw + Math.sin(elapsed * 0.6 + m.phase) * 0.023;
+        if (m.lanternMat) m.lanternMat.opacity = THREE.MathUtils.smoothstep(night, 0.3, 0.75) * 0.85;
       }
 
+      reflections.visible = night > 0.18;
+      if (reflections.visible) {
+        glimmer.uniforms.phase.value = elapsed;
+        glimmer.uniforms.night.value = THREE.MathUtils.smoothstep(night, 0.2, 0.85);
+        lamps.forEach(({ root }, i) => {
+          const p = root.position;
+          reflections.setMatrixAt(
+            i,
+            transform.makeTranslation(
+              p.x - 0.54 * Math.sin(root.rotation.y),
+              0.018,
+              p.z - 0.54 * Math.cos(root.rotation.y),
+            ),
+          );
+        });
+        reflections.instanceMatrix.needsUpdate = true;
+      }
       // Coastal lantern glow & warm rorbuer cabin light pools at dusk & night
       bulbMat.color.copy(bulbDayCol).lerp(bulbNightCol, THREE.MathUtils.clamp(night * 1.3, 0, 1));
-      poolMat.opacity = THREE.MathUtils.smoothstep(night, 0.18, 0.72) * 0.85;
-      spillMat.opacity = THREE.MathUtils.smoothstep(night, 0.16, 0.68) * 0.76;
-      spillInst.visible = night > 0.05;
-      wakeMat.opacity = 0.28 * (1 - night * 0.55);
+      if (simple) wakeMat.opacity = 0.28 * (1 - night * 0.55);
+      else {
+        wakeMat.uniforms.clock.value = elapsed;
+        wakeMat.uniforms.day.value = 1 - night * 0.87;
+      }
 
       // Update Hero Golden Pikachu & 10 Usagi companions
       mascotFleet.update(dt, elapsed, night);

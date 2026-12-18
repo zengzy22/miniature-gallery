@@ -1,3 +1,4 @@
+import { simple } from './edition.js';
 import * as THREE from 'three';
 import { GOUACHE_UNIFORMS, GOUACHE_GLSL_HELPERS } from './gouache_shader.js';
 
@@ -48,10 +49,6 @@ export function applyBoundaryFade(material) {
     shader.uniforms.uGBrushAmp = GOUACHE_UNIFORMS.uBrushAmp;
     shader.uniforms.uGNightFactor = GOUACHE_UNIFORMS.uNightFactor;
     shader.uniforms.uGShadowDepth = GOUACHE_UNIFORMS.uShadowDepth;
-    shader.uniforms.uGBldgAOTex = GOUACHE_UNIFORMS.uBldgAOTex;
-    shader.uniforms.uGBldgBounds = GOUACHE_UNIFORMS.uBldgAOBounds;
-    shader.uniforms.uGBldgElev = GOUACHE_UNIFORMS.uBldgAOElev;
-    shader.uniforms.uGBldgAOEnabled = GOUACHE_UNIFORMS.uBldgAOEnabled;
 
     shader.vertexShader = shader.vertexShader
       .replace(
@@ -200,7 +197,7 @@ export function applySnowCoating(material, options = {}) {
         `#include <color_fragment>
          if (uSnowAmount > 0.002) {
            float upMask = smoothstep(uSnowThreshold, uSnowThreshold + 0.34, vSnowWorldNormal.y);
-           float drift = _snowNoise(vSnowWorldPos.xz * 0.19) * 0.55 + _snowNoise(vSnowWorldPos.xz * 0.62) * 0.45;
+           float drift = ${simple ? '0.5' : '_snowNoise(vSnowWorldPos.xz * 0.19) * 0.55 + _snowNoise(vSnowWorldPos.xz * 0.62) * 0.45'};
 
            float snowMask = upMask * uSnowCoverage;
 
@@ -248,6 +245,23 @@ export function applySnowCoating(material, options = {}) {
 export function attachTerrainMistSkirt(terrainMesh, bottomY = -150) {
   if (!terrainMesh || !terrainMesh.geometry || terrainMesh.userData?.hasMistSkirt) return null;
   const geo = terrainMesh.geometry;
+  if(geo.index && geo.attributes.site){
+    const p=geo.attributes.position, index=geo.index.array, edges=[];
+    for(let k=0;k<index.length;k+=3)for(let j=0;j<3;j++){
+      const a=index[k+j],b=index[k+(j+1)%3];
+      const x=p.getX(a),u=p.getX(b),z=p.getZ(a),v=p.getZ(b);
+      if(!((x===u&&Math.abs(x)===566)||(z===v&&(z===466||z===-560))))continue;
+      edges.push(x,p.getY(a),z,u,p.getY(b),v,x,-1,z, u,p.getY(b),v,u,-1,v,x,-1,z);
+    }
+    const sides=new THREE.BufferGeometry();
+    sides.setAttribute('position',new THREE.Float32BufferAttribute(edges,3));
+    const mat=new THREE.MeshBasicMaterial({color:BOUNDARY_UNIFORMS.uEdgeColor.value,side:THREE.DoubleSide});
+    mat.color=BOUNDARY_UNIFORMS.uEdgeColor.value;
+    const base=new THREE.Mesh(sides,mat);
+    base.userData.skipBoundaryFade=terrainMesh.userData.hasMistSkirt=true;
+    terrainMesh.add(base);
+    return base;
+  }
   const params = geo.parameters;
   if (!params || !params.widthSegments || !params.heightSegments) return null;
   const segX = params.widthSegments;
@@ -337,7 +351,7 @@ export function ensureSceneBoundaryFade(root) {
     }
     // Detect high-res PlaneGeometry terrain sheet and seal its underside & perimeter!
     const gp = obj.geometry?.parameters;
-    if (obj.isMesh && !obj.isInstancedMesh && gp && gp.widthSegments >= 90 && gp.heightSegments >= 70 && (gp.width >= 250 || gp.height >= 250)) {
+    if (obj.geometry?.attributes?.site || (obj.isMesh && !obj.isInstancedMesh && gp && gp.widthSegments >= 90 && gp.heightSegments >= 70 && (gp.width >= 250 || gp.height >= 250))) {
       terrainCandidates.push(obj);
     }
   });

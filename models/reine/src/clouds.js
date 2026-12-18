@@ -93,7 +93,7 @@ export function buildDriftingClouds(scene, bounds = null, baseAlt = 88) {
   for (let i = 0; i < CLOUD_COUNT; i++) {
     const cg = new THREE.Group();
     const puffCount = 5 + Math.floor(rand() * 4);
-    const scaleBase = 3.8 + rand() * 4.4;
+    const scaleBase = 2.7 + rand() * 3.6;
 
     for (let p = 0; p < puffCount; p++) {
       const puff = new THREE.Mesh(puffGeo, cloudMat);
@@ -157,7 +157,7 @@ export function buildDriftingClouds(scene, bounds = null, baseAlt = 88) {
         .lerp(nightUnder, night * 0.90);
 
       // High-transparency silky cloud mist!
-      cloudUniforms.uOpacity.value = Math.max(0.16, 0.34 + winter * 0.08 - night * 0.14);
+      cloudUniforms.uOpacity.value = Math.max(0.10, 0.20 + winter * 0.08 - night * 0.14);
       cloudMat.opacity = cloudUniforms.uOpacity.value;
 
       for (const c of clouds) {

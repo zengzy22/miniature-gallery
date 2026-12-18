@@ -235,7 +235,7 @@ export function pushHistoricDormers(obb, topY, roofH, dormerBucket, count = 3) {
  * 6. Airy Matte Daytime Glass + Per-Room Warm Night Glow Window Material!
  */
 export function createAiryNightWindowMaterial(nightGlowUniform, duskTintUniform, cacheKey = 'diorama-windows-v1') {
-  const winMat = new THREE.MeshStandardMaterial({ color: '#788b9d', roughness: 0.84, metalness: 0.0, emissive: '#000000' });
+  const winMat = new THREE.MeshStandardMaterial({ color: '#1b2d3c', roughness: 0.22, metalness: 0.14, emissive: '#000000' });
   winMat.onBeforeCompile = (shader) => {
     shader.uniforms.uNightGlow = nightGlowUniform;
     shader.uniforms.uDuskTint = duskTintUniform;
@@ -247,12 +247,12 @@ export function createAiryNightWindowMaterial(nightGlowUniform, duskTintUniform,
       .replace(
         '#include <emissivemap_fragment>',
         `#include <emissivemap_fragment>
-         totalEmissiveRadiance += vec3(0.085, 0.105, 0.125) * (1.0 - uDuskTint);
+         totalEmissiveRadiance += vec3(0.016, 0.022, 0.027) * (1.0 - uDuskTint);
          float litAmt = vRoomData.x * uNightGlow;
          if (litAmt > 0.01) {
-           vec3 warmGold = mix(vec3(1.0, 0.74, 0.32), vec3(1.0, 0.92, 0.68), vRoomData.y);
+           vec3 warmGold = mix(vec3(1.0, 0.36, 0.07), vec3(1.0, 0.66, 0.22), vRoomData.y);
            diffuseColor.rgb = mix(diffuseColor.rgb, warmGold, clamp(litAmt * 0.92, 0.0, 1.0));
-           totalEmissiveRadiance += warmGold * litAmt * 3.4;
+           totalEmissiveRadiance += warmGold * litAmt * 1.95;
          }`
       );
   };

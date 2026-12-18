@@ -8,6 +8,7 @@ import * as THREE from 'three';
  */
 
 export const STYLE_META = {
+  nordic: { id:'nordic', name:'峡湾水粉', enTitle:'REINE · GOUACHE', enSub:'峡湾水粉', swatch:'#677ea4', bodyClass:'style-nordic' },
   pastel: {
     id: 'pastel',
     name: '纪念碑谷柔彩',
@@ -120,91 +121,91 @@ const PAINTERLY_BASE = {
   brushAmp: 0.0,
   edgeShift: 0.0,
   edgeFreq: 1.0,
-  exposureMul: 1.05,
-  cliffDark: C('#5c6b78'),
-  cliffMid: C('#788794'),
-  cliffRidge: C('#99a7b2'),
-  buildingWall: C('#ebe4d8'),
-  buildingRoof: C('#3f4752'),
-  buildingAccent: C('#b84237'),
-  curbColor: C('#dfd8cc'),
-  roadColor: C('#7a8189'),
-  bridgeDeck: C('#dad7d0'),
-  trunkColor: C('#7a6a5e'),
-  snowTint: C('#f6fbff'),
-  daySkyTint: C('#cfeaf2'),
+  exposureMul: 1.0,
+  cliffDark: C('#2c3644'),
+  cliffMid: C('#4b5766'),
+  cliffRidge: C('#737e8a'),
+  buildingWall: C('#e8decb'),
+  buildingRoof: C('#252d38'),
+  buildingAccent: C('#a62c22'),
+  curbColor: C('#c7bba6'),
+  roadColor: C('#4c535c'),
+  bridgeDeck: C('#c8c1b4'),
+  trunkColor: C('#57483c'),
+  snowTint: C('#e9f2fb'),
+  daySkyTint: C('#8ba8bd'),
   trees: {
     birch: {
-      spring: ['#7cc05b', '#91cc67', '#68b251', '#a2d874', '#5ba247'],
-      summer: ['#5fa84d', '#74b95a', '#4f9943', '#84c465', '#468c3c'],
-      autumn: ['#ebaf44', '#e07b3c', '#f5cb58', '#d46c38', '#cf9c46'],
-      winter: ['#d8e6f2', '#e6f0f8', '#c8d9e8', '#eff6fc', '#bacfe2'],
+      spring: ['#397536', '#4c883b', '#2b6130', '#60963f', '#23522c'],
+      summer: ['#275c2e', '#366f35', '#1d4c27', '#487f3a', '#173f22'],
+      autumn: ['#cf7620', '#b54122', '#dda02c', '#98331e', '#bd6422'],
+      winter: ['#bdd0e2', '#d2e1ee', '#a9bfd4', '#e1ecf6', '#97b0c8'],
     },
     heather: {
-      spring: ['#7ec05a', '#92cb68', '#6cb250', '#87c462'],
-      summer: ['#5fa84d', '#72b658', '#4f9943', '#7ec060'],
-      autumn: ['#c27942', '#b35c3e', '#d69948', '#9c6844'],
-      winter: ['#dce7f0', '#e9f1f7', '#cfdce8', '#f2f7fb'],
+      spring: ['#376736', '#49773b', '#2b5730', '#5a7339'],
+      summer: ['#24562c', '#346834', '#1c4726', '#447638'],
+      autumn: ['#a65928', '#8f3f26', '#c27b2c', '#7c4c2a'],
+      winter: ['#c6d6e6', '#d9e5f0', '#b3c5d8', '#e6eff7'],
     },
     evergreen: {
-      spring: ['#3d7d5e', '#498b6a', '#326d51'],
-      summer: ['#347456', '#408262', '#2b654a'],
-      autumn: ['#4c6758', '#597464', '#415b4d'],
-      winter: ['#5a7e92', '#688ca0', '#4d7084'],
+      spring: ['#194635', '#235440', '#13372a'],
+      summer: ['#143d2d', '#1e4b38', '#0f3023'],
+      autumn: ['#244236', '#2f4e40', '#1b352b'],
+      winter: ['#365669', '#426478', '#2a4758'],
     },
   },
   seasons: {
     spring: {
-      skyBg: C('#c5e7e2'),
-      grassLight: C('#99cf68'),
-      grassMid: C('#86c05b'),
-      grassDark: C('#72ae50'),
-      pathColor: C('#ebe2cf'),
-      waterShore: C('#8ee0dc'),
-      waterShallow: C('#46bcd0'),
-      waterDeep: C('#2388ac'),
-      waterFoam: C('#f9fffd'),
-      particleColor: C('#e8f4fa'),
-      particleAlpha: 0.34,
+      skyBg: C('#8ba8bd'),
+      grassLight: C('#6b883c'),
+      grassMid: C('#3c6d39'),
+      grassDark: C('#244b31'),
+      pathColor: C('#b8aa90'),
+      waterShore: C('#2e8599'),
+      waterShallow: C('#206284'),
+      waterDeep: C('#153d61'),
+      waterFoam: C('#d8eef5'),
+      particleColor: C('#dceaf4'),
+      particleAlpha: 0.24,
     },
     summer: {
-      skyBg: C('#bce4e4'),
-      grassLight: C('#83c258'),
-      grassMid: C('#70b24d'),
-      grassDark: C('#5d9f43'),
-      pathColor: C('#efe6d5'),
-      waterShore: C('#86ded8'),
-      waterShallow: C('#3eb5ca'),
-      waterDeep: C('#1d80a4'),
-      waterFoam: C('#fbfffe'),
-      particleColor: C('#fff6d6'),
-      particleAlpha: 0.22,
+      skyBg: C('#7fa1ba'),
+      grassLight: C('#577e38'),
+      grassMid: C('#2f6133'),
+      grassDark: C('#1d422b'),
+      pathColor: C('#bfa989'),
+      waterShore: C('#2b899e'),
+      waterShallow: C('#1c648a'),
+      waterDeep: C('#12395c'),
+      waterFoam: C('#dcf0f6'),
+      particleColor: C('#f7e8be'),
+      particleAlpha: 0.16,
     },
     autumn: {
-      skyBg: C('#d7d2c6'),
-      grassLight: C('#c79f58'),
-      grassMid: C('#b38749'),
-      grassDark: C('#946c3e'),
-      pathColor: C('#d9cfc0'),
-      waterShore: C('#94c2ca'),
-      waterShallow: C('#508ca6'),
-      waterDeep: C('#2a587a'),
-      waterFoam: C('#f4f2ec'),
-      particleColor: C('#eda246'),
-      particleAlpha: 0.72,
+      skyBg: C('#a89e8e'),
+      grassLight: C('#bc8136'),
+      grassMid: C('#915c2b'),
+      grassDark: C('#684224'),
+      pathColor: C('#b3a28a'),
+      waterShore: C('#3f7887'),
+      waterShallow: C('#265573'),
+      waterDeep: C('#163654'),
+      waterFoam: C('#e4e0d8'),
+      particleColor: C('#e08a2f'),
+      particleAlpha: 0.65,
     },
     winter: {
-      skyBg: C('#c4daf0'),
-      grassLight: C('#f8fcff'),
-      grassMid: C('#ebf3fa'),
-      grassDark: C('#dae6f2'),
-      pathColor: C('#edf3f9'),
-      waterShore: C('#aed5ea'),
-      waterShallow: C('#5c96bd'),
-      waterDeep: C('#2b5882'),
-      waterFoam: C('#ffffff'),
+      skyBg: C('#92a8be'),
+      grassLight: C('#eaf2fa'),
+      grassMid: C('#d3e0ed'),
+      grassDark: C('#b4c6d9'),
+      pathColor: C('#cfdbe7'),
+      waterShore: C('#4b82a1'),
+      waterShallow: C('#2a5a7f'),
+      waterDeep: C('#153354'),
+      waterFoam: C('#eef5fb'),
       particleColor: C('#ffffff'),
-      particleAlpha: 0.96,
+      particleAlpha: 0.94,
     },
   },
 };
@@ -401,6 +402,16 @@ export const STYLE_CONFIGS = {
   },
 
   painterly: PAINTERLY_BASE,
+  nordic: cloneStyleConfig(PAINTERLY_BASE,{
+    gouacheStrength:0,edgeShift:0,cliffDark:C('#384259'),cliffMid:C('#7c8393'),
+    roadColor:C('#868184'),pathColor:C('#d6c8b5'),
+    seasons:{
+      spring:{grassDark:C('#496554'),grassMid:C('#809956'),grassLight:C('#bec877'),waterDeep:C('#365479'),waterShallow:C('#6797ad'),waterShore:C('#b0c6da')},
+      summer:{grassDark:C('#375944'),grassMid:C('#688748'),grassLight:C('#b7bb6b'),waterDeep:C('#334f76'),waterShallow:C('#7396b4'),waterShore:C('#adbed5')},
+      autumn:{waterDeep:C('#3d5072'),waterShallow:C('#7b92a5')},
+      winter:{waterDeep:C('#334769'),waterShallow:C('#8095b9')}
+    }
+  }),
 
   postcard: {
     gouacheStrength: 0.0,
@@ -538,35 +549,36 @@ export const STYLE_CONFIGS = {
   }),
 
   storybook_fine: cloneStyleConfig(PAINTERLY_BASE, {
-    gouacheStrength: 1.0,
-    chromaBoost: 1.05,
-    brushAmp: 0.44,
-    edgeShift: 0.42,
+    gouacheStrength: 0.10,
+    roadColor: C('#4c535c'),
+    chromaBoost: 1.08,
+    brushAmp: 0.36,
+    edgeShift: 0.05,
     edgeFreq: 1.55,
     seasons: {
       spring: {
-        skyBg: C('#c5e7e2'),
-        waterShore: C('#8ee0dc'),
-        waterShallow: C('#46bcd0'),
-        waterDeep: C('#2388ac'),
+        skyBg: C('#8ba8bd'),
+        waterShore: C('#2e8599'),
+        waterShallow: C('#206284'),
+        waterDeep: C('#153d61'),
       },
       summer: {
-        skyBg: C('#bce4e4'),
-        waterShore: C('#86ded8'),
-        waterShallow: C('#3eb5ca'),
-        waterDeep: C('#1d80a4'),
+        skyBg: C('#7fa1ba'),
+        waterShore: C('#2b899e'),
+        waterShallow: C('#1c648a'),
+        waterDeep: C('#12395c'),
       },
       autumn: {
-        skyBg: C('#dfd9c8'),
-        waterShore: C('#a2d2d8'),
-        waterShallow: C('#5a9bb4'),
-        waterDeep: C('#316588'),
+        skyBg: C('#a89e8e'),
+        waterShore: C('#3f7887'),
+        waterShallow: C('#265573'),
+        waterDeep: C('#163654'),
       },
       winter: {
-        skyBg: C('#c8dff2'),
-        waterShore: C('#b8dff2'),
-        waterShallow: C('#68a4ca'),
-        waterDeep: C('#346590'),
+        skyBg: C('#92a8be'),
+        waterShore: C('#4b82a1'),
+        waterShallow: C('#2a5a7f'),
+        waterDeep: C('#153354'),
       },
     },
   }),
@@ -574,16 +586,16 @@ export const STYLE_CONFIGS = {
 
 // High-latitude Nordic 24-hour Solar & Arctic Aurora Night Keyframes
 const TIME_KEYFRAMES = [
-  { h: 0.0,  skyTint: C('#142848'), sunColor: C('#a8d0ff'), sunInt: 0.78, hemiSky: C('#4a7bb5'), hemiGnd: C('#203958'), hemiInt: 0.86, ambCol: C('#345d94'), ambInt: 0.34, night: 1.0,  surfaceMul: 0.76 },
-  { h: 4.5,  skyTint: C('#1a335a'), sunColor: C('#b4d8ff'), sunInt: 0.82, hemiSky: C('#5486c2'), hemiGnd: C('#254264'), hemiInt: 0.88, ambCol: C('#3c68a2'), ambInt: 0.35, night: 0.92, surfaceMul: 0.79 },
-  { h: 6.4,  skyTint: C('#f0c8be'), sunColor: C('#ffc490'), sunInt: 1.98, hemiSky: C('#e5d2dc'), hemiGnd: C('#6b7e76'), hemiInt: 1.15, ambCol: C('#d8cad4'), ambInt: 0.32, night: 0.24, surfaceMul: 0.94 },
-  { h: 8.8,  skyTint: C('#cce6f4'), sunColor: C('#fff3d8'), sunInt: 2.52, hemiSky: C('#e8f5ff'), hemiGnd: C('#748d7e'), hemiInt: 1.28, ambCol: C('#d4e8f4'), ambInt: 0.33, night: 0.0,  surfaceMul: 1.02 },
-  { h: 12.5, skyTint: C('#cee6f5'), sunColor: C('#fff6de'), sunInt: 2.66, hemiSky: C('#eef7ff'), hemiGnd: C('#789082'), hemiInt: 1.32, ambCol: C('#d8eaf5'), ambInt: 0.34, night: 0.0,  surfaceMul: 1.04 },
-  { h: 15.6, skyTint: C('#e4e2d6'), sunColor: C('#ffe3b2'), sunInt: 2.52, hemiSky: C('#f2ebd8'), hemiGnd: C('#848c76'), hemiInt: 1.26, ambCol: C('#e4dfd0'), ambInt: 0.33, night: 0.0,  surfaceMul: 1.02 },
-  { h: 17.9, skyTint: C('#e8b49e'), sunColor: C('#ff9e60'), sunInt: 2.08, hemiSky: C('#dfb8c6'), hemiGnd: C('#666872'), hemiInt: 1.10, ambCol: C('#d4b0be'), ambInt: 0.34, night: 0.36, surfaceMul: 0.91 },
-  { h: 19.3, skyTint: C('#2b4f82'), sunColor: C('#c2cbe4'), sunInt: 1.02, hemiSky: C('#5e88c2'), hemiGnd: C('#2e486a'), hemiInt: 0.92, ambCol: C('#4a72aa'), ambInt: 0.36, night: 0.85, surfaceMul: 0.81 },
-  { h: 21.1, skyTint: C('#162c4e'), sunColor: C('#acd2ff'), sunInt: 0.80, hemiSky: C('#4d7fb8'), hemiGnd: C('#223c5c'), hemiInt: 0.86, ambCol: C('#366098'), ambInt: 0.34, night: 1.0,  surfaceMul: 0.76 },
-  { h: 24.0, skyTint: C('#142848'), sunColor: C('#a8d0ff'), sunInt: 0.78, hemiSky: C('#4a7bb5'), hemiGnd: C('#203958'), hemiInt: 0.86, ambCol: C('#345d94'), ambInt: 0.34, night: 1.0,  surfaceMul: 0.76 },
+  { h: 0.0,  skyTint: C('#081224'), sunColor: C('#82b4f2'), sunInt: 0.72, hemiSky: C('#2a5285'), hemiGnd: C('#122238'), hemiInt: 0.76, ambCol: C('#1d3a63'), ambInt: 0.28, night: 1.0,  surfaceMul: 0.72 },
+  { h: 4.5,  skyTint: C('#0d1c36'), sunColor: C('#94c2f8'), sunInt: 0.76, hemiSky: C('#345e96'), hemiGnd: C('#162a42'), hemiInt: 0.80, ambCol: C('#254675'), ambInt: 0.30, night: 0.92, surfaceMul: 0.75 },
+  { h: 6.4,  skyTint: C('#d8a696'), sunColor: C('#ffb274'), sunInt: 2.05, hemiSky: C('#bfa8ba'), hemiGnd: C('#495952'), hemiInt: 1.02, ambCol: C('#a898a8'), ambInt: 0.26, night: 0.24, surfaceMul: 0.94 },
+  { h: 8.8,  skyTint: C('#9db8cc'), sunColor: C('#ffeed0'), sunInt: 2.55, hemiSky: C('#accce6'), hemiGnd: C('#3f5446'), hemiInt: 1.06, ambCol: C('#92b0c8'), ambInt: 0.24, night: 0.0,  surfaceMul: 1.00 },
+  { h: 12.5, skyTint: C('#99b7ce'), sunColor: C('#fff1d6'), sunInt: 2.68, hemiSky: C('#b4d2ea'), hemiGnd: C('#425849'), hemiInt: 1.08, ambCol: C('#96b4cc'), ambInt: 0.24, night: 0.0,  surfaceMul: 1.02 },
+  { h: 15.6, skyTint: C('#c7bba6'), sunColor: C('#ffd594'), sunInt: 2.52, hemiSky: C('#cfbea8'), hemiGnd: C('#4f5746'), hemiInt: 1.04, ambCol: C('#b5aa98'), ambInt: 0.24, night: 0.0,  surfaceMul: 1.00 },
+  { h: 17.9, skyTint: C('#c2826c'), sunColor: C('#ff8844'), sunInt: 2.08, hemiSky: C('#a87e92'), hemiGnd: C('#3d424e'), hemiInt: 0.95, ambCol: C('#967386'), ambInt: 0.28, night: 0.38, surfaceMul: 0.90 },
+  { h: 19.3, skyTint: C('#162b4f'), sunColor: C('#9ab0d6'), sunInt: 0.92, hemiSky: C('#3c6298'), hemiGnd: C('#1a2d48'), hemiInt: 0.82, ambCol: C('#2c4b7a'), ambInt: 0.30, night: 0.86, surfaceMul: 0.78 },
+  { h: 21.1, skyTint: C('#0a162c'), sunColor: C('#86b8f5'), sunInt: 0.74, hemiSky: C('#2e588e'), hemiGnd: C('#14263e'), hemiInt: 0.78, ambCol: C('#203e6b'), ambInt: 0.28, night: 1.0,  surfaceMul: 0.72 },
+  { h: 24.0, skyTint: C('#081224'), sunColor: C('#82b4f2'), sunInt: 0.72, hemiSky: C('#2a5285'), hemiGnd: C('#122238'), hemiInt: 0.76, ambCol: C('#1d3a63'), ambInt: 0.28, night: 1.0,  surfaceMul: 0.72 },
 ];
 
 export function formatClock(hourFloat) {
@@ -653,22 +665,22 @@ export function createAtmosphereController(
     buildingRoof: new THREE.Color(),
     buildingAccent: new THREE.Color(),
     curbColor: new THREE.Color(),
-    roadColor: new THREE.Color(),
+    roadColor: new THREE.Color('#4c535c'),
     bridgeDeck: new THREE.Color(),
     trunkColor: new THREE.Color(),
     snowTint: new THREE.Color(),
-    gouacheStrength: 1.0,
-    chromaBoost: 1.05,
-    brushAmp: 0.44,
-    edgeShift: 0.42,
+    gouacheStrength: 0.10,
+    chromaBoost: 1.08,
+    brushAmp: 0.36,
+    edgeShift: 0.05,
     edgeFreq: 1.55,
   };
 
   const tmpA = new THREE.Color();
   const tmpB = new THREE.Color();
   const timeSky = new THREE.Color();
-  const nightWaterDark = new THREE.Color('#19395f');
-  const nightGrassTint = new THREE.Color('#234162');
+  const nightWaterDark = new THREE.Color('#0c1e38');
+  const nightGrassTint = new THREE.Color('#14293f');
 
   function sampleSeasonColor(styleCfg, key, out) {
     const s0 = styleCfg.seasons.spring[key];
@@ -773,9 +785,9 @@ export function createAtmosphereController(
       const elev = Math.sin(dayFrac * Math.PI);
       const dist = 195;
       const sx = Math.cos(azimuth) * dist * (0.68 + 0.32 * (1 - elev));
-      const sy = 28 + elev * 124;
-      const sz = 54 + Math.sin(azimuth) * 86;
-      blended.sunPos.set(sx, sy, sz);
+      const sy = 35 + elev * 108;
+      const sz = 90 + Math.sin(azimuth) * 58;
+      blended.sunPos.set(sx*.76+sz*.65, sy, sz*.76-sx*.65);
     } else {
       blended.sunPos.set(-88, 118, 76);
     }
@@ -794,9 +806,9 @@ export function createAtmosphereController(
       blended.grassMid.lerp(nightGrassTint, night * (0.50 - winter * 0.18));
       blended.grassDark.lerp(nightGrassTint, night * (0.52 - winter * 0.18));
       blended.pathColor.multiplyScalar(0.65 + 0.35 * surfMul).lerp(new THREE.Color('#6f829e'), night * 0.25);
-      blended.waterShore.lerp(nightWaterDark, night * 0.50);
-      blended.waterShallow.lerp(nightWaterDark, night * 0.56);
-      blended.waterDeep.lerp(new THREE.Color('#0f2038'), night * 0.60);
+      blended.waterShore.lerp(nightWaterDark, night * 0.68);
+      blended.waterShallow.lerp(nightWaterDark, night * 0.72);
+      blended.waterDeep.lerp(new THREE.Color('#071226'), night * 0.76);
       blended.snowTint.lerp(new THREE.Color('#a9c4e6'), night * 0.34);
     }
 

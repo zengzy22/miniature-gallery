@@ -1,7 +1,9 @@
+import { simple } from './edition.js';
+import { paintMaterial } from './pigment.js';
+import { survey } from './survey.js';
 import * as THREE from 'three';
 import { getGroundHeight, SEA_WATER_Y, sampleRawElevationM } from './terrain.js';
 import { applySnowCoating, applyBoundaryFade } from './snow.js';
-import { applyArchGroundAOShader } from './surface_shaders.js';
 import { normalizeAndMerge, createAiryNightWindowMaterial } from './building_templates.js';
 
 function mulberry32(seed) {
@@ -40,7 +42,7 @@ export function resolveReineAnchors(gisData) {
     reineKirke,
     reineRorbuer,
     reineHarbor: { x: -24.0, z: 16.0 },
-    reineLighthouse: { x: 31.6, z: -7.5 },
+    reineLighthouse: { x: 46.5, z: -16.4 },
     hannaMathilde,
     reinehalsen,
     preikstolen,
@@ -52,11 +54,11 @@ export function resolveReineAnchors(gisData) {
     hamnoyBridge: { x: 238.5, z: -181.5 },
     hamnoy: { x: 256.0, z: -206.0 },
     gadus,
-    olstinden: { x: -225.0, z: -21.0 },
-    reinebringen: { x: -136.0, z: 148.0 },
+    olstinden: { x: -130, z: -388.27 },
+    reinebringen: { x: -167.95, z: 141.77 },
     clearZones: [
       { x: reineKirke.x, z: reineKirke.z, r: 6.5 },
-      { x: 31.6, z: -7.5, r: 5.5 },
+      { x: 46.5, z: -16.4, r: 5.5 },
       { x: 76.5, z: -120.5, r: 10.0 },
       { x: 238.5, z: -181.5, r: 10.0 },
       { x: 36.0, z: -120.0, r: 8.5 },
@@ -66,51 +68,12 @@ export function resolveReineAnchors(gisData) {
 }
 
 /**
- * Computes minimum-width Oriented Bounding Box (OBB) of a 2D polygon ring along its longest edge.
- */
-function computePolygonOBB(outer) {
-  let bestAngle = 0;
-  let longestSq = 0;
-  for (let i = 0; i < outer.length; i++) {
-    const a = outer[i];
-    const b = outer[(i + 1) % outer.length];
-    const dx = b[0] - a[0], dz = b[1] - a[1];
-    const d2 = dx * dx + dz * dz;
-    if (d2 > longestSq) {
-      longestSq = d2;
-      bestAngle = Math.atan2(dz, dx);
-    }
-  }
-  const cos = Math.cos(-bestAngle), sin = Math.sin(-bestAngle);
-  let minU = Infinity, maxU = -Infinity, minV = Infinity, maxV = -Infinity;
-  for (const [x, z] of outer) {
-    const u = x * cos - z * sin;
-    const v = x * sin + z * cos;
-    if (u < minU) minU = u; if (u > maxU) maxU = u;
-    if (v < minV) minV = v; if (v > maxV) maxV = v;
-  }
-  const lenU = Math.max(1.2, maxU - minU);
-  const lenV = Math.max(1.1, maxV - minV);
-  const midU = (minU + maxU) * 0.5;
-  const midV = (minV + maxV) * 0.5;
-  const cCos = Math.cos(bestAngle), cSin = Math.sin(bestAngle);
-  const cx = midU * cCos - midV * cSin;
-  const cz = midU * cSin + midV * cCos;
-  // Ensure ridge runs along the LONGER axis (len >= wid)
-  if (lenV > lenU) {
-    return { cx, cz, len: lenV, wid: lenU, angle: bestAngle + Math.PI * 0.5 };
-  }
-  return { cx, cz, len: lenU, wid: lenV, angle: bestAngle };
-}
-
-/**
  * Creates a crisp steep Nordic pitched gable roof prism (ridge along X, eaves along Z)
  * with overhanging eaves and clean triangular gable end faces.
  */
 function createGableRoofGeometry(len, wid, ridgeH, eaveOverhangX = 0.24, eaveOverhangZ = 0.26) {
   const hl = len * 0.5 + eaveOverhangX;
   const hw = wid * 0.5 + eaveOverhangZ;
-  const thick = 0.14;
   // Top & underside roof planes + solid gable prism
   const pos = [];
   const pushTri = (a, b, c) => pos.push(...a, ...b, ...c);
@@ -135,13 +98,6 @@ function createGableRoofGeometry(len, wid, ridgeH, eaveOverhangX = 0.24, eaveOve
   // Eave underside closure
   pushQuad(bL, bR, fR, fL);
 
-  // Thin ridge cap bar along the crest for miniature architectural crispness
-  const capW = Math.min(0.12, hw * 0.14);
-  const capH = thick * 0.65;
-  const c0 = [-hl, ridgeH + capH, capW], c1 = [hl, ridgeH + capH, capW];
-  const c2 = [hl, ridgeH + capH, -capW], c3 = [-hl, ridgeH + capH, -capW];
-  pushQuad(c0, c1, c2, c3);
-
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   geo.computeVertexNormals();
@@ -157,16 +113,17 @@ function placeGeo(geo, x, y, z, yaw = 0) {
   return geo;
 }
 
-/**
- * Pushes a Nordic wooden rorbu / house (walls, gable end triangles, crisp white bargeboards,
- * corner trims, steep slate gable roof, chimney, optional dormer, optional stilt pilings & pier deck,
- * and warm glowing cabin window panes) into material buckets!
- */
+// Extrude one closed profile along the ridge. The thin roof has a real
+// underside: the gable reads in the wall colour all the way to the peak.
+function profile(span, yz) {
+  const shape = new THREE.Shape(yz.map(([y, z]) => new THREE.Vector2(-z, y)));
+  const geo = new THREE.ExtrudeGeometry(shape, { depth: span, bevelEnabled: false });
+  return geo.translate(0, 0, -span / 2).rotateY(Math.PI / 2);
+}
+
 function pushNordicBuilding({
   buckets,
   windowMatrices,
-  frameBucket,
-  b,
   obb,
   wallBucketKey,
   baseY,
@@ -175,155 +132,88 @@ function pushNordicBuilding({
   onStilts,
   rand,
 }) {
-  const { cx, cz, len, wid, angle } = obb;
-  const yaw = -angle;
-  const clampedLen = THREE.MathUtils.clamp(len, 1.35, 11.5);
-  const clampedWid = THREE.MathUtils.clamp(wid, 1.15, 7.6);
-
-  // 1. Foundation / Waterfront Stilt Pilings & Dark Timber Pier Deck
+  const { cx, cz, angle } = obb;
+  const l = obb.len,
+    w = obb.wid,
+    h = wallH;
+  const half = w / 2,
+    lip = Math.min(0.118, w * 0.087);
+  const put = (key, geo, x = 0, y = 0, z = 0) =>
+    buckets[key].push(placeGeo(geo.translate(x, y, z), cx, baseY, cz, -angle));
   if (onStilts) {
-    const deckY = Math.max(SEA_WATER_Y + 0.42, baseY + 0.10);
-    const pierPadX = 0.55 + rand() * 0.35;
-    const pierPadZ = 0.65 + rand() * 0.45;
-    const deckLen = clampedLen + pierPadX * 2;
-    const deckWid = clampedWid + pierPadZ * 2;
-
-    const deck = new THREE.BoxGeometry(deckLen, 0.24, deckWid);
-    buckets.pierTimber.push(placeGeo(deck, cx, deckY - 0.12, cz, yaw));
-
-    // Vertical wooden stilt pilings reaching cleanly down into seabed (-1.5u)
-    const pilingH = deckY - (SEA_WATER_Y - 1.5);
-    const nx = Math.max(2, Math.min(5, Math.round(deckLen / 1.9)));
-    const nz = Math.max(2, Math.min(4, Math.round(deckWid / 1.8)));
-    const cosY = Math.cos(yaw), sinY = Math.sin(yaw);
-    for (let ix = 0; ix < nx; ix++) {
-      const lx = -deckLen * 0.44 + (ix / (nx - 1)) * deckLen * 0.88;
-      for (let iz = 0; iz < nz; iz++) {
-        // Perimeter pilings + center support
-        if (ix > 0 && ix < nx - 1 && iz > 0 && iz < nz - 1) continue;
-        const lz = -deckWid * 0.44 + (iz / (nz - 1)) * deckWid * 0.88;
-        const wx = cx + lx * cosY + lz * sinY;
-        const wz = cz - lx * sinY + lz * cosY;
-        const pile = new THREE.CylinderGeometry(0.11, 0.13, pilingH, 6);
-        pile.translate(wx, deckY - 0.20 - pilingH * 0.5, wz);
-        buckets.pierPilings.push(pile);
+    put('pierTimber', new THREE.BoxGeometry(l + 0.26, 0.16, w + 0.26), 0, -0.08);
+    const n = Math.ceil(l / 1.65);
+    for (let i = 0; i <= n; i++)
+      for (const side of [-1, 1]) {
+        put(
+          'pierPilings',
+          new THREE.CylinderGeometry(0.084, 0.097, baseY + 1, 6),
+          l * (i / n - 0.5),
+          -(baseY + 1) / 2,
+          side * (half + 0.03),
+        );
       }
-    }
-    baseY = deckY;
   } else {
-    // Grounded stone plinth skirt plunging 1.6u into steep Lofoten hillsides (zero floating corners!)
-    const skirtH = 1.65;
-    const plinth = new THREE.BoxGeometry(clampedLen + 0.18, skirtH, clampedWid + 0.18);
-    buckets.stonePlinth.push(placeGeo(plinth, cx, baseY - skirtH * 0.5 + 0.18, cz, yaw));
+    put('stonePlinth', new THREE.BoxGeometry(l + 0.048, baseY + 1, w + 0.048), 0, -(baseY + 1) / 2);
   }
+  const eave = h - (lip * ridgeH) / half;
+  const crown = h + ridgeH,
+    t = 0.099,
+    reach = half + lip;
+  put(
+    wallBucketKey,
+    profile(l, [
+      [0, -half],
+      [0, half],
+      [h, half],
+      [crown, 0],
+      [h, -half],
+    ]),
+  );
+  put(
+    rand() < 0.61 ? 'roofSlateDark' : 'roofSlateMid',
+    profile(l + 2 * lip, [
+      [eave, -reach],
+      [crown, 0],
+      [eave, reach],
+      [eave + t * 0.63, reach],
+      [eave + t + 0.018, reach - 0.044],
+      [crown + t, 0],
+      [eave + t + 0.018, -reach + 0.044],
+      [eave + t * 0.63, -reach],
+    ]),
+  );
 
-  // 2. Main Timber Wall Body + Solid Gable Wall Triangles
-  const body = new THREE.BoxGeometry(clampedLen, wallH, clampedWid);
-  buckets[wallBucketKey].push(placeGeo(body, cx, baseY + wallH * 0.5, cz, yaw));
-
-  // Gable wall infill triangles (matching wall color right beneath the steep pitched roof!)
-  const gPos = [];
-  const hl = clampedLen * 0.5 - 0.02;
-  const hw = clampedWid * 0.5 - 0.02;
-  const pushT = (a, b, c) => gPos.push(...a, ...b, ...c);
-  pushT([hl, 0, hw], [hl, 0, -hw], [hl, ridgeH - 0.04, 0]);
-  pushT([-hl, 0, -hw], [-hl, 0, hw], [-hl, ridgeH - 0.04, 0]);
-  const gableGeo = new THREE.BufferGeometry();
-  gableGeo.setAttribute('position', new THREE.Float32BufferAttribute(gPos, 3));
-  gableGeo.computeVertexNormals();
-  buckets[wallBucketKey].push(placeGeo(gableGeo, cx, baseY + wallH, cz, yaw));
-
-  // 3. Steep Nordic Charcoal Slate / Corrugated Metal Gable Roof
-  const roofBucketKey = rand() < 0.58 ? 'roofSlateDark' : 'roofSlateMid';
-  const roofGeo = createGableRoofGeometry(clampedLen, clampedWid, ridgeH, 0.24, 0.28);
-  buckets[roofBucketKey].push(placeGeo(roofGeo, cx, baseY + wallH - 0.04, cz, yaw));
-
-  // 4. Crisp White Nordic Corner Trim Posts & Gable Bargeboards
-  const trimW = 0.11;
-  for (const sx of [-1, 1]) {
-    for (const sz of [-1, 1]) {
-      const post = new THREE.BoxGeometry(trimW, wallH + 0.04, trimW);
-      post.translate(sx * (clampedLen * 0.5 + 0.01), wallH * 0.5, sz * (clampedWid * 0.5 + 0.01));
-      buckets.whiteTrim.push(placeGeo(post, cx, baseY, cz, yaw));
-    }
-    // Sloped white bargeboards along both gable ends
-    const slopeLen = Math.hypot(clampedWid * 0.5 + 0.30, ridgeH);
-    const slopeAng = Math.atan2(ridgeH, clampedWid * 0.5 + 0.30);
-    for (const side of [-1, 1]) {
-      const board = new THREE.BoxGeometry(0.11, 0.14, slopeLen);
-      board.rotateX(side * slopeAng);
-      board.translate(
-        sx * (clampedLen * 0.5 + 0.22),
-        wallH + ridgeH * 0.5 - 0.03,
-        side * (clampedWid * 0.25 + 0.12)
-      );
-      buckets.whiteTrim.push(placeGeo(board, cx, baseY, cz, yaw));
-    }
+  // A single row of inset-colour panes, with no applied trim or frame texture.
+  if (simple && l < 1.26) return;
+  const pane = new THREE.Object3D();
+  function windowAt(x, z, yaw, width, height, cy) {
+    pane.position.set(
+      cx + x * Math.cos(angle) - z * Math.sin(angle),
+      baseY + cy,
+      cz + x * Math.sin(angle) + z * Math.cos(angle),
+    );
+    pane.rotation.y = yaw - angle;
+    pane.scale.set(width, height, 0.48);
+    pane.updateMatrix();
+    windowMatrices.push(pane.matrix.clone());
   }
-
-  // 5. Optional Nordic Roof Dormer + Chimney on medium/larger buildings
-  if (clampedLen >= 3.0 && clampedWid >= 2.1 && rand() < 0.55) {
-    const dormW = Math.min(1.15, clampedLen * 0.28);
-    const dormH = Math.min(0.82, ridgeH * 0.58);
-    const dormD = clampedWid * 0.34;
-    const dSide = rand() < 0.5 ? 1 : -1;
-    const dBox = new THREE.BoxGeometry(dormW, dormH, dormD);
-    dBox.translate(0, wallH + dormH * 0.45, dSide * (clampedWid * 0.24));
-    buckets[wallBucketKey].push(placeGeo(dBox, cx, baseY, cz, yaw));
-
-    const dRoof = createGableRoofGeometry(dormD + 0.22, dormW + 0.16, dormH * 0.46, 0.10, 0.10);
-    dRoof.rotateY(Math.PI * 0.5);
-    dRoof.translate(0, wallH + dormH * 0.88, dSide * (clampedWid * 0.25));
-    buckets[roofBucketKey].push(placeGeo(dRoof, cx, baseY, cz, yaw));
-  }
-
-  if (clampedLen >= 2.2 && rand() < 0.72) {
-    const chim = new THREE.BoxGeometry(0.28, ridgeH * 0.62 + 0.55, 0.28);
-    chim.translate((rand() - 0.5) * clampedLen * 0.42, wallH + ridgeH * 0.72, (rand() < 0.5 ? 1 : -1) * clampedWid * 0.12);
-    buckets.chimney.push(placeGeo(chim, cx, baseY, cz, yaw));
-  }
-
-  // 6. Crisp White Window Frames + Warm Glowing Amber Cabin Windows
-  const floors = wallH > 2.35 ? 2 : 1;
-  const dummy = new THREE.Object3D();
-  const cosY = Math.cos(yaw), sinY = Math.sin(yaw);
-  const addWindow = (lx, ly, lz, rotY, ww = 0.46, wh = 0.56) => {
-    const wx = cx + lx * cosY + lz * sinY;
-    const wz = cz - lx * sinY + lz * cosY;
-    const wy = baseY + ly;
-
-    // White wooden Nordic frame surround (thin 0.04u backing so glass pane sits cleanly IN FRONT!)
-    const frame = new THREE.BoxGeometry(ww + 0.14, wh + 0.14, 0.04);
-    frame.rotateY(rotY + yaw);
-    frame.translate(wx, wy, wz);
-    frameBucket.push(frame);
-
-    // Glowing 3D glass pane protruding cleanly OUTSIDE the white frame (+0.052 > +0.020 — zero occlusion!)
-    dummy.position.set(wx + Math.sin(rotY + yaw) * 0.052, wy, wz + Math.cos(rotY + yaw) * 0.052);
-    dummy.rotation.set(0, rotY + yaw, 0);
-    dummy.scale.set(ww, wh, 1);
-    dummy.updateMatrix();
-    windowMatrices.push(dummy.matrix.clone());
-  };
-
-  const countLong = Math.max(1, Math.min(5, Math.floor(clampedLen / 1.45)));
-  for (let fl = 0; fl < floors; fl++) {
-    const wy = floors === 1 ? wallH * 0.54 : wallH * (fl === 0 ? 0.34 : 0.74);
-    for (let i = 0; i < countLong; i++) {
-      const lx = countLong === 1 ? 0 : -clampedLen * 0.34 + (i / (countLong - 1)) * clampedLen * 0.68;
-      addWindow(lx, wy, clampedWid * 0.5 + 0.02, 0);
-      addWindow(lx, wy, -(clampedWid * 0.5 + 0.02), Math.PI);
-    }
-    // Gable end windows
-    if (clampedWid >= 1.65) {
-      addWindow(clampedLen * 0.5 + 0.02, wy, 0, Math.PI * 0.5);
-      addWindow(-(clampedLen * 0.5 + 0.02), wy, 0, -Math.PI * 0.5);
-    }
-  }
-  // Attic gable triangle window
-  if (ridgeH >= 1.15 && clampedWid >= 1.7) {
-    addWindow(clampedLen * 0.5 + 0.02, wallH + ridgeH * 0.36, 0, Math.PI * 0.5, 0.36, 0.44);
-    addWindow(-(clampedLen * 0.5 + 0.02), wallH + ridgeH * 0.36, 0, -Math.PI * 0.5, 0.36, 0.44);
+  const size = Math.min(0.29, h * 0.31);
+  const n = Math.min(4, Math.max(1, Math.round(l / 1.27)));
+  for (const side of [-1, 1]) {
+    if (l > 1.28)
+      for (let i = 0; i < n; i++) {
+        windowAt(
+          ((i + 0.5) / n - 0.5) * l,
+          side * (half + 0.009),
+          side > 0 ? 0 : Math.PI,
+          size * 1.08,
+          size,
+          h * 0.54,
+        );
+      }
+    if (side === 1 || (!simple && w > 1.12))
+      windowAt(side * (l / 2 + 0.009), 0, (side * Math.PI) / 2, Math.min(w * 0.29, 0.37), h * 0.62, h * 0.315);
   }
 }
 
@@ -332,11 +222,13 @@ function pushNordicBuilding({
  * Traditional white Norwegian wooden parish church with dark charcoal spire & gold cross.
  */
 function pushReineKirke(buckets, windowMatrices, anchor) {
-  const cx = anchor.x, cz = anchor.z;
+  const cx = anchor.x,
+    cz = anchor.z;
   const baseY = Math.max(SEA_WATER_Y + 0.6, getGroundHeight(cx, cz));
-  const yaw = -0.56; // aligned with exact OSM footprint orientation
+  const yaw = -1.004; // aligned with exact OSM footprint orientation
 
   // Stone church plinth
+  const start = Object.fromEntries(Object.entries(buckets).map(([key, items]) => [key, items.length]));
   const plinth = new THREE.BoxGeometry(5.6, 1.8, 3.3);
   buckets.stonePlinth.push(placeGeo(plinth, cx, baseY - 0.65, cz, yaw));
 
@@ -350,7 +242,7 @@ function pushReineKirke(buckets, windowMatrices, anchor) {
   buckets.wallWhite.push(placeGeo(chancel, cx, baseY, cz, yaw));
 
   // Steep dark slate nave & chancel gable roofs
-  const naveRoof = createGableRoofGeometry(4.8, 2.75, 2.05, 0.28, 0.30);
+  const naveRoof = createGableRoofGeometry(4.8, 2.75, 2.05, 0.28, 0.3);
   buckets.roofSlateDark.push(placeGeo(naveRoof, cx, baseY + 2.32, cz, yaw));
 
   const chancRoof = createGableRoofGeometry(1.5, 1.95, 1.45, 0.22, 0.22);
@@ -363,7 +255,7 @@ function pushReineKirke(buckets, windowMatrices, anchor) {
   buckets.wallWhite.push(placeGeo(tower, cx, baseY, cz, yaw));
 
   // Octagonal / square belfry collar + slender dark slate steeple spire
-  const collar = new THREE.BoxGeometry(1.88, 0.30, 1.88);
+  const collar = new THREE.BoxGeometry(1.88, 0.3, 1.88);
   collar.translate(-2.35, 4.95, 0);
   buckets.whiteTrim.push(placeGeo(collar, cx, baseY, cz, yaw));
 
@@ -378,19 +270,27 @@ function pushReineKirke(buckets, windowMatrices, anchor) {
   crossH.translate(-2.35, 9.72, 0);
   buckets.goldAccent.push(placeGeo(crossV, cx, baseY, cz, yaw), placeGeo(crossH, cx, baseY, cz, yaw));
 
+  // Fit the nave and tower together to the surveyed 4.9-unit footprint.
+  const scale = 0.54;
+  for (const [key, items] of Object.entries(buckets)) {
+    for (const part of items.slice(start[key])) {
+      part.translate(-cx, -baseY, -cz).scale(scale, scale, scale).translate(cx, baseY, cz);
+    }
+  }
   // Tall glowing sanctuary windows along both sides of nave
   const dummy = new THREE.Object3D();
-  const cosY = Math.cos(yaw), sinY = Math.sin(yaw);
+  const cosY = Math.cos(yaw),
+    sinY = Math.sin(yaw);
   for (let i = -1; i <= 1; i++) {
-    const lx = i * 1.35 + 0.2;
+    const lx = (i * 1.35 + 0.2) * scale;
     for (const side of [-1, 1]) {
-      const lz = side * 1.42;
+      const lz = side * 1.39 * scale;
       const wx = cx + lx * cosY + lz * sinY;
       const wz = cz - lx * sinY + lz * cosY;
       const rotY = side > 0 ? 0 : Math.PI;
-      dummy.position.set(wx, baseY + 1.32, wz);
+      dummy.position.set(wx, baseY + 1.32 * scale, wz);
       dummy.rotation.set(0, rotY + yaw, 0);
-      dummy.scale.set(0.48, 1.12, 1);
+      dummy.scale.set(0.48 * scale, 1.12 * scale, 0.5);
       dummy.updateMatrix();
       windowMatrices.push(dummy.matrix.clone());
     }
@@ -403,61 +303,51 @@ function pushReineKirke(buckets, windowMatrices, anchor) {
  * with smooth curved deck, arched concrete girder ribs, slim piers into the seabed, asphalt carriageway,
  * and slender white safety guardrails!
  */
-function pushNordicFjordBridge(buckets, { start, end, peakY, width = 2.6, piers = 3, archCurve = 0 }) {
-  const sx = start[0], sz = start[1], ex = end[0], ez = end[1];
-  const dx = ex - sx, dz = ez - sz;
-  const spanLen = Math.hypot(dx, dz);
-  const nx = -dz / spanLen, nz = dx / spanLen;
-  const startY = Math.max(SEA_WATER_Y + 0.46, getGroundHeight(sx, sz) + 0.16);
-  const endY = Math.max(SEA_WATER_Y + 0.46, getGroundHeight(ex, ez) + 0.16);
-
-  const segs = Math.max(12, Math.round(spanLen / 2.2));
-  const ptAt = (t) => {
-    const bend = Math.sin(t * Math.PI) * archCurve;
-    const x = sx + dx * t + nx * bend;
-    const z = sz + dz * t + nz * bend;
-    const archH = Math.sin(t * Math.PI) * peakY;
-    const y = THREE.MathUtils.lerp(startY, endY, t) + archH;
-    return new THREE.Vector3(x, y, z);
-  };
-
-  for (let i = 0; i < segs; i++) {
-    const t0 = i / segs, t1 = (i + 1) / segs;
-    const p0 = ptAt(t0), p1 = ptAt(t1);
-    const mid = p0.clone().add(p1).multiplyScalar(0.5);
-    const segVec = p1.clone().sub(p0);
-    const segLen = segVec.length();
-    const horizLen = Math.hypot(segVec.x, segVec.z);
-    const yaw = Math.atan2(segVec.x, segVec.z);
-    const pitch = -Math.atan2(segVec.y, Math.max(1e-4, horizLen));
-
-    const orientSeg = (geo, localOffX = 0, localOffY = 0) => {
-      geo.translate(localOffX, localOffY, 0);
-      geo.rotateX(pitch);
-      geo.rotateY(yaw);
-      geo.translate(mid.x, mid.y, mid.z);
-      return geo;
-    };
-
-    // Concrete deck slab & curved under-arch box girder
-    const archDepth = 0.52 + 0.35 * (1 - Math.sin(((t0 + t1) * 0.5) * Math.PI));
-    buckets.bridgeConcrete.push(
-      orientSeg(new THREE.BoxGeometry(width + 0.45, archDepth, segLen + 0.14), 0, -archDepth * 0.5)
-    );
-    // Dark asphalt roadway ribbon on top
-    buckets.bridgeAsphalt.push(
-      orientSeg(new THREE.BoxGeometry(width - 0.15, 0.08, segLen + 0.12), 0, 0.05)
-    );
-    // Twin slender white Nordic bridge guardrails & posts
-    for (const side of [-1, 1]) {
-      const rx = side * (width * 0.5 + 0.12);
+function pushNordicFjordBridge(buckets, bridge) {
+  const width = 1.71,
+    ptAt = bridge.point;
+  const segs = Math.max(12, Math.ceil(bridge.length / 0.43));
+  const piers = bridge.length > 18 ? 3 : 0;
+  // Re-use the same stations and transverse offsets for the deck and rails.
+  // Deforming a subdivided solid keeps adjacent sections welded at bends.
+  const stations = Array.from({ length: segs + 1 }, (_, i) => {
+    const t = i / segs,
+      p = ptAt(t);
+    const d = ptAt(Math.min(1, t + 0.001)).sub(ptAt(Math.max(0, t - 0.001)));
+    const len = Math.hypot(d.x, d.z);
+    return { p, dx: d.z / len, dz: -d.x / len };
+  });
+  function sweep(w, h, x, y, haunch = 0) {
+    const geo = new THREE.BoxGeometry(w, h, 1, 1, 1, segs);
+    const pos = geo.attributes.position;
+    for (let j = 0; j < pos.count; j++) {
+      const i = Math.round((pos.getZ(j) + 0.5) * segs);
+      const { p, dx, dz } = stations[i],
+        u = pos.getX(j) + x;
+      const drop = pos.getY(j) < 0 ? haunch * (1 - Math.sin((Math.PI * i) / segs)) : 0;
+      pos.setXYZ(j, p.x + dx * u, p.y + y + pos.getY(j) - drop, p.z + dz * u);
+    }
+    geo.computeVertexNormals();
+    return geo;
+  }
+  const thickness = piers ? 0.46 : 0.24;
+  buckets.bridgeConcrete.push(sweep(1.98, thickness, 0, 0.036 - thickness / 2, piers ? 0.33 : 0.09));
+  buckets.bridgeAsphalt.push(sweep(1.56, 0.056, 0, 0.062));
+  for (const side of [-1, 1]) {
+    const x = side * 0.91;
+    buckets.whiteTrim.push(sweep(0.071, 0.071, x, 0.39), sweep(0.047, 0.048, x, 0.216));
+    const count = Math.ceil(bridge.length / 1.76);
+    for (let i = 0; i <= count; i++) {
+      const { p, dx, dz } = stations[Math.round((i * segs) / count)];
       buckets.whiteTrim.push(
-        orientSeg(new THREE.BoxGeometry(0.11, 0.10, segLen + 0.08), rx, 0.54),
-        orientSeg(new THREE.BoxGeometry(0.09, 0.08, segLen + 0.08), rx, 0.28)
+        placeGeo(
+          new THREE.BoxGeometry(0.067, 0.4, 0.067),
+          p.x + dx * x,
+          p.y + 0.2,
+          p.z + dz * x,
+          Math.atan2(-dz, dx),
+        ),
       );
-      if (i % 2 === 0) {
-        buckets.whiteTrim.push(orientSeg(new THREE.BoxGeometry(0.11, 0.58, 0.11), rx, 0.28));
-      }
     }
   }
 
@@ -485,31 +375,12 @@ function pushNordicFjordBridge(buckets, { start, end, peakY, width = 2.6, piers 
  * Hero Landmark 3: Reine Harbor Breakwater Causeway & Coastal Lighthouse at (31.6, -7.5)
  */
 function pushReineBreakwaterAndLighthouse(buckets, anchor, scene) {
-  // Rocky stone breakwater mole connecting Reine east shore (0, 24) -> lighthouse islet (31.6, -7.5)
-  const pts = [
-    [0.0, 24.5], [8.5, 17.5], [17.5, 10.2], [25.5, 2.0], [31.6, -7.5],
-  ];
-  for (let i = 0; i < pts.length - 1; i++) {
-    const [ax, az] = pts[i], [bx, bz] = pts[i + 1];
-    const len = Math.hypot(bx - ax, bz - az);
-    const yaw = Math.atan2(bx - ax, bz - az);
-    const mx = (ax + bx) * 0.5, mz = (az + bz) * 0.5;
-    const mole = new THREE.BoxGeometry(2.6, 1.85, len + 0.6);
-    mole.rotateY(yaw);
-    mole.translate(mx, SEA_WATER_Y - 0.15, mz);
-    buckets.stonePlinth.push(mole);
-
-    const topRoad = new THREE.BoxGeometry(1.75, 0.14, len + 0.4);
-    topRoad.rotateY(yaw);
-    topRoad.translate(mx, SEA_WATER_Y + 0.80, mz);
-    buckets.bridgeAsphalt.push(topRoad);
-  }
-
   // Reine Harbor Lighthouse on rocky outer islet
-  const lx = anchor.x, lz = anchor.z;
+  const lx = anchor.x,
+    lz = anchor.z;
   const ly = Math.max(SEA_WATER_Y + 0.82, getGroundHeight(lx, lz));
 
-  const base = new THREE.CylinderGeometry(1.65, 2.05, 1.8, 10);
+  const base = new THREE.CylinderGeometry(1.35, 1.65, 1.8, 10);
   base.translate(lx, ly - 0.65, lz);
   buckets.stonePlinth.push(base);
 
@@ -544,17 +415,19 @@ function pushReineBreakwaterAndLighthouse(buckets, anchor, scene) {
  * Iconic triangular A-frame timber structures with horizontal poles & hanging rows of silver-ivory cod!
  */
 function pushStockfishRackCluster(buckets, cx, cz, yaw, rackCount = 4, rand) {
-  const cosY = Math.cos(yaw), sinY = Math.sin(yaw);
+  const cosY = Math.cos(yaw),
+    sinY = Math.sin(yaw);
   for (let r = 0; r < rackCount; r++) {
     const offZ = (r - (rackCount - 1) * 0.5) * 2.15;
     const rx = cx + offZ * sinY;
     const rz = cz + offZ * cosY;
     const gy = getGroundHeight(rx, rz);
-    if (gy < SEA_WATER_Y + 0.15) continue;
+    if (gy < 0.2 || survey.developed(rx, rz)) continue;
 
     const rackLen = 4.6 + rand() * 1.4;
     const rackH = 1.65;
     const rackSpan = 1.25;
+    survey.rackBeds.push([rx, rz, rackLen * 0.5 + 0.15, rackSpan * 0.5, -yaw]);
 
     // 3 triangular A-frame timber bents per rack
     for (let b = -1; b <= 1; b++) {
@@ -594,7 +467,7 @@ function pushStockfishRackCluster(buckets, cx, cz, yaw, rackCount = 4, rand) {
 }
 
 /**
- * Builds all 402 real OSM buildings + 3 E10 fjord bridges + Reine Kirke + Reine Lighthouse + Stockfish Hjell racks!
+ * Builds OSM buildings and fjord bridges + Reine Kirke + Reine Lighthouse + Stockfish Hjell racks!
  */
 export function buildReineArchitecture(scene, gisData, spatialMask, anchors) {
   const rand = mulberry32(20260679);
@@ -602,24 +475,23 @@ export function buildReineArchitecture(scene, gisData, spatialMask, anchors) {
   group.name = 'ReineLofotenArchitecture';
 
   const buckets = {
-    wallRed: [],       // Traditional Nordic Iron-Oxide Falu Red rorbuer!
-    wallRedDeep: [],   // Richer crimson-rust Falu Red variation
-    wallYellow: [],    // Iconic Sakrisøy Mustard / Ochre-Yellow rorbuer!
+    wallRed: [], // Traditional Nordic Iron-Oxide Falu Red rorbuer!
+    wallRedDeep: [], // Richer crimson-rust Falu Red variation
+    wallYellow: [], // Iconic Sakrisøy Mustard / Ochre-Yellow rorbuer!
     wallYellowWarm: [],
-    wallWhite: [],     // Crisp Nordic White timber houses & Reine Kirke
+    wallWhite: [], // Crisp Nordic White timber houses & Reine Kirke
     wallSlateBlue: [], // Pale Nordic Fjord Blue-Grey houses
     roofSlateDark: [], // Dark charcoal slate / corrugated roofs
-    roofSlateMid: [],  // Slightly lighter weathered slate roofs
-    whiteTrim: [],     // Crisp white window frames, bargeboards, corner posts, bridge rails
-    pierTimber: [],    // Dark weathered timber pier decks
-    pierPilings: [],   // Submerged dark wooden stilt pilings
-    stonePlinth: [],   // Granite foundations & breakwater mole
-    bridgeConcrete: [],// E10 white-grey arched concrete bridge structures
+    roofSlateMid: [], // Slightly lighter weathered slate roofs
+    whiteTrim: [], // Church collar and bridge rails
+    pierTimber: [], // Dark weathered timber pier decks
+    pierPilings: [], // Submerged dark wooden stilt pilings
+    stonePlinth: [], // Granite foundations & breakwater mole
+    bridgeConcrete: [], // E10 white-grey arched concrete bridge structures
     bridgeAsphalt: [], // E10 bridge roadway decks
-    rackTimber: [],    // Weathered driftwood-grey stockfish drying racks (Hjell)
-    stockfish: [],     // Hanging silver-ivory Arctic cod
-    chimney: [],       // Dark brick/slate chimneys
-    goldAccent: [],    // Church spire cross
+    rackTimber: [], // Weathered driftwood-grey stockfish drying racks (Hjell)
+    stockfish: [], // Hanging silver-ivory Arctic cod
+    goldAccent: [], // Church spire cross
   };
 
   const windowMatrices = [];
@@ -629,34 +501,44 @@ export function buildReineArchitecture(scene, gisData, spatialMask, anchors) {
   let builtCount = 0;
 
   // Build every real OSM building (skipping Reine kirke polygon which gets its bespoke hero church!)
-  for (const b of gisData.buildings || []) {
+  for (const [index, b] of gisData.buildings.entries()) {
     if (!b.outer || b.outer.length < 3) continue;
     if ((b.name || '').toLowerCase().includes('reine kirke')) {
       builtCount++;
       continue;
     }
 
-    const obb = computePolygonOBB(b.outer);
-    const { cx, cz, len, wid } = obb;
+    const [cx, cz, len, wid, angle] = survey.blocks[index];
+    const obb = { cx, cz, len, wid, angle };
 
     // Sample corner heights to detect waterfront / over-water stilt rorbuer!
-    let minY = Infinity, maxY = -Infinity, waterCorners = 0;
-    for (const [px, pz] of b.outer) {
-      const hy = getGroundHeight(px, pz);
-      if (hy < minY) minY = hy;
-      if (hy > maxY) maxY = hy;
-      if (sampleRawElevationM(px, pz) <= 0.75) waterCorners++;
-    }
+    let minY = Infinity,
+      maxY = -Infinity,
+      waterCorners = 0;
+    for (const u of [-len / 2, len / 2])
+      for (const v of [-wid / 2, wid / 2]) {
+        const px = cx + u * Math.cos(angle) - v * Math.sin(angle),
+          pz = cz + u * Math.sin(angle) + v * Math.cos(angle);
+        const hy = getGroundHeight(px, pz);
+        if (hy < minY) minY = hy;
+        if (hy > maxY) maxY = hy;
+        if (sampleRawElevationM(px, pz) <= 0.75) waterCorners++;
+      }
     const centerY = getGroundHeight(cx, cz);
 
-    // Geographic district classification (100% Authentic Real-World Lofoten!)
+    // Geographic district classification (approximate colour districts)
     const isSakrisoy = cx >= 95 && cx <= 150 && cz >= -130 && cz <= -30;
     const isHamnoy = cx >= 230 && cz <= -180;
     const isToppoya = cx >= 150 && cx < 230 && cz <= -45;
     const isOlenilsoya = cx >= -5 && cx <= 72 && cz <= -95;
-    const isWaterfront = waterCorners > 0 || minY < SEA_WATER_Y + 0.95 || b.bType === 'cabin' || b.bType === 'boathouse';
+    const isWaterfront =
+      waterCorners > 0 || minY < SEA_WATER_Y + 0.32 || b.bType === 'cabin' || b.bType === 'boathouse';
 
-    const onStilts = waterCorners >= 1 || minY < SEA_WATER_Y + 0.72 || b.bType === 'boathouse' || (b.bType === 'cabin' && minY < SEA_WATER_Y + 1.4);
+    const onStilts =
+      waterCorners >= 1 ||
+      minY < SEA_WATER_Y + 0.18 ||
+      b.bType === 'boathouse' ||
+      (b.bType === 'cabin' && minY < SEA_WATER_Y + 1.4);
     if (onStilts) stiltCount++;
 
     // Authentic geographic color assignment!
@@ -664,18 +546,19 @@ export function buildReineArchitecture(scene, gisData, spatialMask, anchors) {
     if (isSakrisoy) {
       // Iconic Sakrisøy mustard-yellow / ochre rorbuer!
       wallBucketKey = rand() < 0.88 ? (rand() < 0.58 ? 'wallYellow' : 'wallYellowWarm') : 'wallWhite';
-      if (wallBucketKey.startsWith('wallYellow')) sakrisoyYellowCount++;
     } else if (isHamnoy) {
       // Hamnøy (Eliassen Rorbuer): iconic Falu Red rorbuer + rare white trim house
       wallBucketKey = rand() < 0.88 ? (rand() < 0.55 ? 'wallRed' : 'wallRedDeep') : 'wallWhite';
     } else if (isToppoya || isOlenilsoya) {
       // Olenilsøya & Toppøya: mostly Falu Red rorbuer + occasional Nordic white/ochre
       const r = rand();
-      wallBucketKey = r < 0.72 ? (rand() < 0.55 ? 'wallRed' : 'wallRedDeep') : r < 0.90 ? 'wallWhite' : 'wallYellowWarm';
+      wallBucketKey =
+        r < 0.72 ? (rand() < 0.55 ? 'wallRed' : 'wallRedDeep') : r < 0.9 ? 'wallWhite' : 'wallYellowWarm';
     } else if (isWaterfront) {
       // Reine waterfront rorbuer: classic Falu Red & deep crimson-red!
       const r = rand();
-      wallBucketKey = r < 0.82 ? (rand() < 0.55 ? 'wallRed' : 'wallRedDeep') : r < 0.92 ? 'wallYellow' : 'wallWhite';
+      wallBucketKey =
+        r < 0.82 ? (rand() < 0.55 ? 'wallRed' : 'wallRedDeep') : r < 0.92 ? 'wallYellow' : 'wallWhite';
     } else {
       // Inland Reine village & West shore: cozy Nordic red, crisp white, fjord blue-grey, warm ochre
       const r = rand();
@@ -684,20 +567,28 @@ export function buildReineArchitecture(scene, gisData, spatialMask, anchors) {
       else if (r < 0.88) wallBucketKey = 'wallSlateBlue';
       else wallBucketKey = 'wallYellowWarm';
     }
-    if (wallBucketKey === 'wallRed' || wallBucketKey === 'wallRedDeep') faluRedCount++;
 
     // Scale realistic Nordic cabin / village house proportions (1u = 6m, gently magnified for diorama legibility)
     const isSmallShed = b.bType === 'garage' || b.bType === 'shed' || b.bType === 'bunker' || len * wid < 3.0;
-    const baseFloors = b.levels ? Math.min(2.4, b.levels) : (isSmallShed ? 0.85 : 1.25 + rand() * 0.65);
-    const wallH = isSmallShed ? 1.15 + rand() * 0.35 : THREE.MathUtils.clamp(baseFloors * 1.18 + 0.45, 1.45, 3.15);
-    const ridgeH = THREE.MathUtils.clamp(wid * (0.42 + rand() * 0.14), 0.72, 2.25);
-    const baseY = onStilts ? Math.max(SEA_WATER_Y + 0.38, minY) : Math.max(SEA_WATER_Y + 0.22, centerY);
-
+    if (simple) {
+      wallBucketKey = isSakrisoy
+        ? 'wallYellow'
+        : isWaterfront || isHamnoy || wallBucketKey.startsWith('wallRed')
+          ? 'wallRed'
+          : 'wallWhite';
+    }
+    if (wallBucketKey.startsWith('wallRed')) faluRedCount++;
+    if (isSakrisoy && wallBucketKey.startsWith('wallYellow')) sakrisoyYellowCount++;
+    const measured = b.hSource !== 'inferred' && b.h > 0;
+    const wallH = isSmallShed
+      ? 0.57 + rand() * 0.14
+      : THREE.MathUtils.clamp(measured ? b.h * 0.82 : 0.73 + rand() * 0.32 + wid * 0.045, 0.73, 1.38);
+    const ridgeH = THREE.MathUtils.clamp(wid * (0.33 + rand() * 0.088), 0.29, 1.09);
+    const baseY = Math.max(onStilts ? 0.47 : 0.22, centerY + 0.055, maxY - 0.085);
+    if (!onStilts) survey.occlude(cx, cz, Math.max(len, wid) * 0.68 + 0.6);
     pushNordicBuilding({
       buckets,
       windowMatrices,
-      frameBucket: buckets.whiteTrim,
-      b,
       obb,
       wallBucketKey,
       baseY,
@@ -713,98 +604,156 @@ export function buildReineArchitecture(scene, gisData, spatialMask, anchors) {
   pushReineKirke(buckets, windowMatrices, anchors.reineKirke);
 
   // Hero Landmark 2: Signature E10 Arched Fjord Bridges (exact flush alignment with surveyed E10 road endpoints!)
-  const bridges = [
-    // Bridge 1: NW E10 West Channel Bridge (Reinebrua West: Road 221 <-> Road 196)
-    { name: 'Reinebrua West', start: [-142.0, -68.8], end: [-122.0, -75.6], peakY: 2.6, width: 2.7, piers: 2, archCurve: 0.4 },
-    // Bridge 2: Reinebrua South Causeway Bridge (Road 34 <-> Road 21 island curve)
-    { name: 'Reinebrua South', start: [-136.5, 0.6], end: [-127.6, -3.3], peakY: 1.4, width: 2.4, piers: 1, archCurve: -0.6 },
-    // Bridge 3: E10 Sakrisøy Bridge (Olenilsøya Road 136 <-> Sakrisøy Road 143/105)
-    { name: 'Sakrisøy Bridge', start: [55.2, -124.8], end: [97.8, -117.8], peakY: 4.1, width: 2.9, piers: 3, archCurve: -1.1 },
-    // Bridge 4: E10 Sakrisøy–Toppøya Short Fjord Bridge (Road 105 <-> Road 101)
-    { name: 'Sakrisøy-Toppøya Bridge', start: [135.8, -109.8], end: [145.0, -106.4], peakY: 1.35, width: 2.8, piers: 1, archCurve: 0.0 },
-    // Bridge 5: Iconic E10 Hamnøy Bridge (Toppøya Road 103 <-> Hamnøy Road 135/102)
-    { name: 'Hamnøy Bridge', start: [213.8, -180.9], end: [260.4, -181.1], peakY: 4.5, width: 2.9, piers: 3, archCurve: 0.0 },
-  ];
+  const bridges = survey.bridges;
   for (const br of bridges) pushNordicFjordBridge(buckets, br);
 
   // Hero Landmark 3: Reine Harbor Breakwater Causeway & Red/White Lighthouse
   const beaconMat = pushReineBreakwaterAndLighthouse(buckets, anchors.reineLighthouse, group);
 
   // Hero Landmark 4: Traditional Wooden Stockfish Drying Racks (Hjell / 鳕鱼晒架)
-  pushStockfishRackCluster(buckets, 36.5, -118.5, 0.32, 5, rand);   // Olenilsøya famous stockfish racks!
-  pushStockfishRackCluster(buckets, 47.0, -128.0, -0.20, 4, rand);  // Olenilsøya East racks
-  pushStockfishRackCluster(buckets, 114.0, -94.0, 0.45, 3, rand);   // Sakrisøy cove racks
-  pushStockfishRackCluster(buckets, -55.5, 11.5, -0.35, 3, rand);   // Reine harbor north racks
-  pushStockfishRackCluster(buckets, -19.0, 22.0, 0.25, 3, rand);    // Reine harbor east racks
-
-  // Hero Waterfront Timber Boat Piers (Reine Harbor, Sakrisøy & Hamnøy)
-  const extraPiers = [
-    { x: -34.0, z: 10.5, len: 9.5, wid: 2.0, yaw: 0.48 },
-    { x: -45.5, z: 22.0, len: 8.5, wid: 1.9, yaw: 0.30 },
-    { x: 112.0, z: -102.0, len: 8.0, wid: 1.8, yaw: -0.52 },
-    { x: 248.5, z: -201.0, len: 8.5, wid: 1.9, yaw: 0.62 },
-  ];
-  for (const ep of extraPiers) {
-    const deck = new THREE.BoxGeometry(ep.len, 0.22, ep.wid);
-    buckets.pierTimber.push(placeGeo(deck, ep.x, SEA_WATER_Y + 0.46, ep.z, ep.yaw));
-    const cosY = Math.cos(ep.yaw), sinY = Math.sin(ep.yaw);
-    for (let i = -2; i <= 2; i++) {
-      const lx = i * (ep.len * 0.22);
-      for (const sz of [-0.72, 0.72]) {
-        const wx = ep.x + lx * cosY + sz * sinY;
-        const wz = ep.z - lx * sinY + sz * cosY;
-        const pile = new THREE.CylinderGeometry(0.11, 0.13, 1.95, 6);
-        pile.translate(wx, SEA_WATER_Y - 0.52, wz);
-        buckets.pierPilings.push(pile);
+  if (!simple) {
+    pushStockfishRackCluster(buckets, 36.5, -118.5, 0.32, 5, rand); // Olenilsøya famous stockfish racks!
+    pushStockfishRackCluster(buckets, 47.0, -128.0, -0.2, 4, rand); // Olenilsøya East racks
+    pushStockfishRackCluster(buckets, 114.0, -94.0, 0.45, 3, rand); // Sakrisøy cove racks
+    pushStockfishRackCluster(buckets, -55.5, 11.5, -0.35, 3, rand); // Reine harbor north racks
+    pushStockfishRackCluster(buckets, -19.0, 22.0, 0.25, 3, rand); // Reine harbor east racks
+  }
+  // Surveyed timber piers, including the inner harbour fingers.
+  for (const line of survey.timberPiers) {
+    for (let i = 1; i < line.length; i++) {
+      const [x, z] = line[i - 1],
+        [u, v] = line[i];
+      const len = Math.hypot(u - x, v - z);
+      const yaw = Math.atan2(z - v, u - x);
+      buckets.pierTimber.push(
+        placeGeo(new THREE.BoxGeometry(len + 0.12, 0.17, 0.52), (x + u) / 2, 0.37, (z + v) / 2, yaw),
+      );
+      for (let j = 0; j <= Math.ceil(len / 1.6); j++) {
+        const t = j / Math.ceil(len / 1.6);
+        buckets.pierPilings.push(
+          placeGeo(new THREE.CylinderGeometry(0.088, 0.095, 1.7, 6), x + (u - x) * t, -0.34, z + (v - z) * t),
+        );
       }
     }
   }
-
   // =========================================================================
   // MERGE STATIC GEOMETRIES BY MATERIAL (~15 draw calls total!)
   // =========================================================================
-  const makeWallMat = (hex, key) =>
-    applyBoundaryFade(
-      applyArchGroundAOShader(
-        new THREE.MeshStandardMaterial({ color: hex, roughness: 0.88, metalness: 0.0, flatShading: true }),
-        key
-      )
-    );
+  const makeWallMat = (color) =>
+    applyBoundaryFade(new THREE.MeshStandardMaterial({ color, roughness: 0.96, metalness: 0, flatShading: true }));
 
   const makeSnowMat = (hex, roughness = 0.88, snowCfg = { pattern: 'roof', coverage: 0.86, threshold: 0.44 }) =>
     applySnowCoating(
       new THREE.MeshStandardMaterial({ color: hex, roughness, metalness: 0.04, flatShading: true }),
-      snowCfg
+      snowCfg,
     );
 
   const materialDefs = {
-    wallRed: makeWallMat('#b84237', 'reine-wall-red'),
-    wallRedDeep: makeWallMat('#9e362e', 'reine-wall-red-deep'),
-    wallYellow: makeWallMat('#dfa83e', 'reine-wall-yellow'),
-    wallYellowWarm: makeWallMat('#cf9330', 'reine-wall-yellow-warm'),
-    wallWhite: makeWallMat('#ede7dc', 'reine-wall-white'),
-    wallSlateBlue: makeWallMat('#93a8b8', 'reine-wall-slate'),
-    roofSlateDark: makeSnowMat('#3a424c', 0.82),
-    roofSlateMid: makeSnowMat('#4b545f', 0.84),
-    whiteTrim: applyBoundaryFade(new THREE.MeshStandardMaterial({ color: '#f5efe4', roughness: 0.86, metalness: 0.0 })),
-    pierTimber: makeSnowMat('#4e4036', 0.92, { pattern: 'pavement', coverage: 0.68, threshold: 0.50 }),
-    pierPilings: applyBoundaryFade(new THREE.MeshStandardMaterial({ color: '#392f28', roughness: 0.94, metalness: 0.0 })),
-    stonePlinth: makeSnowMat('#6c7178', 0.93, { pattern: 'roof', coverage: 0.60, threshold: 0.52 }),
-    bridgeConcrete: makeSnowMat('#e4e0d8', 0.88, { pattern: 'roof', coverage: 0.72, threshold: 0.48 }),
-    bridgeAsphalt: makeSnowMat('#687079', 0.92, { pattern: 'road', coverage: 0.74, threshold: 0.45 }),
-    rackTimber: makeSnowMat('#786b5e', 0.94, { pattern: 'roof', coverage: 0.65, threshold: 0.50 }),
-    stockfish: applyBoundaryFade(new THREE.MeshStandardMaterial({ color: '#d8d2c2', roughness: 0.86, metalness: 0.04 })),
-    chimney: makeSnowMat('#555052', 0.90),
-    goldAccent: applyBoundaryFade(new THREE.MeshStandardMaterial({ color: '#e8c458', roughness: 0.35, metalness: 0.65 })),
+    wallRed: makeWallMat('#a62c22'),
+    wallRedDeep: makeWallMat('#7f211b'),
+    wallYellow: makeWallMat('#d4891e'),
+    wallYellowWarm: makeWallMat('#b86d19'),
+    wallWhite: makeWallMat('#e8decb'),
+    wallSlateBlue: makeWallMat('#4a6473'),
+    roofSlateDark: makeSnowMat('#252d38', 0.68),
+    roofSlateMid: makeSnowMat('#3b444f', 0.72),
+    whiteTrim: applyBoundaryFade(
+      new THREE.MeshStandardMaterial({ color: '#ebe4d6', roughness: 0.84, metalness: 0.0 }),
+    ),
+    pierTimber: makeSnowMat('#4a3728', 0.9, { pattern: 'pavement', coverage: 0.68, threshold: 0.5 }),
+    pierPilings: applyBoundaryFade(
+      new THREE.MeshStandardMaterial({ color: '#2e221a', roughness: 0.94, metalness: 0.0 }),
+    ),
+    stonePlinth: makeSnowMat('#575a58', 0.92, { pattern: 'roof', coverage: 0.6, threshold: 0.52 }),
+    bridgeConcrete: makeSnowMat('#c7c0b3', 0.86, { pattern: 'roof', coverage: 0.72, threshold: 0.48 }),
+    bridgeAsphalt: makeSnowMat('#464d56', 0.9, { pattern: 'road', coverage: 0.74, threshold: 0.45 }),
+    rackTimber: makeSnowMat('#615244', 0.94, { pattern: 'roof', coverage: 0.65, threshold: 0.5 }),
+    stockfish: applyBoundaryFade(
+      new THREE.MeshStandardMaterial({ color: '#cfc5b0', roughness: 0.86, metalness: 0.04 }),
+    ),
+    goldAccent: applyBoundaryFade(
+      new THREE.MeshStandardMaterial({ color: '#e6b83e', roughness: 0.32, metalness: 0.68 }),
+    ),
   };
 
+  if (simple) {
+    materialDefs.roofSlateDark.color.set('#28313c');
+    materialDefs.roofSlateMid.color.set('#3c4550');
+    materialDefs.whiteTrim.color.set('#dad4c6');
+    materialDefs.bridgeConcrete.color.set('#beb7aa');
+  }
+  if (!simple) {
+    materialDefs.roofSlateDark.color.set('#252d38');
+    materialDefs.roofSlateMid.color.set('#3d4652');
+  }
   let drawCalls = 0;
   for (const [key, list] of Object.entries(buckets)) {
     if (!list || list.length === 0) continue;
     const merged = normalizeAndMerge(list);
-    for (const g of list) g.dispose();
     if (!merged) continue;
+    if (!simple && key.startsWith('roof')) {
+      const pos = merged.attributes.position;
+      const colors = new Float32Array(pos.count * 3);
+      let start = 0;
+      // Keep the roof quiet, with a cooler eave and a sun-bleached ridge.
+      for (const part of list) {
+        const end = start + (part.index?.count ?? part.attributes.position.count);
+        let low = Infinity,
+          high = -Infinity;
+        for (let j = start; j < end; j++) {
+          low = Math.min(low, pos.getY(j));
+          high = Math.max(high, pos.getY(j));
+        }
+        const tint = Math.sin(pos.getX(start) * 0.94 + pos.getZ(start) * 1.73);
+        for (let j = start; j < end; j++) {
+          const lift = (pos.getY(j) - low) / Math.max(0.01, high - low);
+          const value = 0.72 + 0.48 * lift;
+          colors[j * 3] = value * (1 + 0.11 * tint);
+          colors[j * 3 + 1] = value;
+          colors[j * 3 + 2] = value * (1.04 - 0.09 * tint);
+        }
+        start = end;
+      }
+      merged.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+      materialDefs[key].vertexColors = true;
+    }
+    if (key.startsWith('wall')) {
+      // Local height per volume keeps the shadow at the foot of each house.
+      const pos = merged.attributes.position,
+        colors = [];
+      let start = 0;
+      for (const part of list) {
+        const end = start + (part.index?.count ?? part.attributes.position.count);
+        let ymin = Infinity;
+        for (let j = start; j < end; j++) ymin = Math.min(ymin, pos.getY(j));
+        for (let j = start; j < end; j++) {
+          const foot = Math.exp(-Math.max(0, pos.getY(j) - ymin) * 9);
+          colors.push(1 - 0.39 * foot, 1 - 0.33 * foot, 1 - 0.23 * foot);
+        }
+        start = end;
+      }
+      merged.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+      materialDefs[key].vertexColors = true;
+    }
+    if (!simple && (key.startsWith('wallRed') || key.startsWith('wallYellow'))) {
+      // A little bounce from the sunlit piers carries colour into the shaded fronts.
+      const mat = materialDefs[key],
+        previous = mat.onBeforeCompile;
+      mat.onBeforeCompile = (shader, renderer) => {
+        previous.call(mat, shader, renderer);
+        shader.fragmentShader = shader.fragmentShader.replace(
+          '#include <opaque_fragment>',
+          `
+          outgoingLight+=diffuseColor.rgb*vec3(.105,.064,.039)*(1.-uGNightFactor);
+          #include <opaque_fragment>`,
+        );
+      };
+      mat.customProgramCacheKey = () => 'reine-pier-bounce';
+    }
+    if (/^(roof|wall|pier|stone)/.test(key)) paintMaterial(materialDefs[key], 1);
+    for (const g of list) g.dispose();
     const mesh = new THREE.Mesh(merged, materialDefs[key]);
+    mesh.name = key;
     mesh.castShadow = key !== 'stockfish' && key !== 'whiteTrim';
     mesh.receiveShadow = true;
     group.add(mesh);
@@ -819,7 +768,7 @@ export function buildReineArchitecture(scene, gisData, spatialMask, anchors) {
   const winCount = Math.max(1, windowMatrices.length);
   const roomDataArr = new Float32Array(winCount * 2);
   for (let i = 0; i < winCount; i++) {
-    roomDataArr[i * 2] = rand() < 0.90 ? (0.68 + rand() * 0.32) : 0.28;
+    roomDataArr[i * 2] = rand() < 0.9 ? 0.68 + rand() * 0.32 : 0.28;
     roomDataArr[i * 2 + 1] = rand();
   }
   winGeo.setAttribute('aRoomData', new THREE.InstancedBufferAttribute(roomDataArr, 2));
@@ -836,12 +785,12 @@ export function buildReineArchitecture(scene, gisData, spatialMask, anchors) {
   scene.add(group);
 
   // Subtle style adaptation for maquette vs colorful Nordic rorbuer!
-  const baseRed = new THREE.Color('#b84237');
-  const baseRedDeep = new THREE.Color('#9e362e');
-  const baseYellow = new THREE.Color('#dfa83e');
-  const baseYellowWarm = new THREE.Color('#cf9330');
-  const baseWhite = new THREE.Color('#ede7dc');
-  const baseSlateBlue = new THREE.Color('#93a8b8');
+  const baseRed = new THREE.Color('#a62c22');
+  const baseRedDeep = new THREE.Color('#7f211b');
+  const baseYellow = new THREE.Color('#d4891e');
+  const baseYellowWarm = new THREE.Color('#b86d19');
+  const baseWhite = new THREE.Color('#e8decb');
+  const baseSlateBlue = new THREE.Color('#4a6473');
   const maquetteWall = new THREE.Color('#dfd5c3');
   const maquetteAccent = new THREE.Color('#c8b69c');
   const beaconDayCol = new THREE.Color('#d8e2e8');
@@ -862,6 +811,7 @@ export function buildReineArchitecture(scene, gisData, spatialMask, anchors) {
     },
     update(dt, state) {
       pulseTime += dt;
+      materialDefs.bridgeAsphalt.color.copy(state.roadColor).multiplyScalar(simple ? 0.86 : 0.9);
       const nf = state?.nightFactor ?? 0;
       winNightGlow.value = nf;
       winDuskTint.value = state?.duskFactor ?? Math.min(1, nf * 1.25);
@@ -879,7 +829,9 @@ export function buildReineArchitecture(scene, gisData, spatialMask, anchors) {
 
       // Gentle Reine Harbor Lighthouse beacon pulse at dusk & night
       const pulse = 0.72 + 0.28 * Math.sin(pulseTime * 2.4);
-      beaconMat.color.copy(beaconDayCol).lerp(beaconNightCol, THREE.MathUtils.clamp(state.nightFactor * 1.25, 0, 1));
+      beaconMat.color
+        .copy(beaconDayCol)
+        .lerp(beaconNightCol, THREE.MathUtils.clamp(state.nightFactor * 1.25, 0, 1));
       beaconMat.color.multiplyScalar(1.0 + state.nightFactor * 0.45 * pulse);
     },
   };

@@ -1112,3 +1112,14 @@ body.theme-dusk .dd-shadow-row {
   position: relative;
   z-index: 2;
 }
+
+.dropdown-panel .credits {
+  display: grid;
+  gap: 3px;
+  padding: 4px;
+  font-size: 11px;
+  line-height: 1.4;
+}
+.credits a { color: inherit; text-underline-offset: 2px; }
+
+.dd-btn[data-version] { text-decoration: none; }
