@@ -154,6 +154,7 @@ a {
 /* Smooth outward dissolve of UI chrome when launching the cloud-dive shuttle */
 body.shuttle-departing .masthead,
 body.shuttle-departing .corner-orbs,
+body.shuttle-departing .bj-clock,
 body.shuttle-departing .atlas-bottom,
 body.shuttle-departing .world-markers {
   opacity: 0 !important;
@@ -1007,9 +1008,116 @@ body.mood-night .atlas-directory::before {
 }
 
 /* ============================================================================
+ * TOP-CENTER LIQUID GLASS BEIJING CLOCK
+ * ============================================================================ */
+.bj-clock {
+  position: fixed;
+  top: max(14px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 22;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  padding: 9px 26px 10px;
+  border-radius: 28px;
+  background: var(--lg-surface);
+  color: var(--ink-strong);
+  box-shadow:
+    var(--lg-shadow),
+    inset 0 -1px 2px rgba(255, 255, 255, 0.16),
+    inset 0 0 0 0.5px rgba(255, 255, 255, 0.38);
+  backdrop-filter: var(--lg-backdrop);
+  -webkit-backdrop-filter: var(--lg-backdrop);
+  overflow: hidden;
+}
+
+.bj-clock::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.30) 0%, rgba(255, 255, 255, 0) 46%);
+  pointer-events: none;
+}
+
+body.mood-night .bj-clock::before {
+  background: linear-gradient(180deg, rgba(220, 240, 255, 0.14) 0%, rgba(220, 240, 255, 0) 46%);
+}
+
+.bj-clock > * {
+  position: relative;
+}
+
+.bj-clock-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.16em;
+  color: var(--ink-muted);
+}
+
+.bj-clock-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--marker-red);
+  box-shadow: 0 0 6px var(--marker-red);
+  animation: bj-clock-pulse 2s ease-in-out infinite;
+}
+
+@keyframes bj-clock-pulse {
+  50% { opacity: 0.35; }
+}
+
+.bj-clock-time {
+  font-family: -apple-system, "SF Pro Display", "Helvetica Neue", "Inter", system-ui, sans-serif;
+  font-size: clamp(30px, 3.4vw, 40px);
+  font-weight: 200;
+  line-height: 1.08;
+  letter-spacing: 0.01em;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-strong);
+}
+
+.bj-clock-sec {
+  font-size: 0.5em;
+  font-weight: 300;
+  letter-spacing: 0.02em;
+  color: var(--ink-muted);
+  margin-left: 1px;
+}
+
+.bj-clock-date {
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  color: var(--ink-soft);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bj-clock-dot { animation: none; }
+}
+
+/* ============================================================================
  * MOBILE & PORTRAIT RESPONSIVE ADAPTATION (<=768px)
  * ============================================================================ */
 @media (max-width: 768px) {
+  .bj-clock {
+    top: max(12px, env(safe-area-inset-top));
+    padding: 6px 14px 7px;
+    border-radius: 20px;
+  }
+
+  .bj-clock-label { font-size: 8.5px; letter-spacing: 0.1em; }
+  .bj-clock-time { font-size: 22px; }
+  .bj-clock-date { font-size: 9px; letter-spacing: 0.04em; }
+
   .masthead {
     top: max(15px, env(safe-area-inset-top));
     left: max(16px, env(safe-area-inset-left));
@@ -1121,5 +1229,12 @@ body.mood-night .atlas-directory::before {
   *::after {
     transition-duration: 0.01ms !important;
     animation-duration: 0.01ms !important;
+  }
+}
+
+@media (max-width: 480px) {
+  .masthead-en {
+    font-size: 7.5px;
+    letter-spacing: 0.1em;
   }
 }

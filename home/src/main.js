@@ -5,6 +5,34 @@ import { mountJourney, revealJourney, travel } from '../../shared/journey.js';
 
 mountJourney();
 
+// Beijing time widget (always Asia/Shanghai, regardless of the visitor's timezone)
+const bjTimeEl = document.getElementById('bj-clock-time');
+const bjDateEl = document.getElementById('bj-clock-date');
+if (bjTimeEl && bjDateEl) {
+  const bjFmt = new Intl.DateTimeFormat('zh-CN', {
+    timeZone: 'Asia/Shanghai',
+    hour12: false,
+    hourCycle: 'h23',
+    year: 'numeric',
+    month: 'numeric',
+    day: 'numeric',
+    weekday: 'long',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+  });
+  const tickBeijingClock = () => {
+    const now = new Date();
+    const p = Object.fromEntries(bjFmt.formatToParts(now).map((x) => [x.type, x.value]));
+    bjTimeEl.firstChild.nodeValue = `${p.hour}:${p.minute}`;
+    bjTimeEl.lastElementChild.textContent = `:${p.second}`;
+    bjTimeEl.dateTime = now.toISOString();
+    bjDateEl.textContent = `${p.month}月${p.day}日 ${p.weekday}`;
+    setTimeout(tickBeijingClock, 1000 - (now.getTime() % 1000) + 5);
+  };
+  tickBeijingClock();
+}
+
 const quickListEl = document.getElementById('location-list');
 const countryTabsEl = document.getElementById('country-tabs');
 const dirEl = document.getElementById('atlas-directory');
