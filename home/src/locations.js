@@ -232,6 +232,22 @@ export function formatCoordinates({ lat, lon }) {
   return `${Math.abs(lat).toFixed(2)}° ${lat >= 0 ? 'N' : 'S'} · ${Math.abs(lon).toFixed(2)}° ${lon >= 0 ? 'E' : 'W'}`;
 }
 
+export function distanceKm(from, to) {
+  if (!from || !to) return 0;
+  const toRad = (deg) => (deg * Math.PI) / 180;
+  const dLat = toRad(to.lat - from.lat);
+  const dLon = toRad(to.lon - from.lon);
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(from.lat)) * Math.cos(toRad(to.lat)) * Math.sin(dLon / 2) ** 2;
+  return 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+export function formatDistance(km) {
+  if (!Number.isFinite(km) || km < 1) return '—';
+  return `${Math.round(km).toLocaleString('zh-CN')} km`;
+}
+
 /**
  * Group locations hierarchically by Country -> Province/City so the directory
  * scales gracefully to dozens or hundreds of miniature worlds in the future.
