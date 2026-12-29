@@ -95,12 +95,13 @@ function paintAtlasTexture() {
   const ctx = canvas.getContext('2d');
   const { landFill, landStroke, countryStroke } = buildAtlasPaths(MAP_W, MAP_H);
 
-  ctx.fillStyle = '#0a1220';
+  ctx.fillStyle = '#d7e4e6';
   ctx.fillRect(0, 0, MAP_W, MAP_H);
 
   ctx.save();
-  ctx.strokeStyle = 'rgba(78, 108, 142, 0.16)';
-  ctx.lineWidth = 1;
+  ctx.strokeStyle = 'rgba(92, 78, 58, 0.14)';
+  ctx.lineWidth = 1.1;
+  ctx.setLineDash([7, 9]);
   for (let lon = -180; lon <= 180; lon += 15) {
     const x = ((lon + 180) / 360) * MAP_W;
     ctx.beginPath();
@@ -117,16 +118,27 @@ function paintAtlasTexture() {
   }
   ctx.restore();
 
-  ctx.fillStyle = '#151d2b';
+  ctx.fillStyle = '#f0e4c8';
   ctx.fill(landFill, 'evenodd');
 
-  ctx.strokeStyle = 'rgba(92, 128, 164, 0.42)';
-  ctx.lineWidth = 1.15;
+  ctx.save();
+  ctx.globalAlpha = 0.08;
+  for (let i = 0; i < 1800; i++) {
+    const x = ((i * 97) % MAP_W);
+    const y = ((i * 53) % MAP_H);
+    ctx.fillStyle = i % 2 ? '#8a7354' : '#fff8ea';
+    ctx.fillRect(x, y, 1.4, 1.4);
+  }
+  ctx.restore();
+
+  ctx.strokeStyle = 'rgba(92, 70, 46, 0.38)';
+  ctx.lineWidth = 1.2;
   ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
   ctx.stroke(countryStroke);
 
-  ctx.strokeStyle = 'rgba(126, 164, 198, 0.55)';
-  ctx.lineWidth = 1.35;
+  ctx.strokeStyle = '#5c4630';
+  ctx.lineWidth = 1.8;
   ctx.stroke(landStroke);
 
   return canvas;
@@ -229,7 +241,7 @@ export function createFlatMap(canvas, { onViewChange, onDragStart } = {}) {
     const mx = (a.x + b.x) / 2;
     const my = (a.y + b.y) / 2 - Math.min(90, Math.hypot(a.x - b.x, a.y - b.y) * 0.22);
     ctx.save();
-    ctx.strokeStyle = 'rgba(255, 106, 58, 0.78)';
+    ctx.strokeStyle = 'rgba(184, 74, 42, 0.82)';
     ctx.lineWidth = 1.6;
     ctx.setLineDash([5, 6]);
     ctx.beginPath();
@@ -244,7 +256,7 @@ export function createFlatMap(canvas, { onViewChange, onDragStart } = {}) {
   function draw() {
     const { worldW, worldH } = worldSize();
     ctx.clearRect(0, 0, width, height);
-    ctx.fillStyle = '#070d16';
+    ctx.fillStyle = '#d7e4e6';
     ctx.fillRect(0, 0, width, height);
 
     const originX = width / 2 - ((centerLon + 180) / 360) * worldW;

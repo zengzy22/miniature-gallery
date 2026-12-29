@@ -292,7 +292,7 @@ enterEl.addEventListener('click', (event) => {
     direction: 'dive',
     label: active.name,
     sublabel: active.title || active.province,
-    night: true,
+    night: false,
     beforeLeave: () => {
       document.body.classList.add('shuttle-departing');
       worldViewEl.classList.add('world-departing');
