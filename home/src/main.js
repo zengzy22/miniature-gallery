@@ -117,11 +117,13 @@ function positionClusterPopover(cluster) {
   const { width, height } = atlasMap?.getSize() || { width: window.innerWidth, height: window.innerHeight };
   const pw = clusterPopoverEl.offsetWidth || 152;
   const ph = clusterPopoverEl.offsetHeight || 118;
+  const ticketTop = document.getElementById('ticket-dock')?.getBoundingClientRect().top ?? height - 260;
+  const maxTop = Math.max(72, ticketTop - ph - 8);
   let left = cluster.x + 18;
   if (left + pw > width - 12) left = cluster.x - pw - 18;
   left = Math.max(12, Math.min(width - pw - 12, left));
   let top = cluster.y - ph * 0.5;
-  top = Math.max(72, Math.min(height - ph - 250, top));
+  top = Math.max(72, Math.min(maxTop, top));
   if (!pinCardEl.hidden) {
     const card = pinCardEl.getBoundingClientRect();
     const stage = worldViewEl.getBoundingClientRect();
@@ -134,9 +136,10 @@ function positionClusterPopover(cluster) {
       top + ph > cardTop;
     if (overlaps) {
       top = cardTop + card.height + 10;
-      if (top + ph > height - 250) top = Math.max(72, cardTop - ph - 10);
+      if (top + ph > ticketTop - 8) top = Math.max(72, cardTop - ph - 10);
     }
   }
+  top = Math.max(72, Math.min(maxTop, top));
   clusterPopoverEl.style.left = `${left.toFixed(1)}px`;
   clusterPopoverEl.style.top = `${top.toFixed(1)}px`;
 }
