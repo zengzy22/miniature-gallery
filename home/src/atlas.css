@@ -249,6 +249,8 @@ a {
   object-fit: cover;
   background: var(--paper-deep);
   border-radius: 14px;
+  -webkit-user-drag: none;
+  user-select: none;
 }
 
 .pin-card-copy {

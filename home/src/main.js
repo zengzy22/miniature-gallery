@@ -388,6 +388,9 @@ document.addEventListener('click', (event) => {
   }
 });
 
+pinCardEl.addEventListener('dragstart', (event) => {
+  event.preventDefault();
+});
 pinCardEl.addEventListener('pointerdown', (event) => {
   atlasMap?.pointerDown(event);
 });
