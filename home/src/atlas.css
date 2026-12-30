@@ -348,45 +348,138 @@ body.browser-fullscreen .icon-btn .ico-fs-exit {
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  padding: 0 8px 10px 0;
+  gap: 16px;
   background: transparent;
-  border-radius: 0;
-  -webkit-mask-image:
-    radial-gradient(circle 15px at left 50%, transparent 14px, #000 15px),
-    radial-gradient(circle 15px at right 50%, transparent 14px, #000 15px);
-  -webkit-mask-composite: source-in;
-  mask-image:
-    radial-gradient(circle 15px at left 50%, transparent 14px, #000 15px),
-    radial-gradient(circle 15px at right 50%, transparent 14px, #000 15px);
-  mask-composite: intersect;
 }
 
-.ticket-sheet,
-.ticket-stub {
+.ticket-piece {
   position: relative;
-  background: var(--paper);
-  box-shadow: 6px 7px 0 #c2b598;
-}
-
-.ticket-sheet {
-  padding: 16px 22px 14px;
-  border-radius: 18px 22px 12px 10px;
+  padding: 0 10px 12px 0;
 }
 
 .ticket-stub {
-  padding: 12px 22px 14px;
-  border-radius: 10px 12px 16px 14px;
+  width: 88%;
+  align-self: flex-end;
 }
 
-.ticket-stub::before {
-  content: "";
+.ticket-core,
+.ticket-ink,
+.ticket-face {
+  clip-path: polygon(
+    1% 4%,
+    14% 1%,
+    29% 3%,
+    47% 0,
+    66% 2%,
+    84% 1%,
+    99% 5%,
+    100% 24%,
+    98% 51%,
+    100% 74%,
+    96% 100%,
+    91% 78%,
+    87% 96%,
+    81% 72%,
+    76% 100%,
+    70% 81%,
+    66% 94%,
+    59% 70%,
+    54% 100%,
+    48% 76%,
+    43% 98%,
+    36% 68%,
+    31% 100%,
+    25% 80%,
+    20% 93%,
+    14% 74%,
+    9% 100%,
+    4% 82%,
+    0 97%,
+    2% 68%,
+    0 39%,
+    2% 16%
+  );
+}
+
+.ticket-stub .ticket-core,
+.ticket-stub .ticket-ink,
+.ticket-stub .ticket-face {
+  clip-path: polygon(
+    0 4%,
+    4% 22%,
+    9% 2%,
+    13% 28%,
+    19% 0,
+    24% 18%,
+    30% 6%,
+    35% 26%,
+    41% 1%,
+    46% 20%,
+    52% 4%,
+    57% 30%,
+    63% 0,
+    68% 17%,
+    74% 5%,
+    79% 24%,
+    85% 2%,
+    90% 19%,
+    95% 3%,
+    100% 8%,
+    98% 32%,
+    100% 58%,
+    98% 80%,
+    100% 96%,
+    74% 100%,
+    49% 97%,
+    24% 100%,
+    2% 96%,
+    1% 70%,
+    0 44%,
+    2% 20%
+  );
+}
+
+.ticket-core,
+.ticket-ink {
   position: absolute;
-  left: 24px;
-  right: 24px;
-  top: -7px;
-  border-top: 2px dashed #6f6756;
-  pointer-events: none;
+  top: 0;
+  left: 0;
+  right: 10px;
+  bottom: 12px;
+}
+
+.ticket-core {
+  background: #9c9076;
+  transform: translate(8px, 9px);
+}
+
+.ticket-ink {
+  background: #4a4e42;
+}
+
+.ticket-face {
+  position: relative;
+  z-index: 1;
+  margin: 0 10px 12px 0;
+  background: var(--paper);
+}
+
+.ticket-sheet .ticket-face {
+  padding: 16px 22px 34px;
+}
+
+.ticket-stub .ticket-face {
+  padding: 26px 18px 14px;
+}
+
+.ticket-stub-mark {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+  font-family: var(--hand);
+  font-size: var(--text-meta);
+  color: var(--ink-soft);
 }
 
 .ticket-head {
@@ -561,22 +654,37 @@ body.shuttle-departing .pin-card {
   }
 
   .ticket-pass {
-    gap: 12px;
-    padding: 0 6px 8px 0;
+    gap: 14px;
   }
 
-  .ticket-stub::before {
-    left: 18px;
-    right: 18px;
-    top: -6px;
+  .ticket-piece {
+    padding: 0 8px 10px 0;
   }
 
-  .ticket-sheet {
-    padding: 14px 16px 12px;
+  .ticket-core,
+  .ticket-ink {
+    right: 8px;
+    bottom: 10px;
+  }
+
+  .ticket-core {
+    transform: translate(6px, 7px);
+  }
+
+  .ticket-face {
+    margin: 0 8px 10px 0;
   }
 
   .ticket-stub {
-    padding: 10px 16px 12px;
+    width: 92%;
+  }
+
+  .ticket-sheet .ticket-face {
+    padding: 14px 16px 30px;
+  }
+
+  .ticket-stub .ticket-face {
+    padding: 22px 14px 12px;
   }
 
   .ticket-meta {
