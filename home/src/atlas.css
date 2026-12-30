@@ -233,7 +233,7 @@ a {
   border-radius: var(--radius-card);
   background: var(--paper);
   color: var(--ink);
-  pointer-events: none;
+  pointer-events: auto;
   padding: 10px 10px 12px;
 }
 

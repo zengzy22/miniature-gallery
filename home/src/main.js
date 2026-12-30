@@ -221,13 +221,38 @@ function clusterMarkers() {
     orb.style.transform = `translate3d(${cluster.x.toFixed(1)}px, ${cluster.y.toFixed(1)}px, 0) translate(-50%, -50%)`;
   }
 
+  positionPinCard();
+
   if (openClusterKey) {
     const still = clusters.find((cluster) => cluster.key === openClusterKey);
     if (still) positionClusterPopover(still);
     else closeClusterPopover();
   }
+}
 
-  positionPinCard();
+function markerObstacles() {
+  const points = [];
+  for (const item of controls) {
+    if (item.element.style.visibility === 'hidden') continue;
+    if (item.slug === active?.slug) continue;
+    const point = atlasMap.project(item.lat, item.lon);
+    points.push(point);
+  }
+  for (const cluster of latestClusters) {
+    if (cluster.items.some((item) => item.slug === active?.slug)) continue;
+    points.push({ x: cluster.x, y: cluster.y });
+  }
+  return points;
+}
+
+function cardHitsMarker(left, top, cardW, cardH, points) {
+  const pad = 16;
+  return points.some((point) => (
+    point.x >= left - pad &&
+    point.x <= left + cardW + pad &&
+    point.y >= top - pad &&
+    point.y <= top + cardH + pad
+  ));
 }
 
 function positionPinCard() {
@@ -237,15 +262,22 @@ function positionPinCard() {
   const point = clustered ? { x: clustered.x, y: clustered.y } : atlasMap.project(active.lat, active.lon);
   const cardW = pinCardEl.offsetWidth || 248;
   const cardH = pinCardEl.offsetHeight || 180;
-  let left = point.x + 22;
-  if (left + cardW > width - 12) left = point.x - cardW - 22;
-  left = Math.max(12, Math.min(width - cardW - 12, left));
-  let top = point.y - cardH - 28;
-  if (top < 68) top = point.y + 36;
   const ticketTop = document.getElementById('ticket-dock')?.getBoundingClientRect().top ?? height - 260;
-  if (top + cardH > ticketTop - 8) top = Math.max(68, ticketTop - cardH - 8);
-  pinCardEl.style.left = `${left.toFixed(1)}px`;
-  pinCardEl.style.top = `${top.toFixed(1)}px`;
+  const maxTop = Math.max(68, ticketTop - cardH - 8);
+  const clamp = (left, top) => ({
+    left: Math.max(12, Math.min(width - cardW - 12, left)),
+    top: Math.max(68, Math.min(maxTop, top)),
+  });
+  const candidates = [
+    clamp(point.x + 22, point.y - cardH - 28),
+    clamp(point.x - cardW - 22, point.y - cardH - 28),
+    clamp(point.x + 22, point.y + 36),
+    clamp(point.x - cardW - 22, point.y + 36),
+  ];
+  const obstacles = markerObstacles();
+  const chosen = candidates.find((candidate) => !cardHitsMarker(candidate.left, candidate.top, cardW, cardH, obstacles)) || candidates[0];
+  pinCardEl.style.left = `${chosen.left.toFixed(1)}px`;
+  pinCardEl.style.top = `${chosen.top.toFixed(1)}px`;
 }
 
 function updateTicket(location) {
