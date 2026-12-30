@@ -362,105 +362,117 @@ body.browser-fullscreen .icon-btn .ico-fs-exit {
   align-self: flex-end;
 }
 
+.ticket-cut {
+  position: relative;
+  padding: 3.5px;
+  background: #4a4e42;
+}
+
 .ticket-core,
-.ticket-ink,
+.ticket-cut,
 .ticket-face {
   clip-path: polygon(
-    1% 4%,
-    14% 1%,
-    29% 3%,
-    47% 0,
-    66% 2%,
-    84% 1%,
-    99% 5%,
-    100% 24%,
-    98% 51%,
-    100% 74%,
-    96% 100%,
-    91% 78%,
-    87% 96%,
-    81% 72%,
-    76% 100%,
-    70% 81%,
-    66% 94%,
-    59% 70%,
-    54% 100%,
-    48% 76%,
-    43% 98%,
-    36% 68%,
-    31% 100%,
-    25% 80%,
-    20% 93%,
-    14% 74%,
-    9% 100%,
-    4% 82%,
-    0 97%,
-    2% 68%,
-    0 39%,
-    2% 16%
+    0.4% 2.6%,
+    8% 0.2%,
+    15% 2.1%,
+    24% 0.6%,
+    29% 2.8%,
+    41% 0.3%,
+    49% 1.9%,
+    58% 0.4%,
+    67% 2.5%,
+    78% 0.5%,
+    86% 2.2%,
+    97.6% 0.3%,
+    99.5% 12%,
+    98.4% 29%,
+    100% 47%,
+    98.7% 64%,
+    99.3% calc(100% - 13px),
+    94% calc(100% - 1px),
+    89% calc(100% - 15px),
+    83% calc(100% - 4px),
+    78% calc(100% - 17px),
+    71% calc(100% - 2px),
+    66% calc(100% - 12px),
+    60% calc(100% - 1px),
+    54% calc(100% - 16px),
+    48% calc(100% - 5px),
+    42% calc(100% - 14px),
+    36% calc(100% - 2px),
+    30% calc(100% - 17px),
+    24% calc(100% - 3px),
+    18% calc(100% - 13px),
+    12% calc(100% - 1px),
+    7% calc(100% - 15px),
+    2% calc(100% - 4px),
+    0.3% calc(100% - 11px),
+    0 73%,
+    1.2% 51%,
+    0.2% 27%,
+    0 9%
   );
 }
 
 .ticket-stub .ticket-core,
-.ticket-stub .ticket-ink,
+.ticket-stub .ticket-cut,
 .ticket-stub .ticket-face {
   clip-path: polygon(
-    0 4%,
-    4% 22%,
-    9% 2%,
-    13% 28%,
-    19% 0,
-    24% 18%,
-    30% 6%,
-    35% 26%,
-    41% 1%,
-    46% 20%,
-    52% 4%,
-    57% 30%,
-    63% 0,
-    68% 17%,
-    74% 5%,
-    79% 24%,
-    85% 2%,
-    90% 19%,
-    95% 3%,
-    100% 8%,
-    98% 32%,
-    100% 58%,
-    98% 80%,
-    100% 96%,
-    74% 100%,
-    49% 97%,
-    24% 100%,
-    2% 96%,
-    1% 70%,
-    0 44%,
-    2% 20%
+    0.4% 12px,
+    4% 1px,
+    8% 15px,
+    13% 3px,
+    17% 17px,
+    23% 2px,
+    28% 13px,
+    34% 1px,
+    39% 16px,
+    46% 4px,
+    52% 14px,
+    58% 1px,
+    64% 17px,
+    71% 2px,
+    77% 12px,
+    83% 3px,
+    89% 16px,
+    95% 2px,
+    99.2% 11px,
+    100% 27%,
+    98.8% 50%,
+    100% 72%,
+    98.6% 97.6%,
+    84% 99.5%,
+    67% 98%,
+    49% 99.6%,
+    31% 98.2%,
+    14% 99.3%,
+    1.4% 97.4%,
+    0 73%,
+    1.1% 47%,
+    0.2% 23%
   );
 }
 
-.ticket-core,
-.ticket-ink {
+.ticket-core {
   position: absolute;
   top: 0;
   left: 0;
   right: 10px;
   bottom: 12px;
-}
-
-.ticket-core {
   background: #9c9076;
   transform: translate(8px, 9px);
 }
 
 .ticket-ink {
+  position: absolute;
+  inset: 0;
   background: #4a4e42;
 }
 
 .ticket-face {
   position: relative;
   z-index: 1;
-  margin: 0 10px 12px 0;
+  margin: 0;
   background: var(--paper);
 }
 
@@ -469,7 +481,7 @@ body.browser-fullscreen .icon-btn .ico-fs-exit {
 }
 
 .ticket-stub .ticket-face {
-  padding: 26px 18px 14px;
+  padding: 32px 18px 16px;
 }
 
 .ticket-stub-mark {
@@ -587,13 +599,21 @@ body.browser-fullscreen .icon-btn .ico-fs-exit {
   display: flex;
   align-items: center;
   justify-content: center;
-  height: 44px;
+  min-height: 44px;
+  height: auto;
+  padding: 8px 10px;
   border-radius: 16px;
   background: var(--accent);
   color: #f7f3ea;
   text-decoration: none;
   font-family: var(--hand);
   font-size: var(--text-heading);
+  line-height: 1.2;
+  text-align: center;
+}
+
+.ticket-cta span {
+  overflow-wrap: anywhere;
 }
 
 .ticket-pager {
@@ -661,18 +681,10 @@ body.shuttle-departing .pin-card {
     padding: 0 8px 10px 0;
   }
 
-  .ticket-core,
-  .ticket-ink {
+  .ticket-core {
     right: 8px;
     bottom: 10px;
-  }
-
-  .ticket-core {
     transform: translate(6px, 7px);
-  }
-
-  .ticket-face {
-    margin: 0 8px 10px 0;
   }
 
   .ticket-stub {
@@ -680,11 +692,33 @@ body.shuttle-departing .pin-card {
   }
 
   .ticket-sheet .ticket-face {
-    padding: 14px 16px 30px;
+    padding: 14px 16px 32px;
   }
 
   .ticket-stub .ticket-face {
-    padding: 22px 14px 12px;
+    padding: 30px 14px 14px;
+  }
+
+  .ticket-actions {
+    grid-template-columns: 1fr 1fr;
+    grid-template-areas:
+      "cta cta"
+      "prev next";
+    gap: 8px 10px;
+  }
+
+  .ticket-cta {
+    grid-area: cta;
+  }
+
+  #ticket-prev {
+    grid-area: prev;
+    justify-self: start;
+  }
+
+  #ticket-next {
+    grid-area: next;
+    justify-self: end;
   }
 
   .ticket-meta {
