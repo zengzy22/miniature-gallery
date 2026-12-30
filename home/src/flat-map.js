@@ -95,21 +95,21 @@ function paintAtlasTexture() {
   const ctx = canvas.getContext('2d');
   const { landFill, landStroke, countryStroke } = buildAtlasPaths(MAP_W, MAP_H);
 
-  ctx.fillStyle = '#d7e4e6';
+  ctx.fillStyle = '#ddd8cb';
   ctx.fillRect(0, 0, MAP_W, MAP_H);
 
   ctx.save();
-  ctx.strokeStyle = 'rgba(92, 78, 58, 0.14)';
-  ctx.lineWidth = 1.1;
-  ctx.setLineDash([7, 9]);
-  for (let lon = -180; lon <= 180; lon += 15) {
+  ctx.strokeStyle = 'rgba(90, 96, 78, 0.07)';
+  ctx.lineWidth = 1;
+  ctx.setLineDash([4, 14]);
+  for (let lon = -180; lon <= 180; lon += 30) {
     const x = ((lon + 180) / 360) * MAP_W;
     ctx.beginPath();
     ctx.moveTo(x, 0);
     ctx.lineTo(x, MAP_H);
     ctx.stroke();
   }
-  for (let lat = -75; lat <= 75; lat += 15) {
+  for (let lat = -60; lat <= 60; lat += 30) {
     const y = ((90 - lat) / 180) * MAP_H;
     ctx.beginPath();
     ctx.moveTo(0, y);
@@ -118,27 +118,27 @@ function paintAtlasTexture() {
   }
   ctx.restore();
 
-  ctx.fillStyle = '#f0e4c8';
+  ctx.fillStyle = '#f3eee3';
   ctx.fill(landFill, 'evenodd');
 
   ctx.save();
-  ctx.globalAlpha = 0.08;
-  for (let i = 0; i < 1800; i++) {
+  ctx.globalAlpha = 0.05;
+  for (let i = 0; i < 1400; i++) {
     const x = ((i * 97) % MAP_W);
     const y = ((i * 53) % MAP_H);
-    ctx.fillStyle = i % 2 ? '#8a7354' : '#fff8ea';
-    ctx.fillRect(x, y, 1.4, 1.4);
+    ctx.fillStyle = i % 2 ? '#8b8a78' : '#fbf8f1';
+    ctx.fillRect(x, y, 1.2, 1.2);
   }
   ctx.restore();
 
-  ctx.strokeStyle = 'rgba(92, 70, 46, 0.38)';
-  ctx.lineWidth = 1.2;
+  ctx.strokeStyle = 'rgba(74, 78, 66, 0.12)';
+  ctx.lineWidth = 0.8;
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
   ctx.stroke(countryStroke);
 
-  ctx.strokeStyle = '#5c4630';
-  ctx.lineWidth = 1.8;
+  ctx.strokeStyle = 'rgba(74, 78, 66, 0.7)';
+  ctx.lineWidth = 1.5;
   ctx.stroke(landStroke);
 
   return canvas;
@@ -241,9 +241,9 @@ export function createFlatMap(canvas, { onViewChange, onDragStart } = {}) {
     const mx = (a.x + b.x) / 2;
     const my = (a.y + b.y) / 2 - Math.min(90, Math.hypot(a.x - b.x, a.y - b.y) * 0.22);
     ctx.save();
-    ctx.strokeStyle = 'rgba(184, 74, 42, 0.82)';
-    ctx.lineWidth = 1.6;
-    ctx.setLineDash([5, 6]);
+    ctx.strokeStyle = 'rgba(93, 104, 72, 0.72)';
+    ctx.lineWidth = 1.4;
+    ctx.setLineDash([4, 7]);
     ctx.beginPath();
     ctx.moveTo(a.x, a.y);
     ctx.quadraticCurveTo(mx, my, b.x, b.y);
@@ -256,7 +256,7 @@ export function createFlatMap(canvas, { onViewChange, onDragStart } = {}) {
   function draw() {
     const { worldW, worldH } = worldSize();
     ctx.clearRect(0, 0, width, height);
-    ctx.fillStyle = '#d7e4e6';
+    ctx.fillStyle = '#ddd8cb';
     ctx.fillRect(0, 0, width, height);
 
     const originX = width / 2 - ((centerLon + 180) / 360) * worldW;

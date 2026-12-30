@@ -54,7 +54,7 @@ for (const location of locations) {
   pinBtn.title = location.name;
   pinBtn.setAttribute('aria-label', location.name);
   pinBtn.setAttribute('aria-pressed', 'false');
-  pinBtn.innerHTML = `<span class="pin-label">${location.shortName || location.name}</span><span class="map-pin-mark" aria-hidden="true"></span>`;
+  pinBtn.innerHTML = `<span class="pin-label">${location.shortName || location.name}</span><span class="map-pin-mark" aria-hidden="true">${location.iconSvg || ''}</span>`;
   markerEl.append(pinBtn);
   markerLayerEl.append(markerEl);
 
@@ -83,7 +83,7 @@ const clusterPopoverEl = document.createElement('div');
 clusterPopoverEl.className = 'cluster-popover';
 clusterPopoverEl.setAttribute('role', 'menu');
 clusterPopoverEl.setAttribute('aria-label', '选择聚集地点');
-markerLayerEl.append(clusterPopoverEl);
+worldViewEl.append(clusterPopoverEl);
 
 let openClusterKey = null;
 let latestClusters = [];
@@ -122,6 +122,21 @@ function positionClusterPopover(cluster) {
   left = Math.max(12, Math.min(width - pw - 12, left));
   let top = cluster.y - ph * 0.5;
   top = Math.max(72, Math.min(height - ph - 250, top));
+  if (!pinCardEl.hidden) {
+    const card = pinCardEl.getBoundingClientRect();
+    const stage = worldViewEl.getBoundingClientRect();
+    const cardLeft = card.left - stage.left;
+    const cardTop = card.top - stage.top;
+    const overlaps =
+      left < cardLeft + card.width &&
+      left + pw > cardLeft &&
+      top < cardTop + card.height &&
+      top + ph > cardTop;
+    if (overlaps) {
+      top = cardTop + card.height + 10;
+      if (top + ph > height - 250) top = Math.max(72, cardTop - ph - 10);
+    }
+  }
   clusterPopoverEl.style.left = `${left.toFixed(1)}px`;
   clusterPopoverEl.style.top = `${top.toFixed(1)}px`;
 }
