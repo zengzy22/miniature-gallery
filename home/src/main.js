@@ -1,208 +1,83 @@
 import './atlas.css';
-import { createGlobe } from './globe.js';
-import { locations, formatCoordinates, groupLocationsByRegion } from './locations.js';
+import { createFlatMap } from './flat-map.js';
+import { locations, formatCoordinates, distanceKm, formatDistance } from './locations.js';
 import { mountJourney, revealJourney, travel } from '../../shared/journey.js';
 
 mountJourney();
 
-const quickListEl = document.getElementById('location-list');
-const countryTabsEl = document.getElementById('country-tabs');
-const dirEl = document.getElementById('atlas-directory');
-const dirBarEl = document.getElementById('dir-bar');
-const dirExpandBtn = document.getElementById('dir-expand-btn');
-const dirDrawerEl = document.getElementById('dir-drawer');
-const dirGroupsEl = document.getElementById('dir-groups');
 const markerLayerEl = document.getElementById('world-markers');
 const worldViewEl = document.getElementById('world-view');
+const pinCardEl = document.getElementById('pin-card');
+const pinPhotoEl = document.getElementById('pin-photo');
+const pinNameEl = document.getElementById('pin-name');
+const pinRegionEl = document.getElementById('pin-region');
+const pinDescEl = document.getElementById('pin-desc');
 const enterEl = document.getElementById('enter-scene');
-const spotNameEl = document.getElementById('spot-name');
-const spotRegionEl = document.getElementById('spot-region');
-const spotCoordsEl = document.getElementById('spot-coords');
-const spotDescEl = document.getElementById('spot-desc');
-const btnMood = document.getElementById('toggle-mood');
-const btnReset = document.getElementById('reset-globe');
+const fromNameEl = document.getElementById('ticket-from-name');
+const fromPlaceEl = document.getElementById('ticket-from-place');
+const toNameEl = document.getElementById('ticket-to-name');
+const toPlaceEl = document.getElementById('ticket-to-place');
+const distanceEl = document.getElementById('ticket-distance');
+const coordsEl = document.getElementById('ticket-coords');
+const regionEl = document.getElementById('ticket-region');
+const indexEl = document.getElementById('ticket-index');
+const ctaLabelEl = document.getElementById('ticket-cta-label');
+const pagerEl = document.getElementById('ticket-pager');
+const ticketPassEl = document.getElementById('ticket-pass');
+const btnPrev = document.getElementById('ticket-prev');
+const btnNext = document.getElementById('ticket-next');
+const btnReset = document.getElementById('reset-map');
 const btnFullscreen = document.getElementById('toggle-fullscreen');
-const themeMeta = document.querySelector('meta[name="theme-color"]');
 
 const controls = [];
+let atlasMap = null;
 let active = null;
-let globe = null;
-let isNightMood = false;
-let activeCountry = '全部';
-let dirExpanded = false;
+let previous = null;
 
-// Restore saved exhibition mood (default Daylight Porcelain Studio)
-try {
-  isNightMood = localStorage.getItem('miniature-atlas-mood') === 'night';
-} catch {
-  isNightMood = false;
+function pad(n) {
+  return String(n).padStart(2, '0');
 }
 
-function applyMood(night) {
-  isNightMood = night;
-  document.body.classList.toggle('mood-night', night);
-  if (btnMood) btnMood.setAttribute('aria-pressed', String(night));
-  if (themeMeta) themeMeta.setAttribute('content', night ? '#0a1724' : '#dce9f0');
-  globe?.setNightMode(night);
-  try {
-    localStorage.setItem('miniature-atlas-mood', night ? 'night' : 'day');
-  } catch {
-    // Ignore storage unavailability
-  }
+function regionLine(location) {
+  return `${location.country} · ${location.province}`;
 }
-applyMood(isNightMood);
 
-// Build Pure Coordinate Pins (ZERO leader lines, ZERO always-on name clutter on globe!)
 for (const location of locations) {
   const markerEl = document.createElement('div');
   markerEl.className = 'world-marker';
-  markerEl.style.setProperty('--pin', location.color);
+  markerEl.dataset.slug = location.slug;
 
   const pinBtn = document.createElement('button');
   pinBtn.type = 'button';
-  pinBtn.className = 'coord-pin';
+  pinBtn.className = 'map-pin';
   pinBtn.dataset.marker = location.slug;
   pinBtn.title = location.name;
   pinBtn.setAttribute('aria-label', location.name);
   pinBtn.setAttribute('aria-pressed', 'false');
-  pinBtn.tabIndex = -1;
-  pinBtn.innerHTML = location.iconSvg || '';
+  pinBtn.innerHTML = `<span class="pin-label">${location.shortName || location.name}</span><span class="map-pin-mark" aria-hidden="true"></span>`;
   markerEl.append(pinBtn);
   markerLayerEl.append(markerEl);
 
-  const entry = { ...location, element: markerEl, button: pinBtn };
-  controls.push(entry);
-
-  pinBtn.addEventListener('click', (e) => {
-    e.stopPropagation();
+  controls.push({ ...location, element: markerEl, button: pinBtn });
+  pinBtn.addEventListener('click', (event) => {
+    event.stopPropagation();
     closeClusterPopover();
-    setDirectoryExpanded(false);
     select(location);
   });
 }
 
-// Scalable Country Filter Tabs + Province/City Grouped Directory Rendering
-const countryNames = ['全部', ...Array.from(new Set(locations.map((l) => l.country)))];
-
-function getFilteredLocations() {
-  return activeCountry === '全部'
-    ? locations
-    : locations.filter((l) => l.country === activeCountry);
+for (const location of locations) {
+  const dot = document.createElement('button');
+  dot.type = 'button';
+  dot.className = 'pager-dot';
+  dot.dataset.location = location.slug;
+  dot.setAttribute('role', 'tab');
+  dot.setAttribute('aria-label', location.name);
+  dot.setAttribute('aria-selected', 'false');
+  dot.addEventListener('click', () => select(location));
+  pagerEl.append(dot);
 }
 
-function renderCountryTabs() {
-  countryTabsEl.innerHTML = '';
-  for (const name of countryNames) {
-    const count = name === '全部' ? locations.length : locations.filter((l) => l.country === name).length;
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'country-tab';
-    btn.setAttribute('role', 'tab');
-    btn.setAttribute('aria-selected', String(name === activeCountry));
-    btn.innerHTML = `<span>${name}</span><span class="country-count">${count}</span>`;
-    btn.addEventListener('click', () => {
-      activeCountry = name;
-      renderCountryTabs();
-      renderDirectoryItems();
-    });
-    countryTabsEl.append(btn);
-  }
-}
-
-function renderDirectoryItems() {
-  const filtered = getFilteredLocations();
-
-  // 1. Compact quick horizontal strip
-  quickListEl.innerHTML = '';
-  for (const loc of filtered) {
-    const li = document.createElement('li');
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'quick-btn';
-    btn.dataset.location = loc.slug;
-    btn.setAttribute('aria-pressed', String(active?.slug === loc.slug));
-    btn.innerHTML = `
-      <img class="quick-thumb" src="/previews/${loc.slug}.webp" width="28" height="28" alt="" decoding="async" />
-      <span>${loc.shortName || loc.name}</span>
-    `;
-    btn.addEventListener('click', () => {
-      closeClusterPopover();
-      select(loc);
-      btn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
-    });
-    li.append(btn);
-    quickListEl.append(li);
-  }
-
-  // 2. Scrollable Country -> Province/City Grouped Cards
-  dirGroupsEl.innerHTML = '';
-  const groups = groupLocationsByRegion(filtered);
-  for (const group of groups) {
-    const section = document.createElement('section');
-    section.className = 'region-group';
-    section.innerHTML = `
-      <div class="region-group-head">
-        <span class="region-group-title">${group.label}</span>
-        <span class="region-group-count">${group.items.length}</span>
-      </div>
-    `;
-    const grid = document.createElement('div');
-    grid.className = 'region-grid';
-    for (const loc of group.items) {
-      const card = document.createElement('button');
-      card.type = 'button';
-      card.className = 'dir-card';
-      card.dataset.location = loc.slug;
-      card.setAttribute('aria-pressed', String(active?.slug === loc.slug));
-      card.innerHTML = `
-        <img class="dir-card-thumb" src="/previews/${loc.slug}.webp" width="44" height="36" alt="" decoding="async" />
-        <span class="dir-card-copy">
-          <span class="dir-card-name">${loc.name}</span>
-          <span class="dir-card-tag">${loc.tagline || loc.city}</span>
-        </span>
-      `;
-      card.addEventListener('click', () => {
-        closeClusterPopover();
-        select(loc);
-        setDirectoryExpanded(false);
-      });
-      grid.append(card);
-    }
-    section.append(grid);
-    dirGroupsEl.append(section);
-  }
-}
-
-function syncDirectorySelection() {
-  for (const el of dirEl.querySelectorAll('[data-location]')) {
-    el.setAttribute('aria-pressed', String(el.dataset.location === active?.slug));
-  }
-}
-
-function setDirectoryExpanded(expanded) {
-  dirExpanded = expanded;
-  dirEl.dataset.expanded = String(expanded);
-  dirExpandBtn.setAttribute('aria-expanded', String(expanded));
-  dirDrawerEl.setAttribute('aria-hidden', String(!expanded));
-  const labelEl = dirExpandBtn.querySelector('.dir-expand-label');
-  if (labelEl) labelEl.textContent = expanded ? '收起目录' : '展开目录';
-}
-
-dirExpandBtn.addEventListener('click', () => setDirectoryExpanded(!dirExpanded));
-
-// Mobile swipe-up to expand / swipe-down to collapse the directory bar
-let barTouchY = 0;
-dirBarEl.addEventListener('touchstart', (e) => { barTouchY = e.touches[0].clientY; }, { passive: true });
-dirBarEl.addEventListener('touchend', (e) => {
-  const dy = e.changedTouches[0].clientY - barTouchY;
-  if (dy < -24 && !dirExpanded) setDirectoryExpanded(true);
-  else if (dy > 24 && dirExpanded) setDirectoryExpanded(false);
-}, { passive: true });
-
-renderCountryTabs();
-renderDirectoryItems();
-
-// Expandable Multi-Site Coordinate Cluster UI (single clean orb with count -> click to expand!)
 const clusterPool = [];
 const clusterPopoverEl = document.createElement('div');
 clusterPopoverEl.className = 'cluster-popover';
@@ -216,10 +91,9 @@ let latestClusters = [];
 function closeClusterPopover() {
   openClusterKey = null;
   clusterPopoverEl.classList.remove('open');
-  for (const orb of clusterPool) orb.setAttribute('aria-expanded', 'false');
 }
 
-function openClusterPopover(cluster, width, height) {
+function openClusterPopover(cluster) {
   openClusterKey = cluster.key;
   clusterPopoverEl.innerHTML = '';
   for (const item of cluster.items) {
@@ -227,145 +101,210 @@ function openClusterPopover(cluster, width, height) {
     btn.type = 'button';
     btn.className = 'cluster-item';
     btn.setAttribute('aria-pressed', String(active?.slug === item.slug));
-    btn.innerHTML = `<span class="cluster-item-icon" style="color:var(--marker-red)">${item.iconSvg || ''}</span><span>${item.name}</span>`;
-    btn.addEventListener('click', (e) => {
-      e.stopPropagation();
+    btn.textContent = item.name;
+    btn.addEventListener('click', (event) => {
+      event.stopPropagation();
       closeClusterPopover();
       select(item);
     });
     clusterPopoverEl.append(btn);
   }
-  positionClusterPopover(cluster.x, cluster.y, width, height);
+  positionClusterPopover(cluster);
   clusterPopoverEl.classList.add('open');
 }
 
-function positionClusterPopover(cx, cy, width, height) {
+function positionClusterPopover(cluster) {
+  const { width, height } = atlasMap?.getSize() || { width: window.innerWidth, height: window.innerHeight };
   const pw = clusterPopoverEl.offsetWidth || 152;
   const ph = clusterPopoverEl.offsetHeight || 118;
-  let left = cx + 22;
-  if (left + pw > width - 16) left = cx - pw - 22;
-  left = Math.max(14, Math.min(width - pw - 14, left));
-
-  let top = cy - ph * 0.5;
-  top = Math.max(66, Math.min(height - ph - 190, top));
+  let left = cluster.x + 18;
+  if (left + pw > width - 12) left = cluster.x - pw - 18;
+  left = Math.max(12, Math.min(width - pw - 12, left));
+  let top = cluster.y - ph * 0.5;
+  top = Math.max(72, Math.min(height - ph - 250, top));
   clusterPopoverEl.style.left = `${left.toFixed(1)}px`;
   clusterPopoverEl.style.top = `${top.toFixed(1)}px`;
 }
 
-const clusterUI = {
-  render(multiClusters, width, height) {
-    latestClusters = multiClusters;
-    while (clusterPool.length < multiClusters.length) {
-      const orb = document.createElement('button');
-      orb.type = 'button';
-      orb.className = 'cluster-orb';
-      orb.setAttribute('aria-expanded', 'false');
-      orb.addEventListener('click', (e) => {
-        e.stopPropagation();
-        const key = orb.dataset.clusterKey;
-        const found = latestClusters.find((c) => c.key === key);
-        if (!found) return;
-        if (openClusterKey === key) {
-          closeClusterPopover();
-        } else {
-          openClusterPopover(found, markerLayerEl.clientWidth, markerLayerEl.clientHeight);
-          orb.setAttribute('aria-expanded', 'true');
-        }
+function clusterMarkers() {
+  if (!atlasMap) return;
+  const { width, height } = atlasMap.getSize();
+  const projected = controls.map((item) => {
+    const point = atlasMap.project(item.lat, item.lon);
+    return { ...item, x: point.x, y: point.y };
+  });
+
+  const used = new Set();
+  const clusters = [];
+  const threshold = width < 720 ? 30 : 26;
+
+  for (let i = 0; i < projected.length; i++) {
+    if (used.has(projected[i].slug)) continue;
+    const group = [projected[i]];
+    used.add(projected[i].slug);
+    for (let j = i + 1; j < projected.length; j++) {
+      if (used.has(projected[j].slug)) continue;
+      if (Math.hypot(projected[i].x - projected[j].x, projected[i].y - projected[j].y) <= threshold) {
+        group.push(projected[j]);
+        used.add(projected[j].slug);
+      }
+    }
+    if (group.length > 1) {
+      clusters.push({
+        key: group.map((item) => item.slug).sort().join('|'),
+        items: group,
+        x: group.reduce((sum, item) => sum + item.x, 0) / group.length,
+        y: group.reduce((sum, item) => sum + item.y, 0) / group.length,
+        hasSelected: group.some((item) => item.slug === active?.slug),
       });
-      markerLayerEl.append(orb);
-      clusterPool.push(orb);
     }
-
-    let openStillVisible = null;
-    for (let i = 0; i < clusterPool.length; i++) {
-      const orb = clusterPool[i];
-      const c = multiClusters[i];
-      if (!c) {
-        orb.classList.remove('visible', 'has-selected');
-        orb.tabIndex = -1;
-        continue;
-      }
-      orb.dataset.clusterKey = c.key;
-      orb.textContent = String(c.items.length);
-      orb.setAttribute('aria-label', `${c.items.length} 处景点，点击展开`);
-      orb.classList.add('visible');
-      orb.classList.toggle('has-selected', c.hasSelected);
-      orb.setAttribute('aria-expanded', String(openClusterKey === c.key));
-      orb.tabIndex = 0;
-      orb.style.transform = `translate3d(${c.x.toFixed(1)}px,${c.y.toFixed(1)}px,0) translate(-50%,-50%)`;
-      if (openClusterKey === c.key) openStillVisible = c;
-    }
-
-    if (openClusterKey) {
-      if (openStillVisible) {
-        positionClusterPopover(openStillVisible.x, openStillVisible.y, width, height);
-      } else {
-        closeClusterPopover();
-      }
-    }
-  },
-  tryOpenForSlug(slug) {
-    const found = latestClusters.find((c) => c.items.some((it) => it.slug === slug));
-    if (!found) return false;
-    openClusterPopover(found, markerLayerEl.clientWidth, markerLayerEl.clientHeight);
-    return true;
-  },
-  close: closeClusterPopover,
-};
-
-document.addEventListener('click', (e) => {
-  if (!clusterPopoverEl.contains(e.target) && !e.target.closest?.('.cluster-orb')) {
-    closeClusterPopover();
   }
-  if (dirExpanded && !dirEl.contains(e.target)) {
-    setDirectoryExpanded(false);
+
+  latestClusters = clusters;
+  const clustered = new Set(clusters.flatMap((cluster) => cluster.items.map((item) => item.slug)));
+
+  for (const item of controls) {
+    if (clustered.has(item.slug)) {
+      item.element.style.visibility = 'hidden';
+      continue;
+    }
+    const point = atlasMap.project(item.lat, item.lon);
+    const onScreen = point.x > -48 && point.x < width + 48 && point.y > -48 && point.y < height + 48;
+    item.element.style.visibility = onScreen ? 'visible' : 'hidden';
+    item.element.style.transform = `translate3d(${point.x.toFixed(1)}px, ${point.y.toFixed(1)}px, 0)`;
+    const label = item.button.querySelector('.pin-label');
+    if (label) label.hidden = !(item.slug === active?.slug || width >= 860);
   }
-});
+
+  while (clusterPool.length < clusters.length) {
+    const orb = document.createElement('button');
+    orb.type = 'button';
+    orb.className = 'cluster-orb';
+    orb.addEventListener('click', (event) => {
+      event.stopPropagation();
+      const found = latestClusters.find((cluster) => cluster.key === orb.dataset.clusterKey);
+      if (!found) return;
+      if (openClusterKey === found.key) closeClusterPopover();
+      else openClusterPopover(found);
+    });
+    markerLayerEl.append(orb);
+    clusterPool.push(orb);
+  }
+
+  for (let i = 0; i < clusterPool.length; i++) {
+    const orb = clusterPool[i];
+    const cluster = clusters[i];
+    if (!cluster) {
+      orb.classList.remove('visible', 'has-selected');
+      continue;
+    }
+    orb.dataset.clusterKey = cluster.key;
+    orb.textContent = String(cluster.items.length);
+    orb.setAttribute('aria-label', `${cluster.items.length} 处景点，点击展开`);
+    orb.classList.add('visible');
+    orb.classList.toggle('has-selected', cluster.hasSelected);
+    orb.style.transform = `translate3d(${cluster.x.toFixed(1)}px, ${cluster.y.toFixed(1)}px, 0) translate(-50%, -50%)`;
+  }
+
+  if (openClusterKey) {
+    const still = clusters.find((cluster) => cluster.key === openClusterKey);
+    if (still) positionClusterPopover(still);
+    else closeClusterPopover();
+  }
+
+  positionPinCard();
+}
+
+function positionPinCard() {
+  if (!active || !atlasMap || pinCardEl.hidden) return;
+  const { width, height } = atlasMap.getSize();
+  const clustered = latestClusters.find((cluster) => cluster.items.some((item) => item.slug === active.slug));
+  const point = clustered ? { x: clustered.x, y: clustered.y } : atlasMap.project(active.lat, active.lon);
+  const cardW = pinCardEl.offsetWidth || 248;
+  const cardH = pinCardEl.offsetHeight || 180;
+  let left = point.x + 22;
+  if (left + cardW > width - 12) left = point.x - cardW - 22;
+  left = Math.max(12, Math.min(width - cardW - 12, left));
+  let top = point.y - cardH - 28;
+  if (top < 68) top = point.y + 36;
+  const ticketTop = document.getElementById('ticket-dock')?.getBoundingClientRect().top ?? height - 260;
+  if (top + cardH > ticketTop - 8) top = Math.max(68, ticketTop - cardH - 8);
+  pinCardEl.style.left = `${left.toFixed(1)}px`;
+  pinCardEl.style.top = `${top.toFixed(1)}px`;
+}
+
+function updateTicket(location) {
+  const index = locations.findIndex((item) => item.slug === location.slug);
+  fromNameEl.textContent = previous ? previous.shortName || previous.name : '图集';
+  fromPlaceEl.textContent = previous ? regionLine(previous) : '启程';
+  toNameEl.textContent = location.shortName || location.name;
+  toPlaceEl.textContent = regionLine(location);
+  distanceEl.textContent = previous ? formatDistance(distanceKm(previous, location)) : '—';
+  coordsEl.textContent = formatCoordinates(location);
+  regionEl.textContent = location.city || regionLine(location);
+  indexEl.textContent = `${pad(index + 1)} / ${pad(locations.length)}`;
+  ctaLabelEl.textContent = `前往${location.name}`;
+  enterEl.href = `/${location.slug}/`;
+
+  pinPhotoEl.src = `/previews/${location.slug}.webp`;
+  pinPhotoEl.alt = location.name;
+  pinNameEl.textContent = location.name;
+  pinRegionEl.textContent = regionLine(location);
+  pinDescEl.textContent = location.tagline || location.desc || '';
+  pinCardEl.hidden = false;
+
+  for (const dot of pagerEl.querySelectorAll('.pager-dot')) {
+    dot.setAttribute('aria-selected', String(dot.dataset.location === location.slug));
+  }
+}
 
 function select(location, instant = false) {
+  if (active && active.slug !== location.slug) previous = active;
   active = location;
   for (const item of controls) {
     const selected = item.slug === location.slug;
     item.button.setAttribute('aria-pressed', String(selected));
     item.element.classList.toggle('selected', selected);
   }
-  syncDirectorySelection();
-
-  spotNameEl.textContent = location.name;
-  spotRegionEl.textContent = `${location.country} · ${location.province}`;
-  spotCoordsEl.textContent = formatCoordinates(location);
-  spotDescEl.textContent = location.desc || location.tagline || '';
-  enterEl.href = `/${location.slug}/`;
+  updateTicket(location);
 
   const url = new URL(window.location.href);
   if (url.searchParams.get('scene') !== location.slug) {
     url.searchParams.set('scene', location.slug);
     history.replaceState(history.state, '', url);
   }
-  globe?.focus(location, instant);
+
+  atlasMap?.setRoute(previous, location);
+  atlasMap?.focus(location, instant);
+  clusterMarkers();
+}
+
+function step(delta) {
+  if (!active) return;
+  const index = locations.findIndex((item) => item.slug === active.slug);
+  select(locations[(index + delta + locations.length) % locations.length]);
 }
 
 enterEl.addEventListener('click', (event) => {
   if (!active) return;
   closeClusterPopover();
-  setDirectoryExpanded(false);
   travel(event, enterEl.href, {
     direction: 'dive',
     label: active.name,
     sublabel: active.title || active.province,
-    night: isNightMood,
+    night: false,
     beforeLeave: () => {
       document.body.classList.add('shuttle-departing');
       worldViewEl.classList.add('world-departing');
-      globe?.departZoom(active);
+      atlasMap?.departZoom(active);
     },
   });
 });
 
-btnMood?.addEventListener('click', () => applyMood(!isNightMood));
-btnReset?.addEventListener('click', () => globe?.reset());
+btnPrev?.addEventListener('click', () => step(-1));
+btnNext?.addEventListener('click', () => step(1));
+btnReset?.addEventListener('click', () => atlasMap?.reset());
 
-// Browser Fullscreen toggle (Android Chrome / Desktop true fullscreen, clean fallback on iOS Safari)
 const rootEl = document.documentElement;
 const isFs = () => Boolean(document.fullscreenElement || document.webkitFullscreenElement);
 btnFullscreen?.addEventListener('click', async () => {
@@ -373,12 +312,13 @@ btnFullscreen?.addEventListener('click', async () => {
     if (!isFs()) {
       if (rootEl.requestFullscreen) await rootEl.requestFullscreen({ navigationUI: 'hide' });
       else if (rootEl.webkitRequestFullscreen) await rootEl.webkitRequestFullscreen();
-    } else {
-      if (document.exitFullscreen) await document.exitFullscreen();
-      else if (document.webkitExitFullscreen) await document.webkitExitFullscreen();
+    } else if (document.exitFullscreen) {
+      await document.exitFullscreen();
+    } else if (document.webkitExitFullscreen) {
+      await document.webkitExitFullscreen();
     }
   } catch {
-    // iOS Safari gracefully skips browser fullscreen
+    // iOS Safari skips browser fullscreen.
   }
 });
 const syncFs = () => {
@@ -389,8 +329,30 @@ const syncFs = () => {
 document.addEventListener('fullscreenchange', syncFs);
 document.addEventListener('webkitfullscreenchange', syncFs);
 
+document.addEventListener('click', (event) => {
+  if (!clusterPopoverEl.contains(event.target) && !event.target.closest?.('.cluster-orb')) {
+    closeClusterPopover();
+  }
+});
+
+let ticketTouchX = 0;
+ticketPassEl.addEventListener('touchstart', (event) => {
+  ticketTouchX = event.changedTouches[0].clientX;
+}, { passive: true });
+ticketPassEl.addEventListener('touchend', (event) => {
+  if (event.target.closest('a, button')) return;
+  const dx = event.changedTouches[0].clientX - ticketTouchX;
+  if (Math.abs(dx) < 42) return;
+  step(dx < 0 ? 1 : -1);
+}, { passive: true });
+
+window.addEventListener('keydown', (event) => {
+  if (event.key === 'ArrowRight') step(1);
+  if (event.key === 'ArrowLeft') step(-1);
+});
+
 for (const evt of ['gesturestart', 'gesturechange', 'gestureend']) {
-  document.addEventListener(evt, (e) => e.preventDefault(), { passive: false });
+  document.addEventListener(evt, (event) => event.preventDefault(), { passive: false });
 }
 
 window.addEventListener('pageshow', () => {
@@ -398,27 +360,14 @@ window.addEventListener('pageshow', () => {
   worldViewEl.classList.remove('world-departing');
 });
 
-// Restore returning scene (?scene=<slug>) or default cleanly to West Lake
 const slugParam = new URLSearchParams(location.search).get('scene');
 const initialLoc = locations.find((item) => item.slug === slugParam) || locations[0];
-select(initialLoc, true);
 
-// Mount the 3D Sculpted Miniature Globe cleanly after first paint
-requestAnimationFrame(() =>
-  setTimeout(() => {
-    try {
-      globe = createGlobe(document.getElementById('globe-canvas'), controls, {
-        onSelect: (loc) => select(loc),
-        onDragStart: () => {
-          closeClusterPopover();
-          if (dirExpanded) setDirectoryExpanded(false);
-        },
-        clusterUI,
-        initialNight: isNightMood,
-      });
-      if (active) globe.focus(active, true);
-    } finally {
-      requestAnimationFrame(revealJourney);
-    }
-  })
-);
+requestAnimationFrame(() => {
+  atlasMap = createFlatMap(document.getElementById('atlas-map'), {
+    onViewChange: clusterMarkers,
+    onDragStart: closeClusterPopover,
+  });
+  select(initialLoc, true);
+  requestAnimationFrame(revealJourney);
+});

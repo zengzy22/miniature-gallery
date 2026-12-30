@@ -4,67 +4,53 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="mobile-web-app-capable" content="yes" />
-  <meta name="theme-color" content="#dce9f0" />
+  <meta name="theme-color" content="#efe4cc" />
   <link rel="manifest" href="/manifest.webmanifest" />
   <title>微观游记 · The Miniature Atlas</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
-    href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@300;400;500&family=Playfair+Display:wght@400;500&display=swap"
+    href="https://fonts.googleapis.com/css2?family=Long+Cang&family=Noto+Serif+SC:wght@500;600&family=ZCOOL+XiaoWei&display=swap"
     rel="stylesheet"
   />
 </head>
 <body>
   <main class="atlas-stage" id="atlas-stage">
-    <!-- Full-Bleed 3D Sculpted Miniature Globe Canvas -->
-    <section class="world-stage" id="world-view" aria-label="三维微缩世界地球">
-      <div class="studio-bloom" aria-hidden="true"></div>
-      <div id="globe-canvas"></div>
+    <section class="world-stage" id="world-view" aria-label="平铺世界地图">
+      <canvas id="atlas-map"></canvas>
       <div id="world-markers" class="world-markers"></div>
+      <article class="pin-card" id="pin-card" hidden>
+        <img class="pin-card-photo" id="pin-photo" alt="" />
+        <div class="pin-card-copy">
+          <h2 class="pin-card-name" id="pin-name">杭州西湖</h2>
+          <p class="pin-card-region" id="pin-region">中国 · 浙江</p>
+          <p class="pin-card-desc" id="pin-desc">三面云山一面城，苏堤白堤分波而过。</p>
+        </div>
+      </article>
     </section>
 
-    <!-- Minimal Containerless Top-Left Museum Masthead -->
     <header class="masthead">
       <p class="masthead-en" lang="en">THE MINIATURE ATLAS</p>
       <h1 class="masthead-zh">微观游记</h1>
     </header>
 
-    <!-- Top-Right Borderless Liquid Glass Control Orbs -->
-    <div class="corner-orbs" role="toolbar" aria-label="地球视图控制">
-      <button type="button" id="toggle-mood" class="glass-orb" aria-pressed="false" title="切换日光 / 星夜展厅" aria-label="切换日光或星夜展厅">
-        <svg class="ico-moon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
-        </svg>
-        <svg class="ico-sun" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <circle cx="12" cy="12" r="4.5" />
-          <line x1="12" y1="2.5" x2="12" y2="5" />
-          <line x1="12" y1="19" x2="12" y2="21.5" />
-          <line x1="4.22" y1="4.22" x2="6" y2="6" />
-          <line x1="18" y1="18" x2="19.78" y2="19.78" />
-          <line x1="2.5" y1="12" x2="5" y2="12" />
-          <line x1="19" y1="12" x2="21.5" y2="12" />
-          <line x1="4.22" y1="19.78" x2="6" y2="18" />
-          <line x1="18" y1="6" x2="19.78" y2="4.22" />
-        </svg>
-      </button>
-
-      <button type="button" id="reset-globe" class="glass-orb" title="重置地球视角" aria-label="重置地球视角">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <div class="corner-orbs" role="toolbar" aria-label="地图视图控制">
+      <button type="button" id="reset-map" class="icon-btn" title="重置地图视角" aria-label="重置地图视角">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
           <path d="M3 3v5h5" />
         </svg>
       </button>
-
-      <button type="button" id="toggle-fullscreen" class="glass-orb" aria-pressed="false" title="全屏浏览" aria-label="全屏浏览">
-        <svg class="ico-fs-enter" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <button type="button" id="toggle-fullscreen" class="icon-btn" aria-pressed="false" title="全屏浏览" aria-label="全屏浏览">
+        <svg class="ico-fs-enter" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <polyline points="15 3 21 3 21 9" />
           <polyline points="9 21 3 21 3 15" />
           <line x1="21" y1="3" x2="14" y2="10" />
           <line x1="3" y1="21" x2="10" y2="14" />
         </svg>
-        <svg class="ico-fs-exit" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <svg class="ico-fs-exit" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <polyline points="4 14 10 14 10 20" />
           <polyline points="20 10 14 10 14 4" />
           <line x1="14" y1="10" x2="21" y2="3" />
@@ -73,62 +59,52 @@
       </button>
     </div>
 
-    <!-- Bottom Borderless Liquid Glass Spatial Dock -->
-    <section class="atlas-bottom" id="atlas-bottom" aria-label="景观导览与地点目录">
-      <!-- Active Destination Spotlight Card (Title Left + CTA Top-Right, Intro + Coords Below) -->
-      <article class="spotlight-card" id="spotlight-card" aria-live="polite">
-        <div class="spotlight-head">
-          <div class="spotlight-title-group">
-            <h2 class="spotlight-name" id="spot-name">杭州西湖</h2>
-            <span class="spotlight-region" id="spot-region">中国 · 浙江 · 杭州</span>
+    <section class="ticket-dock" id="ticket-dock" aria-label="目的地漫游凭证">
+      <article class="ticket-pass" id="ticket-pass">
+        <header class="ticket-head">
+          <p class="ticket-kicker">微观游记 · 漫游凭证</p>
+          <p class="ticket-index" id="ticket-index">01 / 15</p>
+        </header>
+
+        <div class="ticket-route">
+          <div class="ticket-end ticket-from">
+            <p class="ticket-role">上一站</p>
+            <strong class="ticket-name" id="ticket-from-name">图集</strong>
+            <span class="ticket-place" id="ticket-from-place">启程</span>
           </div>
-          <a id="enter-scene" class="enter-cta" href="/westlake/">
-            <span>进入漫游</span>
-            <svg width="13.5" height="13.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M5 12h14" />
-              <path d="m13 6 6 6-6 6" />
+          <div class="ticket-mid">
+            <svg class="ticket-plane" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M22 2 11 13" />
+              <path d="M22 2 15 22 11 13 2 9z" />
             </svg>
-          </a>
+          </div>
+          <div class="ticket-end ticket-to">
+            <p class="ticket-role">目的地</p>
+            <strong class="ticket-name" id="ticket-to-name">西湖</strong>
+            <span class="ticket-place" id="ticket-to-place">中国 · 浙江</span>
+          </div>
         </div>
 
-        <div class="spotlight-body">
-          <p class="spotlight-desc" id="spot-desc">
-            三面云山一面城，苏堤白堤分波而过，断桥、三潭印月与雷峰塔静立江南烟水之中。
-          </p>
-          <span class="spotlight-coords" id="spot-coords">30.25° N · 120.14° E</span>
+        <div class="ticket-meta">
+          <span id="ticket-coords">30.25° N · 120.14° E</span>
+          <span id="ticket-region">中国 · 浙江 · 杭州</span>
+          <span class="ticket-distance" id="ticket-distance">—</span>
+        </div>
+
+        <div class="ticket-actions">
+          <button type="button" class="text-btn" id="ticket-prev">上一处</button>
+          <a id="enter-scene" class="ticket-cta" href="/westlake/">
+            <span id="ticket-cta-label">前往杭州西湖</span>
+          </a>
+          <button type="button" class="text-btn" id="ticket-next">下一处</button>
         </div>
       </article>
 
-      <!-- Scalable Hierarchical Country / Province-City Atlas Directory (Collapsible & Scrollable) -->
-      <nav class="atlas-directory" id="atlas-directory" aria-label="微缩景观国家与省市目录" data-expanded="false">
-        <div class="dir-bar" id="dir-bar">
-          <div class="dir-countries" id="country-tabs" role="tablist" aria-label="按国家筛选"></div>
-          <button
-            type="button"
-            class="dir-expand-btn"
-            id="dir-expand-btn"
-            aria-expanded="false"
-            aria-controls="dir-drawer"
-          >
-            <span class="dir-expand-label">展开目录</span>
-            <svg class="dir-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <polyline points="18 15 12 9 6 15" />
-            </svg>
-          </button>
-        </div>
-
-        <!-- Compact Quick Strip (visible when collapsed) -->
-        <ul id="location-list" class="quick-strip" aria-label="快捷切换地点"></ul>
-
-        <!-- Scrollable Country -> Province/City Grouped Drawer (visible when expanded) -->
-        <div class="dir-drawer" id="dir-drawer" aria-hidden="true">
-          <div class="dir-groups" id="dir-groups"></div>
-        </div>
-      </nav>
+      <div class="ticket-pager" id="ticket-pager" role="tablist" aria-label="切换目的地"></div>
     </section>
 
     <noscript>
-      <p class="noscript-note">开启 JavaScript 即可旋转微缩地球，或直接访问 <a href="/westlake/">杭州西湖</a>。</p>
+      <p class="noscript-note">开启 JavaScript 即可浏览平铺地图，或直接访问 <a href="/westlake/">杭州西湖</a>。</p>
     </noscript>
   </main>
 
