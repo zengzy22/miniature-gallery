@@ -730,6 +730,56 @@ body.shuttle-departing .pin-card {
   }
 }
 
+@media (max-height: 520px) {
+  .ticket-dock {
+    bottom: max(6px, env(safe-area-inset-bottom));
+    gap: 6px;
+  }
+
+  .ticket-pass {
+    gap: 8px;
+  }
+
+  .ticket-sheet .ticket-face {
+    padding: 10px 16px 24px;
+  }
+
+  .ticket-stub .ticket-face {
+    padding: 24px 14px 10px;
+  }
+
+  .ticket-head {
+    padding-bottom: 4px;
+    margin-bottom: 6px;
+  }
+
+  .ticket-stub-mark {
+    margin-bottom: 4px;
+  }
+
+  .ticket-meta {
+    margin-bottom: 8px;
+  }
+
+  .ticket-actions {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas: none;
+    gap: 8px;
+  }
+
+  .ticket-cta,
+  #ticket-prev,
+  #ticket-next {
+    grid-area: auto;
+    justify-self: stretch;
+  }
+
+  #ticket-prev,
+  #ticket-next {
+    justify-self: auto;
+  }
+}
+
 @media (min-width: 960px) {
   .ticket-dock {
     width: min(600px, calc(100vw - 48px));

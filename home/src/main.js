@@ -268,6 +268,14 @@ function positionPinCard() {
   const cardW = pinCardEl.offsetWidth || 248;
   const cardH = pinCardEl.offsetHeight || 180;
   const ticketTop = document.getElementById('ticket-dock')?.getBoundingClientRect().top ?? height - 260;
+  const roomAboveTicket = ticketTop - 68;
+  if (roomAboveTicket < cardH + 8) {
+    pinCardEl.style.visibility = 'hidden';
+    pinCardEl.style.pointerEvents = 'none';
+    return;
+  }
+  pinCardEl.style.visibility = '';
+  pinCardEl.style.pointerEvents = '';
   const maxTop = Math.max(68, ticketTop - cardH - 8);
   const clamp = (left, top) => ({
     left: Math.max(12, Math.min(width - cardW - 12, left)),
