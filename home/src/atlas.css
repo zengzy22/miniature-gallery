@@ -234,6 +234,7 @@ a {
   background: var(--paper);
   color: var(--ink);
   pointer-events: auto;
+  touch-action: none;
   padding: 10px 10px 12px;
 }
 

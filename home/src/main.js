@@ -239,8 +239,10 @@ function markerObstacles() {
     points.push(point);
   }
   for (const cluster of latestClusters) {
-    if (cluster.items.some((item) => item.slug === active?.slug)) continue;
     points.push({ x: cluster.x, y: cluster.y });
+  }
+  if (active && !latestClusters.some((cluster) => cluster.items.some((item) => item.slug === active.slug))) {
+    points.push(atlasMap.project(active.lat, active.lon));
   }
   return points;
 }
@@ -275,7 +277,11 @@ function positionPinCard() {
     clamp(point.x - cardW - 22, point.y + 36),
   ];
   const obstacles = markerObstacles();
-  const chosen = candidates.find((candidate) => !cardHitsMarker(candidate.left, candidate.top, cardW, cardH, obstacles)) || candidates[0];
+  const selectedPoint = clustered ? { x: clustered.x, y: clustered.y } : point;
+  const chosen =
+    candidates.find((candidate) => !cardHitsMarker(candidate.left, candidate.top, cardW, cardH, obstacles)) ||
+    candidates.find((candidate) => !cardHitsMarker(candidate.left, candidate.top, cardW, cardH, [selectedPoint])) ||
+    candidates[0];
   pinCardEl.style.left = `${chosen.left.toFixed(1)}px`;
   pinCardEl.style.top = `${chosen.top.toFixed(1)}px`;
 }
@@ -381,6 +387,26 @@ document.addEventListener('click', (event) => {
     closeClusterPopover();
   }
 });
+
+pinCardEl.addEventListener('pointerdown', (event) => {
+  atlasMap?.pointerDown(event);
+});
+pinCardEl.addEventListener('pointermove', (event) => {
+  atlasMap?.pointerMove(event);
+});
+pinCardEl.addEventListener('pointerup', (event) => {
+  atlasMap?.pointerUp(event);
+});
+pinCardEl.addEventListener('pointercancel', (event) => {
+  atlasMap?.pointerUp(event);
+});
+pinCardEl.addEventListener(
+  'wheel',
+  (event) => {
+    atlasMap?.wheel(event);
+  },
+  { passive: false }
+);
 
 let ticketTouchX = 0;
 ticketPassEl.addEventListener('touchstart', (event) => {

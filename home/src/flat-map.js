@@ -316,8 +316,12 @@ export function createFlatMap(canvas, { onViewChange, onDragStart } = {}) {
     return { lon: location.lon, lat, scale: targetScale };
   }
 
-  canvas.addEventListener('pointerdown', (event) => {
-    canvas.setPointerCapture(event.pointerId);
+  function onPointerDown(event) {
+    try {
+      (event.currentTarget || canvas).setPointerCapture?.(event.pointerId);
+    } catch {
+      canvas.setPointerCapture?.(event.pointerId);
+    }
     pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
     if (pointers.size === 1) {
       dragging = true;
@@ -330,9 +334,9 @@ export function createFlatMap(canvas, { onViewChange, onDragStart } = {}) {
         mid: unproject((a.x + b.x) / 2 - canvas.getBoundingClientRect().left, (a.y + b.y) / 2 - canvas.getBoundingClientRect().top),
       };
     }
-  });
+  }
 
-  canvas.addEventListener('pointermove', (event) => {
+  function onPointerMove(event) {
     if (!pointers.has(event.pointerId)) return;
     const prev = pointers.get(event.pointerId);
     pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
@@ -360,36 +364,36 @@ export function createFlatMap(canvas, { onViewChange, onDragStart } = {}) {
     draw();
     onViewChange?.();
     onDragStart?.();
-  });
+  }
 
   function endPointer(event) {
     pointers.delete(event.pointerId);
     if (pointers.size < 2) pinchStart = null;
     if (pointers.size === 0) dragging = false;
   }
+
+  function onWheel(event) {
+    event.preventDefault();
+    motion = null;
+    const rect = canvas.getBoundingClientRect();
+    const x = event.clientX - rect.left;
+    const y = event.clientY - rect.top;
+    const before = unproject(x, y);
+    const factor = Math.exp(-event.deltaY * 0.0014);
+    scale = Math.min(maxScale, Math.max(minScale, scale * factor));
+    const after = unproject(x, y);
+    centerLon = wrapLon(centerLon + shortestLonDelta(after.lon, before.lon));
+    centerLat += before.lat - after.lat;
+    clampView();
+    draw();
+    onViewChange?.();
+  }
+
+  canvas.addEventListener('pointerdown', onPointerDown);
+  canvas.addEventListener('pointermove', onPointerMove);
   canvas.addEventListener('pointerup', endPointer);
   canvas.addEventListener('pointercancel', endPointer);
-
-  canvas.addEventListener(
-    'wheel',
-    (event) => {
-      event.preventDefault();
-      motion = null;
-      const rect = canvas.getBoundingClientRect();
-      const x = event.clientX - rect.left;
-      const y = event.clientY - rect.top;
-      const before = unproject(x, y);
-      const factor = Math.exp(-event.deltaY * 0.0014);
-      scale = Math.min(maxScale, Math.max(minScale, scale * factor));
-      const after = unproject(x, y);
-      centerLon = wrapLon(centerLon + shortestLonDelta(after.lon, before.lon));
-      centerLat += before.lat - after.lat;
-      clampView();
-      draw();
-      onViewChange?.();
-    },
-    { passive: false }
-  );
+  canvas.addEventListener('wheel', onWheel, { passive: false });
 
   canvas.addEventListener('dblclick', (event) => {
     const now = Date.now();
@@ -426,6 +430,13 @@ export function createFlatMap(canvas, { onViewChange, onDragStart } = {}) {
     redraw() {
       draw();
       onViewChange?.();
+    },
+    pointerDown: onPointerDown,
+    pointerMove: onPointerMove,
+    pointerUp: endPointer,
+    wheel: onWheel,
+    getView() {
+      return { lon: centerLon, lat: centerLat, scale };
     },
   };
 }
