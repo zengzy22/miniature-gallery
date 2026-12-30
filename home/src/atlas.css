@@ -760,7 +760,9 @@ body.shuttle-departing .pin-card {
   .ticket-meta {
     margin-bottom: 8px;
   }
+}
 
+@media (max-height: 520px) and (min-width: 560px) {
   .ticket-actions {
     grid-template-columns: auto minmax(0, 1fr) auto;
     grid-template-areas: none;

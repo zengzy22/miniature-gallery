@@ -124,7 +124,8 @@ function positionClusterPopover(cluster) {
   left = Math.max(12, Math.min(width - pw - 12, left));
   let top = cluster.y - ph * 0.5;
   top = Math.max(72, Math.min(maxTop, top));
-  if (!pinCardEl.hidden) {
+  const cardConcealed = pinCardEl.hidden || pinCardEl.style.visibility === 'hidden';
+  if (!cardConcealed) {
     const card = pinCardEl.getBoundingClientRect();
     const stage = worldViewEl.getBoundingClientRect();
     const cardLeft = card.left - stage.left;
