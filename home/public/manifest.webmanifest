@@ -4,6 +4,6 @@
   "start_url": "/",
   "display": "fullscreen",
   "orientation": "any",
-  "background_color": "#efe4cc",
-  "theme_color": "#efe4cc"
+  "background_color": "#ddd8cb",
+  "theme_color": "#ddd8cb"
 }

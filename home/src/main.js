@@ -54,7 +54,7 @@ for (const location of locations) {
   pinBtn.title = location.name;
   pinBtn.setAttribute('aria-label', location.name);
   pinBtn.setAttribute('aria-pressed', 'false');
-  pinBtn.innerHTML = `<span class="pin-label">${location.shortName || location.name}</span><span class="map-pin-mark" aria-hidden="true"></span>`;
+  pinBtn.innerHTML = `<span class="pin-label">${location.shortName || location.name}</span><span class="map-pin-mark" aria-hidden="true">${location.iconSvg || ''}</span>`;
   markerEl.append(pinBtn);
   markerLayerEl.append(markerEl);
 
@@ -83,7 +83,7 @@ const clusterPopoverEl = document.createElement('div');
 clusterPopoverEl.className = 'cluster-popover';
 clusterPopoverEl.setAttribute('role', 'menu');
 clusterPopoverEl.setAttribute('aria-label', '选择聚集地点');
-markerLayerEl.append(clusterPopoverEl);
+worldViewEl.append(clusterPopoverEl);
 
 let openClusterKey = null;
 let latestClusters = [];
@@ -117,11 +117,30 @@ function positionClusterPopover(cluster) {
   const { width, height } = atlasMap?.getSize() || { width: window.innerWidth, height: window.innerHeight };
   const pw = clusterPopoverEl.offsetWidth || 152;
   const ph = clusterPopoverEl.offsetHeight || 118;
+  const ticketTop = document.getElementById('ticket-dock')?.getBoundingClientRect().top ?? height - 260;
+  const maxTop = Math.max(72, ticketTop - ph - 8);
   let left = cluster.x + 18;
   if (left + pw > width - 12) left = cluster.x - pw - 18;
   left = Math.max(12, Math.min(width - pw - 12, left));
   let top = cluster.y - ph * 0.5;
-  top = Math.max(72, Math.min(height - ph - 250, top));
+  top = Math.max(72, Math.min(maxTop, top));
+  const cardConcealed = pinCardEl.hidden || pinCardEl.style.visibility === 'hidden';
+  if (!cardConcealed) {
+    const card = pinCardEl.getBoundingClientRect();
+    const stage = worldViewEl.getBoundingClientRect();
+    const cardLeft = card.left - stage.left;
+    const cardTop = card.top - stage.top;
+    const overlaps =
+      left < cardLeft + card.width &&
+      left + pw > cardLeft &&
+      top < cardTop + card.height &&
+      top + ph > cardTop;
+    if (overlaps) {
+      top = cardTop + card.height + 10;
+      if (top + ph > ticketTop - 8) top = Math.max(72, cardTop - ph - 10);
+    }
+  }
+  top = Math.max(72, Math.min(maxTop, top));
   clusterPopoverEl.style.left = `${left.toFixed(1)}px`;
   clusterPopoverEl.style.top = `${top.toFixed(1)}px`;
 }
@@ -206,13 +225,40 @@ function clusterMarkers() {
     orb.style.transform = `translate3d(${cluster.x.toFixed(1)}px, ${cluster.y.toFixed(1)}px, 0) translate(-50%, -50%)`;
   }
 
+  positionPinCard();
+
   if (openClusterKey) {
     const still = clusters.find((cluster) => cluster.key === openClusterKey);
     if (still) positionClusterPopover(still);
     else closeClusterPopover();
   }
+}
 
-  positionPinCard();
+function markerObstacles() {
+  const points = [];
+  for (const item of controls) {
+    if (item.element.style.visibility === 'hidden') continue;
+    if (item.slug === active?.slug) continue;
+    const point = atlasMap.project(item.lat, item.lon);
+    points.push(point);
+  }
+  for (const cluster of latestClusters) {
+    points.push({ x: cluster.x, y: cluster.y });
+  }
+  if (active && !latestClusters.some((cluster) => cluster.items.some((item) => item.slug === active.slug))) {
+    points.push(atlasMap.project(active.lat, active.lon));
+  }
+  return points;
+}
+
+function cardHitsMarker(left, top, cardW, cardH, points) {
+  const pad = 16;
+  return points.some((point) => (
+    point.x >= left - pad &&
+    point.x <= left + cardW + pad &&
+    point.y >= top - pad &&
+    point.y <= top + cardH + pad
+  ));
 }
 
 function positionPinCard() {
@@ -222,15 +268,34 @@ function positionPinCard() {
   const point = clustered ? { x: clustered.x, y: clustered.y } : atlasMap.project(active.lat, active.lon);
   const cardW = pinCardEl.offsetWidth || 248;
   const cardH = pinCardEl.offsetHeight || 180;
-  let left = point.x + 22;
-  if (left + cardW > width - 12) left = point.x - cardW - 22;
-  left = Math.max(12, Math.min(width - cardW - 12, left));
-  let top = point.y - cardH - 28;
-  if (top < 68) top = point.y + 36;
   const ticketTop = document.getElementById('ticket-dock')?.getBoundingClientRect().top ?? height - 260;
-  if (top + cardH > ticketTop - 8) top = Math.max(68, ticketTop - cardH - 8);
-  pinCardEl.style.left = `${left.toFixed(1)}px`;
-  pinCardEl.style.top = `${top.toFixed(1)}px`;
+  const roomAboveTicket = ticketTop - 68;
+  if (roomAboveTicket < cardH + 8) {
+    pinCardEl.style.visibility = 'hidden';
+    pinCardEl.style.pointerEvents = 'none';
+    return;
+  }
+  pinCardEl.style.visibility = '';
+  pinCardEl.style.pointerEvents = '';
+  const maxTop = Math.max(68, ticketTop - cardH - 8);
+  const clamp = (left, top) => ({
+    left: Math.max(12, Math.min(width - cardW - 12, left)),
+    top: Math.max(68, Math.min(maxTop, top)),
+  });
+  const candidates = [
+    clamp(point.x + 22, point.y - cardH - 28),
+    clamp(point.x - cardW - 22, point.y - cardH - 28),
+    clamp(point.x + 22, point.y + 36),
+    clamp(point.x - cardW - 22, point.y + 36),
+  ];
+  const obstacles = markerObstacles();
+  const selectedPoint = clustered ? { x: clustered.x, y: clustered.y } : point;
+  const chosen =
+    candidates.find((candidate) => !cardHitsMarker(candidate.left, candidate.top, cardW, cardH, obstacles)) ||
+    candidates.find((candidate) => !cardHitsMarker(candidate.left, candidate.top, cardW, cardH, [selectedPoint])) ||
+    candidates[0];
+  pinCardEl.style.left = `${chosen.left.toFixed(1)}px`;
+  pinCardEl.style.top = `${chosen.top.toFixed(1)}px`;
 }
 
 function updateTicket(location) {
@@ -334,6 +399,29 @@ document.addEventListener('click', (event) => {
     closeClusterPopover();
   }
 });
+
+pinCardEl.addEventListener('dragstart', (event) => {
+  event.preventDefault();
+});
+pinCardEl.addEventListener('pointerdown', (event) => {
+  atlasMap?.pointerDown(event);
+});
+pinCardEl.addEventListener('pointermove', (event) => {
+  atlasMap?.pointerMove(event);
+});
+pinCardEl.addEventListener('pointerup', (event) => {
+  atlasMap?.pointerUp(event);
+});
+pinCardEl.addEventListener('pointercancel', (event) => {
+  atlasMap?.pointerUp(event);
+});
+pinCardEl.addEventListener(
+  'wheel',
+  (event) => {
+    atlasMap?.wheel(event);
+  },
+  { passive: false }
+);
 
 let ticketTouchX = 0;
 ticketPassEl.addEventListener('touchstart', (event) => {
